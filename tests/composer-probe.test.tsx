@@ -72,9 +72,10 @@ function mount(view: View, probeBody = vi.fn((_input: { html: string }) => new P
   window.volplane = {
     schedules: async () => [],
     sends: async () => [],
+    // As the real bridge: a composer that subscribes again (its editor made) drops its earlier listener.
     onDraft: (listener: (value: View) => void) => {
       listeners.push(listener)
-      return () => {}
+      return () => void listeners.splice(listeners.indexOf(listener) >>> 0, 1)
     },
     onComposerCloseCancelled: () => () => {},
     onCloseDraft: () => () => {},
