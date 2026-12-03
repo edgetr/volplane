@@ -395,7 +395,13 @@ export class ChatGptAuth {
         signal
       ).catch((cause: unknown) => {
         if (cause instanceof AiProviderError)
-          throw error('ChatGPT did not complete the sign-in. Try again.', cause.detail.code ?? 'exchange_failed', 'retry', cause.detail.status)
+          // OpenAI's reason (a short code such as invalid_grant) and status, so a failure can be told apart.
+          throw error(
+            `ChatGPT did not complete the sign-in (${[cause.detail.code, cause.detail.status && `HTTP ${cause.detail.status}`].filter(Boolean).join(', ') || 'no answer'}). Try again.`,
+            cause.detail.code ?? 'exchange_failed',
+            'retry',
+            cause.detail.status
+          )
         throw cause
       })
       if (!token.refresh_token || !token.id_token)
