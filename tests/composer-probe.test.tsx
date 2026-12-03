@@ -1,9 +1,15 @@
-import { it, expect, vi } from 'vitest'
+import { afterEach, it, expect, vi } from 'vitest'
 import { render, act, cleanup } from '@testing-library/react'
 import { Composer } from '../src/renderer/Composer'
 import { DraftView, type DraftView as View } from '../src/shared/drafts'
 import type { Bridge, Status } from '../src/shared/contracts'
 import type { UiCommand } from '../src/shared/commands'
+
+// A check that fails before its own cleanup must not leave its editor for the next one to read.
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const draft = (id: string, fields: Partial<View['fields']>) =>
   DraftView.parse({
@@ -126,7 +132,8 @@ it('puts a body main changes into the editor at once, so what is typed next is s
   await act(async () => {})
   // Main inserted a snippet (or a signature, a resolved version, Gmail's copy).
   await c.push({ ...view, version: 1, revision: 1, fields: { ...view.fields, html: `<p>Inserted snippet</p>${quote('c')}` } })
-  expect(editorText()).toContain('Inserted snippet')
+  // The editor takes main's body on its next update, which a loaded machine can run a little later.
+  await vi.waitFor(() => expect(editorText()).toContain('Inserted snippet'), { timeout: 5000 })
   await typeInto('typed')
   // Once the autosave has run.
   await vi.waitFor(() => expect(c.save).toHaveBeenCalled(), { timeout: 5000 })

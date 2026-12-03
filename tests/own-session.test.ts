@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { expect, it } from 'vitest'
 import { runFile } from '../src/main/own-session'
 
+// A path in the lists below, with / on every system.
+const named = (from: string, file: string) => relative(from, file).split(sep).join('/')
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -19,7 +21,7 @@ it('every program Volplane starts runs in a session of its own, but the keychain
       .split('\n')
       .filter((line) => !/^\s*\/\//.test(line))
       .flatMap((line) => [...line.matchAll(/\b(spawn|spawnSync|execFile|execFileSync|execSync|fork)\(([^,)]*)/g)])
-      .map((call) => `${relative('src/main', file)}: ${call[1]}(${call[2]})`)
+      .map((call) => `${named('src/main', file)}: ${call[1]}(${call[2]})`)
   )
   expect(calls).toEqual([
     'agents/detect.ts: spawn(shell)',
@@ -77,7 +79,7 @@ it('every program a library main loads can start is known, and on macOS only a s
       const text = readFileSync(file, 'utf8')
       if (!text.includes('child_process')) return []
       return [...text.matchAll(/\b(spawn|spawnSync|execFile|execFileSync|exec|execSync|fork)\)?\(([\w."'.-]*)/g)].map(
-        (call) => `${relative(root, file)}: ${call[1]}(${(call[2] ?? '').trim()})`
+        (call) => `${named(root, file)}: ${call[1]}(${(call[2] ?? '').trim()})`
       )
     })
   expect(calls).toEqual([

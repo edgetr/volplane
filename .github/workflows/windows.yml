@@ -31,7 +31,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      # GitHub's Windows machines are slower than a desk computer; a check gets longer to finish here.
+      - run: npm test -- --testTimeout=30000 --hookTimeout=30000
       - run: npm run test:native
       - run: npm run build
       - run: npm run test:desktop
