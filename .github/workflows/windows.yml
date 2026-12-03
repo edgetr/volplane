@@ -1,0 +1,47 @@
+# The Windows checks (docs/agents/platforms.md) on a GitHub-hosted Windows machine, so a version can
+# ship to Windows without a Windows computer. No secrets: no Google client, keys or signing material.
+# The Windows release itself is built and signed on the maintainer's Mac (`npm run release:win`).
+name: Windows checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Builds here embed no Google client and never update themselves.
+      VOLPLANE_GOOGLE_CLIENT: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:native
+      - run: npm run build
+      - run: npm run test:desktop
+      - run: npm run package:win
+      - name: Open the packaged app and screenshot it
+        run: node scripts/ci-windows-look.mjs "${{ runner.temp }}\look"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-look
+          path: ${{ runner.temp }}\look
+          if-no-files-found: ignore
+          retention-days: 14

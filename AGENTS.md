@@ -41,13 +41,12 @@ Volplane is a personal, keyboard-first mail client for macOS and Windows (called
 
 ## Git, PRs and authority
 
-- **Default workflow:**
+- **Small changes** go straight to `main` (commit and push). **Bigger changes:**
   - Branch from an up-to-date `main` and open a PR on `edgetr/volplane`.
   - While that PR is open, stack further changes onto the same branch and PR instead of opening new ones.
   - The owner merges. After a merge, the next change starts a new branch from `main`.
   - If asked to merge, merge, switch back to `main`, pull, and delete the branch.
 - **Merge method:** every PR, including collaborators', lands with **Squash and merge** (`gh pr merge <n> --squash`), never a merge commit or rebase.
-- **"Push to main":** when the owner says this, commit and push straight to `main` with no PR.
 - **Mac and Windows source sync:** use `origin` to keep both computers on the same committed source. Before work and after a push from either computer, fetch branches and tags on the other, then fast-forward the matching `main` or active branch. Fetching makes every remote branch available; create or update a local tracking branch when that branch is needed there. Preserve dirty files and unique commits before switching or updating a checkout; never reset them away to force parity. This applies to source branches, without moving an existing release tag.
 - **Before every commit:** the repository is public. Check the staged files for secrets, tokens, personal mail data, private captures, third-party screenshots, personal addresses or machine details (those live in untracked local notes), whitespace errors and unrelated changes.
 - **Repositories:** `edgetr/volplane` is public and holds all work since 2026-12-03. `edgetr/Glide` is the private archive of what came before: no new work, and nothing from it is copied into the public repo. Never change either one's visibility.
