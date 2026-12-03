@@ -130,6 +130,7 @@ it('puts a body main changes into the editor at once, so what is typed next is s
   const view = draft('snippet', { to: 'peer@example.invalid', subject: 'Notes', html: quote('c'), text: '> Quoted line c' })
   const c = mount(view)
   await act(async () => {})
+  await vi.waitFor(() => expect(editorText()).toContain('Quoted line c'), { timeout: 5000 })
   // Main inserted a snippet (or a signature, a resolved version, Gmail's copy).
   await c.push({ ...view, version: 1, revision: 1, fields: { ...view.fields, html: `<p>Inserted snippet</p>${quote('c')}` } })
   // The editor takes main's body on its next update, which a loaded machine can run a little later.

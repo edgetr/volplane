@@ -343,6 +343,14 @@ export function Composer({
         })
       })
   })
+  // The editor starts from the body this composer opened with. A copy main handed over before the
+  // editor existed (a snippet or signature main put in, Gmail's copy) is put in once it does, unless
+  // the user has typed since, so the next save never writes the older body back over it.
+  useEffect(() => {
+    if (!editor || dirty.current || canonical.current === initial) return
+    const html = safeHtml(canonical.current.fields.html)
+    if (!createDocument(html, editor.schema).eq(editor.state.doc)) editor.commands.setContent(html, { emitUpdate: false })
+  }, [editor])
   // A new message starts at To; one a contact or a mailto link addressed starts at Subject, or at
   // the body when that is filled in too.
   useEffect(() => {
