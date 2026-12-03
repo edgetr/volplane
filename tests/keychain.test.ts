@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterAll, expect, it, vi } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
