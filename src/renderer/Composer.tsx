@@ -332,7 +332,11 @@ export function Composer({
       handleDrop: (view, event) => pasted(view, (event as DragEvent).dataTransfer, event as DragEvent),
       handleDOMEvents: { copy: (_view, event) => copied(bodies, event), cut: (_view, event) => copied(bodies, event) }
     },
-    onUpdate: ({ editor }) =>
+    onUpdate: ({ editor, transaction }) => {
+      // Only an edit changes the draft. The editor's own tidying (the empty line it keeps after a
+      // quote, added on the first focus or click) leaves it as it was: otherwise opening a reply
+      // saved it at once and set aside a body main handed over meanwhile.
+      if (!transaction.docChanged) return
       change({
         // The editor's own document, written out: nothing to ask main about.
         html: bodies.wrote(editor.getHTML()),
@@ -342,6 +346,7 @@ export function Composer({
           textSerializers: { blockquote: ({ node }) => quoteLines(node).join('\n') }
         })
       })
+    }
   })
   // The editor starts from the body this composer opened with. A copy main handed over before the
   // editor existed (a snippet or signature main put in, Gmail's copy) is put in once it does, unless

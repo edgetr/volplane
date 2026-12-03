@@ -147,6 +147,18 @@ it('puts a body main changes into the editor at once, so what is typed next is s
   cleanup()
 })
 
+it('takes a body main changes after the editor was focused, which tidies a quote but is no edit', async () => {
+  const view = draft('focused', { to: 'peer@example.invalid', subject: 'Notes', html: quote('d'), text: '> Quoted line d' })
+  const c = mount(view)
+  await act(async () => {})
+  await vi.waitFor(() => expect(editorText()).toContain('Quoted line d'), { timeout: 5000 })
+  // Focusing adds the empty line the editor keeps after a quote: no save, and main's next body goes in.
+  await act(async () => void editorOf().commands.focus())
+  await c.push({ ...view, version: 1, revision: 1, fields: { ...view.fields, html: `<p>Signature added</p>${quote('d')}` } })
+  await vi.waitFor(() => expect(editorText()).toContain('Signature added'), { timeout: 5000 })
+  expect(c.save).not.toHaveBeenCalled()
+})
+
 it('keeps a quote main handed over as text (its HTML too heavy) when the reply is typed and saved', async () => {
   // What main hands over for a quote its probe window called heavy: the quote's text (heavyText).
   const asText = `<p></p><blockquote><p>${Array.from({ length: 250 }, (_, at) => `Quoted line ${at}`).join('<br>')}</p></blockquote>`
@@ -174,7 +186,7 @@ function clipboard(type: 'paste' | 'copy' | 'cut', data: Record<string, string> 
   return act(async () => void document.querySelector('.compose-editor')!.dispatchEvent(event))
 }
 const editorOf = () =>
-  (document.querySelector('.compose-editor') as unknown as { editor: { getHTML(): string; commands: { undo(): void; selectAll(): void; insertContent(text: string): void } } }).editor
+  (document.querySelector('.compose-editor') as unknown as { editor: { getHTML(): string; commands: { undo(): void; selectAll(): void; focus(): void; insertContent(text: string): void } } }).editor
 // Each check pastes HTML of its own: the window keeps what main answered.
 const rich = `<p>Pasted <b>rich</b> table</p>${'<p>row</p>'.repeat(300)}`
 
