@@ -1,0 +1,48 @@
+{
+  "notes": [
+    "Limits for `npm run perf -- --check`; a metric above its limit fails. Paths are into each profile's result (see the JSON npm run perf writes).",
+    "First set on 2026-10-31 at about 2 to 3 times the baseline measured on an Apple Silicon Mac with the dev build (out/main/index.js), so they catch regressions without flaking. Later streams tighten them as they land.",
+    "Memory limits tightened on 2026-12-02 from a packaged build (VOLPLANE_EXECUTABLE) at about 1.5 times what it measured, with footprintMB (macOS physical footprint, Windows private bytes) the measure that counts; working sets (totalMB) count Electron's shared pages once per process. The same build varies by about 30 MB between runs after a session.",
+    "The cache profile is a copy of the owner's real cache (about 45,000 conversations, 188 MB in December 2026); its limits are for a cache of that size.",
+    "platformScale multiplies every limit on that platform (win32 is a placeholder until a Windows run sets its own numbers). Times are milliseconds, memory is MB, sizes are bytes."
+  ],
+  "platformScale": {
+    "win32": 1.5
+  },
+  "limits": {
+    "empty": {
+      "memory.afterSession.footprintMB": 300,
+      "memory.afterSession.rendererHeapAfterGcMB": 60,
+      "memory.afterSession.totalMB": 750,
+      "memory.afterStartup.footprintMB": 260,
+      "memory.afterStartup.totalMB": 750,
+      "memory.whileHidden.footprintMB": 260,
+      "startup.coldFirstPaintMs": 1500,
+      "startup.warmFirstPaintMs": 1200,
+      "storage.userDataBytes": 41943040,
+      "surfaces.palette.openMs": 150,
+      "surfaces.settings.openMs": 150
+    },
+    "cache": {
+      "memory.afterIdle.footprintMB": 620,
+      "memory.afterSession.footprintMB": 1250,
+      "memory.afterSession.processCount": 10,
+      "memory.afterSession.rendererHeapAfterGcMB": 80,
+      "memory.afterSession.totalMB": 2500,
+      "memory.afterStartup.footprintMB": 650,
+      "memory.afterStartup.processCount": 7,
+      "memory.afterStartup.totalMB": 1300,
+      "memory.whileHidden.footprintMB": 640,
+      "open.new.p95Ms": 300,
+      "open.revisit.p95Ms": 200,
+      "scroll.p95FrameMs": 33,
+      "scroll.slowFramesPercent": 5,
+      "startup.coldFirstRowMs": 1800,
+      "startup.warmFirstRowMs": 1500,
+      "surfaces.composer.openMs": 200,
+      "surfaces.palette.openMs": 150,
+      "surfaces.settings.openMs": 150,
+      "viewSwitch.p95Ms": 80
+    }
+  }
+}

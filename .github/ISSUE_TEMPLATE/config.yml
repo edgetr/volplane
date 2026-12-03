@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature idea
+    url: https://github.com/edgetr/volplane/discussions/categories/ideas
+    about: Suggest a feature in Discussions. Features need a yes there before a pull request.
+  - name: Security vulnerability
+    url: https://github.com/edgetr/volplane/security/advisories/new
+    about: Report it privately, never in a public issue.

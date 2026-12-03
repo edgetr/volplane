@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support — Volplane docs</title>
+  <meta name="description" content="Contact Volplane support, read release notes on GitHub, see what to include in a bug report and fix common issues.">
+  <link rel="canonical" href="https://volplane.me/docs/support">
+  <meta property="og:title" content="Support — Volplane docs">
+  <meta property="og:description" content="Contact Volplane support, read release notes on GitHub, see what to include in a bug report and fix common issues.">
+  <meta property="og:url" content="https://volplane.me/docs/support">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support" aria-current="page">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Support</h1>
+        <p class="intro">Something not working, or have feedback on Volplane? Write to <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>.</p>
+        <h2 id="releases">Release notes</h2>
+        <p>Every version’s changes and SHA-256 installer checksums are published on <a href="https://github.com/edgetr/volplane/releases">GitHub Releases</a>.</p>
+
+        <h2 id="report">What to include in a report</h2>
+        <p>Volplane has no built-in log export and avoids logging mail content, tokens or keys. Including these details helps track an issue down quickly:</p>
+        <ul>
+          <li>Your Volplane version, shown in Settings › Account.</li>
+          <li>Your operating system and version (macOS or Windows).</li>
+          <li>The account’s state in Settings › Account (for example Synced, Session expired or Not connected).</li>
+          <li>The exact wording of any toast, banner or dialog. For AI errors, hover the error for its error code and request ID.</li>
+        </ul>
+        <p>Please do not include API keys or private mail you would rather not share.</p>
+
+        <h2 id="fixes">Common fixes</h2>
+        <ul>
+          <li><strong>Account says Session expired or Not connected:</strong> click <strong>Reconnect</strong> in the top bar or Settings › Account and sign in to the same Google account. If mail actions are disabled under a read-only grant, choose <strong>Enable mail actions</strong> in Settings › Account.</li>
+          <li><strong>Notifications are not showing:</strong> open Settings › Notifications and click <strong>Send test notification</strong>. If your system blocks it, allow Volplane in System Settings › Notifications on Mac or Settings › System › Notifications on Windows.</li>
+          <li><strong>Open at login will not stay on:</strong> make sure you are running the installed app, then allow Volplane in System Settings › General › Login Items on Mac or Settings › Apps › Startup on Windows.</li>
+          <li><strong>Windows says “Volplane can’t read the mail it keeps on this PC”:</strong> Windows could no longer unlock the local encryption key, which can happen after a Windows password reset. Choose <strong>Start Over</strong> to set the old cache aside and download your mail from Gmail again (drafts not yet uploaded are lost).</li>
+          <li><strong>“Volplane could not start”:</strong> check that Volplane can access macOS Keychain or Windows data protection, confirm you have free disk space and verify permissions on the Volplane data folder.</li>
+          <li><strong>Updates are not installing:</strong> run <strong>Check for Updates</strong> in Settings › Account or the command palette. Updates download only when you click, and restarting waits for any active 10-second Undo send countdowns. On Windows, a new Mac release may take a short time to follow while the Windows build is checked.</li>
+        </ul>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/privacy-and-data">Previous: Your data</a>
+          <span></span>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

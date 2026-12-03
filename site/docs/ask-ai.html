@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask AI — Volplane docs</title>
+  <meta name="description" content="Use Ask AI with Command+J, approve action cards, summarize threads, draft replies in your style, attach files and run coding agents.">
+  <link rel="canonical" href="https://volplane.me/docs/ask-ai">
+  <meta property="og:title" content="Ask AI — Volplane docs">
+  <meta property="og:description" content="Use Ask AI with Command+J, approve action cards, summarize threads, draft replies in your style, attach files and run coding agents.">
+  <meta property="og:url" content="https://volplane.me/docs/ask-ai">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai" aria-current="page">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Ask AI</h1>
+        <p class="intro">Ask AI answers questions about your mail with sources and prepares drafts, reminders and mailbox actions for you to review before anything changes.</p>
+        <h2 id="opening">Opening Ask AI</h2>
+        <p>Press <kbd>⌘J</kbd> (<kbd>Ctrl+J</kbd> on Windows) or click the Ask AI button. It opens as a side column (420 pixels wide, narrowing to 340 pixels) or as a sheet over the reader in smaller windows. Ask AI opens only when you ask for it, never on its own. Press <kbd>Esc</kbd> to close it.</p>
+        <p>An empty chat offers prompt chips tailored to what is on screen:</p>
+        <ul>
+          <li><strong>This conversation:</strong> Summarize this; Draft a reply; What do they need from me?; Remind me if no reply.</li>
+          <li><strong>Your mail:</strong> Catch me up; What needs my attention; Reply to what’s waiting; Find attachments.</li>
+        </ul>
+
+        <h2 id="answers">Answers, sources and saved chats</h2>
+        <p>Ask AI links factual claims to the messages it read, shows a single coverage line summarizing what it checked and says when context is missing. Answers finish with up to three follow-up buttons. Links inside AI answers open only when that exact URL appeared in the mail sent to the model; mailto links stay plain text.</p>
+        <p>Chats are saved per account—up to the latest 1,000 chats. Pressing <kbd>⌘J</kbd> (<kbd>Ctrl+J</kbd> on Windows) reopens your last chat, even after a restart. Use the panel header to browse history, start a <strong>New chat</strong> or delete old chats (with Undo). If the underlying mail changes so an earlier answer goes out of date, Volplane leaves that answer out of follow-ups and notes why.</p>
+
+        <h2 id="reads">What Ask AI can read</h2>
+        <p>Without asking for approval, Ask AI can search downloaded mail and then Gmail, read a conversation or attachment, list a view, check who owes a reply, look up a person’s history and how you write to them, read drafts, timers and labels, and find files on your computer by filename (only if you enable Files).</p>
+
+        <h2 id="cards">Cards that need your approval</h2>
+        <p>Ask AI never sends mail or changes your mailbox on its own. Instead, it proposes an action card for reply, reply all, forward, new message, send, schedule send, archive, Trash, read or unread, star, label, Spam, bulk actions by query (up to 100 frozen conversations), reminders or creating a label.</p>
+        <ul>
+          <li>Every card shows the exact action: From (a dropdown when you have multiple accounts), To, Cc and Bcc (new recipients carry a New badge), subject, full body with signature and quote, and any attachments. You can edit From, recipients, subject and body right on the card.</li>
+          <li>On a <strong>Send</strong> card, clicking <strong>Send</strong> sends the message with the same 10-second Undo countdown and Outbox tracking as the composer. Other draft cards offer <strong>Save draft</strong> or <strong>Open in composer</strong>.</li>
+          <li>Press <kbd>⌘↵</kbd> (<kbd>Ctrl+Enter</kbd> on Windows) inside Ask AI to approve the focused card or the newest waiting card. Choose <strong>Discard</strong> to decline. Each card can be approved at most once, and mailbox cards undo as a group.</li>
+        </ul>
+        <p>Ask AI has no tools for Calendar, contacts, Google Drive, Gmail filters, permanent deletion, unsubscribing, web browsing or batch sending. If your chosen model does not support tools, it still answers from visible context and notes that it cannot search or change mail.</p>
+
+        <h2 id="summaries">Summaries and suggested replies</h2>
+        <p>Click <strong>Summarize</strong> in an open conversation’s controls or run it from the command palette to generate a summary, including attachments (images, PDFs and text) when needed. Summaries are saved per conversation, marked outdated if new messages arrive, and hiding or showing a saved summary makes no new AI request. A chat box below the summary lets you ask follow-ups about that thread and saves to history under its subject.</p>
+        <p>Run <strong>Suggest replies</strong> from the command palette on an open conversation for quick reply options.</p>
+
+        <h2 id="draft-replies">Draft replies</h2>
+        <p>Turn on <strong>Draft replies</strong> per account in Settings › AI (off by default) to have Volplane prepare a reply in your style for new mail that expects one. After each sync, Volplane checks new arrivals (at most 3 per run) and displays a ready-to-review Send card inside the conversation, marked on its list row. Nothing is saved or sent until you click.</p>
+        <p>Promotions, Social, Updates, Forums, Noise, automated senders, blocked senders and messages whose From address failed DMARC are skipped automatically. Manage exceptions in Settings › Advanced › Writing using <strong>Always consider</strong> and <strong>Never draft for</strong> (by address or @domain); DMARC failures are never sent to AI regardless.</p>
+
+        <h2 id="style">Writing style and people notes</h2>
+        <p>In Settings › Advanced › Writing, the style studio learns from up to the last year of your sent mail (local copy or Gmail Sent) and proposes a profile covering about me, default style, up to 12 audiences and an advanced guide. You can edit it and test it on a conversation in a sandbox that never sends before saving.</p>
+        <p>The same section holds <strong>How you write to people</strong>, storing up to 500 editable per-person notes learned after at least 2 sent messages to that person. You can edit or forget any note at any time.</p>
+
+        <h2 id="files">Files</h2>
+        <p>In Settings › Advanced › Files, turn on <strong>Attach files from this Mac</strong> (off by default) to let Ask AI find attachments by filename—never by reading file contents—inside folders you choose (Desktop, Documents and Downloads by default, managed with <strong>Add folder…</strong> and <strong>Remove</strong>). Volplane never searches your home folder, a disk root or hidden folders. When you approve a card, a file attaches only if it has not changed since it was found, within the 30-file and 20 MB limits.</p>
+
+        <h2 id="coding-agents">Coding agents</h2>
+        <p>If you use Claude Code or Codex on your computer, Settings › Advanced › Coding agents lets you enable either agent, pick workspace or full access and register project folders. Ask AI can then propose a coding-task card naming the agent, the project (or a standalone folder), the task text and any attached mail context (which you can remove). Clicking <strong>Start</strong> runs the task, and results return in the card, the chat and a notification.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/ai">Previous: Set up AI</a>
+          <a href="/docs/shortcuts">Next: Keyboard shortcuts</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

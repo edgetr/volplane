@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Volplane</title>
+  <meta name="description" content="How Volplane accesses, uses, stores and shares Google user data.">
+  <link rel="canonical" href="https://volplane.me/privacy">
+  <meta property="og:title" content="Volplane privacy policy">
+  <meta property="og:description" content="How Volplane accesses, uses, stores and shares Google user data.">
+  <meta property="og:url" content="https://volplane.me/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs">Docs</a>
+      <a href="/privacy" aria-current="page">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <main>
+      <article class="measure">
+        <h1>Privacy Policy</h1>
+        <p class="meta">Effective 22 November 2026</p>
+
+        <p>Volplane is a desktop email client for Gmail made by Gökay Ege Süren at Edgetr ("we"). This policy explains what data Volplane accesses, how it is used, where it is stored and when it is shared.</p>
+
+        <p class="note">Volplane runs on your computer. We do not operate servers that receive, store or process your email, and we have no access to your Google account or your mail.</p>
+
+        <h2>Google user data Volplane accesses</h2>
+        <p>When you connect a Google account, Volplane asks Google for these permissions:</p>
+        <ul>
+          <li><strong>Basic profile and email address</strong> (<code>openid</code>, <code>email</code>, <code>profile</code>) to show which account is connected, with your Google profile photo as its picture. Volplane fetches the photo from Google when you connect and then at most once a day, and you can choose a photo of your own instead.</li>
+          <li><strong>Read, compose, send and manage Gmail</strong> (<code>gmail.modify</code>) to show your messages, threads, labels, drafts and attachments, and to send mail, save drafts, apply labels, archive, mark read or unread, and move messages to Trash when you ask it to. Volplane does not request permission to permanently delete mail.</li>
+        </ul>
+
+        <h2>How Volplane uses that data</h2>
+        <p>Google user data is used only to provide the email features you use in the app: displaying, searching, organizing, composing and sending your mail, and showing notifications for new mail on your computer. Volplane does not use your data for advertising, does not sell it, and does not use it to train AI or machine-learning models.</p>
+        <p>If you separately enable automatic cleanup, Volplane can move eligible read Promotions and Social inbox conversations older than 30 days to Trash after sync while the app is open. Cleanup excludes starred and important mail, drafts, sent mail, active reminders, mail matching active custom Split rules and conversations you manually moved to an active custom Split. AI topic assignments alone do not protect mail from cleanup. Cleanup offers Undo and does not permanently delete mail.</p>
+
+        <h2>Where data is stored</h2>
+        <ul>
+          <li>Messages, drafts, search indexes, settings, scheduled actions, AI chats, summaries, inbox classifications, downloaded images, sender logos and each account's small profile photo (Google's, or one you chose) are stored in a local database in the app's data folder on your computer. On macOS the database has no encryption of its own; it relies on owner-only files and FileVault disk encryption, and Volplane tells you when FileVault is off and offers to open its settings. On Windows Volplane encrypts the whole database itself, with a key protected by your Windows account.</li>
+          <li>Google sign-in credentials and any AI provider keys you add are stored on your computer, encrypted by your operating system: the Keychain on macOS, Windows data protection on Windows.</li>
+          <li>Nothing is uploaded to us. Volplane has no analytics, crash reporting, advertising or tracking.</li>
+          <li>No one at Edgetr can read your mail: it never reaches us, and we have no access to your Google account.</li>
+        </ul>
+
+        <h2>When data is shared</h2>
+        <p>Volplane talks directly to Google's Gmail API. It contacts other parties only in the cases below.</p>
+<p>To find updates:</p>
+<ul>
+<li>While it runs, Volplane checks its public release list on GitHub for a new version. The check carries nothing about your account or your mail; GitHub can see your IP address, as with any download. A new version downloads from GitHub only when you click to download it.</li>
+</ul>
+        <p>When you open or act on mail:</p>
+        <ul>
+          <li>Images in a message you open are downloaded by Volplane from the servers the sender named, without cookies or a referrer, and kept on your computer. Tracking pixels and known tracking services are skipped. The servers that host the images can still see your IP address and when the images were loaded.</li>
+          <li>For mail from companies, Volplane may look up the sender's published logo, from a BIMI record in the sender's DNS or the icon on the sender's own website, at most once a week per domain. The lookup goes only to the sender's domain.</li>
+          <li>When you click Unsubscribe, Volplane sends the one-click unsubscribe request the message names to the sender, opens a prefilled message for you to send, or opens the sender's unsubscribe page in your browser. It never unsubscribes on its own.</li>
+        </ul>
+        <p>Your mail is shared with an AI provider only if you choose to use the optional AI features:</p>
+        <ul>
+          <li>AI uses your ChatGPT plan, when you sign in with ChatGPT, or your own API key for OpenAI, Anthropic or OpenRouter. Signing in or entering a key is the choice to use AI: mail is shared with that provider only after you do, and only for requests you make or features you turn on. Otherwise no mail goes to an AI provider. Each mail account uses the shared choice or its own. The key, or the ChatGPT sign-in, is stored on your computer, encrypted with your operating system's keychain, and is sent only to that provider. Signing out of ChatGPT in Volplane ends the sign-in at OpenAI and deletes it from your computer.</li>
+          <li>Summaries, suggested replies and writing requests use their own conversation. Ask AI chooses relevant downloaded mail for each question and can search Gmail and read additional conversations through its mail tools. Follow-up questions may include earlier questions, completed answers and their sources within a size limit. Volplane lists the messages used. Attachments go along when a request needs them: Ask AI can read a message's attachment, and summaries and suggested replies include their conversation's attachments.</li>
+          <li>Sort my inbox, a switch for each mail account, sends bounded selections of new inbox mail to your selected provider and model while Volplane is open, using that model's API pricing, to sort conversations into topic Splits and into Noise (unsolicited commercial pitches). When you explicitly mark mail Noise or Not Noise, Volplane saves a bounded snapshot as a learned example for that account. Sorting can include up to 12 saved examples in a request; the request lists these sources. Review or forget examples in Settings. Forgetting an example keeps the manual correction.</li>
+          <li>The mail agent can read mail and propose drafts, sends, reminders and mailbox actions. You review and approve an action card before it changes mail. Turning on Sort my inbox authorizes only the local sorting described above; it does not authorize the agent to send mail.</li>
+          <li>OpenAI and ChatGPT requests use the <code>store: false</code> option. ChatGPT requests count toward your ChatGPT plan's usage. OpenRouter requests require routes that do not collect prompts, and free models are pinned to a zero price. The provider's handling of requests is governed by its own terms and your account's data controls.</li>
+        </ul>
+        <p>We do not otherwise transfer Google user data to anyone, except where required by law.</p>
+
+        <h2>Google API Services User Data Policy</h2>
+        <p>Volplane's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+        <h2>Your choices and deletion</h2>
+        <ul>
+          <li><strong>Remove</strong> on an account in Volplane's Settings removes the account from Volplane: it revokes Volplane's Google access when Google can be reached, and deletes the account's Google sign-in credential, its cached mail, drafts, scheduled actions, AI chats, writing style, photo and its own AI keys from your computer. Nothing in your Gmail changes.</li>
+          <li>You can revoke Volplane's access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. <strong>Remove key</strong> in Settings deletes a stored AI provider key from your computer; you can also revoke the key on the provider's site.</li>
+          <li>You can turn off Sort my inbox, remove an AI key, or delete saved AI chats in the app.</li>
+          <li>To remove all locally stored mail and settings, quit Volplane and delete its data folder (on macOS, <code>~/Library/Application Support/Volplane</code>; on Windows, <code>%LOCALAPPDATA%\Volplane</code>). Uninstalling Volplane leaves that folder in place.</li>
+        </ul>
+
+        <h2>This website</h2>
+        <p>volplane.me is a static website hosted on Vercel. It uses no cookies, analytics or tracking, and loads its fonts from this domain. The download page asks GitHub for the latest version number, and the downloads come from GitHub. Vercel may process standard request logs, such as IP addresses, to serve and protect the site.</p>
+
+        <h2>Children</h2>
+        <p>Volplane is not directed to children under 13.</p>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the updated version will be posted on this page with a new effective date.</p>
+
+        <h2>Contact</h2>
+        <p>Questions about this policy: <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>.</p>
+      </article>
+    </main>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

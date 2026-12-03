@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Volplane frontend guidance: saved Superhuman references, pattern choices, component ownership, and when to use design tools.">
+  <title>Volplane — Frontend field guide</title>
+  <style>
+    :root { color-scheme: light; --bg:#f7f7f3; --surface:#fff; --ink:#222a26; --muted:#59645d; --line:#dce1da; --accent:#245d43; --tint:#eaf1eb; --code:#eef0eb; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; scroll-padding-top:28px; }
+    body { margin:0; font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+    a { color:var(--accent); text-underline-offset:3px; }
+    a:hover { text-decoration-thickness:2px; }
+    a:focus-visible, summary:focus-visible { outline:3px solid var(--accent); outline-offset:5px; border-radius:3px; }
+    .skip { position:absolute; top:-70px; left:20px; padding:10px; background:var(--surface); z-index:2; }
+    .skip:focus { top:12px; }
+    .shell { max-width:1440px; margin:auto; display:grid; grid-template-columns:244px minmax(0,1fr); }
+    aside { padding:36px 26px; position:sticky; top:0; height:100vh; border-right:1px solid var(--line); overflow-y:auto; }
+    .wordmark { font-size:25px; font-weight:650; letter-spacing:-1px; }
+    .eyebrow { text-transform:uppercase; letter-spacing:1.6px; font-size:11px; font-weight:650; color:var(--muted); }
+    aside .eyebrow { margin:4px 0 34px; }
+    nav a { display:block; padding:8px 0; font-size:13px; text-decoration:none; color:var(--muted); }
+    nav a:hover { color:var(--accent); }
+    .aside-note { border-top:1px solid var(--line); margin-top:28px; padding-top:18px; font-size:12px; color:var(--muted); }
+    main { padding:52px 56px 72px; min-width:0; }
+    h1 { font-size:clamp(32px,4vw,50px); line-height:1.12; font-weight:600; letter-spacing:-1.7px; margin:14px 0 20px; max-width:700px; }
+    h2 { font-size:25px; line-height:1.25; letter-spacing:-.6px; margin:0 0 16px; font-weight:600; }
+    h3 { font-size:18px; line-height:1.35; margin:0 0 10px; }
+    p { margin:0 0 15px; }
+    .lead { font-size:18px; line-height:1.6; max-width:740px; color:var(--muted); }
+    .tag { display:inline-block; background:var(--tint); color:var(--accent); border:1px solid var(--line); padding:3px 9px; border-radius:4px; font-size:11px; font-weight:600; margin-right:6px; }
+    section { padding-top:38px; margin-top:36px; border-top:1px solid var(--line); }
+    .note { border-left:3px solid var(--accent); padding:16px 20px; background:var(--tint); margin:22px 0; }
+    .note p:last-child { margin:0; }
+    .muted, figcaption { color:var(--muted); }
+    code { background:var(--code); padding:2px 5px; border-radius:3px; font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }
+    .table-wrap { overflow-x:auto; margin:18px 0; }
+    table { width:100%; border-collapse:collapse; min-width:650px; font-size:13px; }
+    th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.65px; background:var(--tint); color:var(--muted); }
+    th,td { padding:14px 15px; border-bottom:1px solid var(--line); vertical-align:top; }
+    td:first-child { font-weight:600; width:22%; }
+    td { width:39%; }
+    .reference { background:var(--surface); border:1px solid var(--line); margin-top:24px; border-radius:7px; overflow:hidden; }
+    .reference-header { padding:22px 24px 0; }
+    figure { margin:18px 24px; }
+    figure a { display:block; }
+    figure img { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:4px; }
+    figcaption { font-size:12px; margin-top:9px; }
+    .guidance { display:grid; grid-template-columns:1fr 1fr; gap:24px; padding:4px 24px 24px; }
+    .guidance h4 { margin:0 0 7px; font-size:12px; text-transform:uppercase; letter-spacing:.8px; color:var(--accent); }
+    .guidance p { font-size:13px; margin:0; }
+    .steps { padding-left:22px; }
+    .steps li { padding-left:8px; margin-bottom:13px; }
+    .compact { font-size:13px; }
+    details { padding:15px 0; border-bottom:1px solid var(--line); }
+    summary { cursor:pointer; font-weight:600; }
+    details p { margin:12px 0 0; font-size:13px; }
+    footer { margin-top:46px; color:var(--muted); font-size:12px; }
+    @media (max-width:850px) {
+      .shell { display:block; } aside { position:static; height:auto; padding:24px; border-right:0; border-bottom:1px solid var(--line); }
+      aside .eyebrow { margin-bottom:12px; } nav { display:flex; gap:8px 20px; flex-wrap:wrap; } .aside-note { display:none; }
+      main { padding:30px 24px 48px; } .guidance { grid-template-columns:1fr; gap:16px; } figure { margin:16px; } .reference-header { padding:20px 16px 0; }
+    }
+    @media (prefers-color-scheme:dark) {
+      :root { color-scheme:dark; --bg:#171d19; --surface:#1f2722; --ink:#eef0eb; --muted:#b2beb5; --line:#3d4b41; --accent:#a4d7b7; --tint:#24362b; --code:#2a342e; }
+    }
+    @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+    @media print { aside,.skip { display:none; } .shell { display:block; } main { padding:0; } .reference { break-inside:avoid; } :root { --bg:#fff; --surface:#fff; --ink:#222; --muted:#555; --line:#ddd; --accent:#245d43; --tint:#f3f6f3; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<div class="shell">
+  <aside aria-label="Guide navigation">
+    <div class="wordmark">Volplane</div>
+    <p class="eyebrow">Frontend field guide</p>
+    <nav aria-label="Contents">
+      <a href="#start">01 &nbsp; Start here</a>
+      <a href="#references">02 &nbsp; Saved references</a>
+      <a href="#patterns">03 &nbsp; What to use, when</a>
+      <a href="#tools">04 &nbsp; Tools &amp; ownership</a>
+      <a href="#baseline">05 &nbsp; Proposed baseline</a>
+      <a href="#workflow">06 &nbsp; Future thread workflow</a>
+      <a href="#gaps">07 &nbsp; Gaps &amp; evidence</a>
+    </nav>
+    <p class="aside-note">Prepared 13 October 2026.<br>Reference guidance only.<br>No connected mail or app implementation.</p>
+  </aside>
+  <main id="guide">
+    <header>
+      <span class="eyebrow">Design reference / v1 / 2026-10-13</span>
+      <h1>A clear starting point<br>for Volplane’s frontend.</h1>
+      <p class="lead">Saved visual evidence, the patterns worth carrying forward, and practical guidance on what to use and when. Read this before a future inbox, selection, or command UI task.</p>
+      <span class="tag">Documentation artifact</span><span class="tag">Superhuman via Mobbin</span><span class="tag">Personal macOS client</span>
+    </header>
+
+    <section id="start">
+      <h2>01 / Start here</h2>
+      <p>Volplane’s frontend should make scanning, opening, and acting on email fast and predictable. Use these screenshots for visual hierarchy, density, selection, and command discovery. Build original Volplane components and branding.</p>
+      <div class="note"><p><strong>Authority:</strong> <a href="../../AGENTS.md">AGENTS.md</a> owns architecture, stack, priorities, privacy, and agent behavior. This guide translates selected references into frontend proposals. Its CSS styles this document; it is not an approved application theme.</p></div>
+      <div class="note"><p><strong>Marketing site, 2026-10-29.</strong> volplane.me (<code>site/</code>) is not this guide. Its design is the volplane.me section of <a href="DESIGN.md">DESIGN.md</a>: type, one short inbox frame, and the real download buttons. Do not use these references to put a fake Gmail client, keycaps, a flight path, a grain stage, or install theater back on the marketing site. This file stays app-frontend guidance.</p></div>
+      <div class="note"><p><strong>Real data first — owner direction, 2026-10-13.</strong> Use real mail and integrations for normal development and acceptance, starting with <code>the development mailbox</code>. Its Gmail identity and inbox were verified in the owner's browser; Volplane OAuth/API/sync has not been implemented. Avoid mock/synthetic data unless an isolated unsafe or otherwise untestable edge case makes it absolutely necessary. Explain any exception. Keep private mail and screenshots outside Git and this guide.</p></div>
+      <p class="compact">Read alongside <a href="../research/superhuman-reference.md">competitor workflow and shortcut research</a> and <a href="../research/integrations-and-stack.md">integration and stack research</a>. This file is self-contained for offline reading; repository links work from its original location.</p>
+    </section>
+
+    <section id="references">
+      <h2>02 / Saved visual references</h2>
+      <p class="muted">Superhuman screens on Mobbin, studied on 2026-10-13. The screenshots belong to Superhuman and Mobbin, so this guide only links to them. They are not Volplane screens, fixtures, or proof of current native Mac behavior.</p>
+
+      <article class="reference" id="ref-navigation">
+        <div class="reference-header"><span class="eyebrow">Reference A</span><h3>Mailbox navigation and dense inbox</h3></div>
+        <figure><figcaption><a href="https://mobbin.com/screens/794d4dae-d263-4883-a6e1-bdcce480ac8c">Open the Superhuman screen on Mobbin</a></figcaption></figure>
+        <div class="guidance"><div><h4>Observed</h4><p>The account sits above mailbox destinations; the active destination has a pale highlight. Rows use restrained metadata. The expanded sidebar covers part of the underlying list in this capture.</p></div><div><h4>Use in Volplane when</h4><p>Designing account/mailbox navigation and inbox scanning. Keep destination labels readable and timestamps quiet. Treat collapsible versus persistent navigation as a Volplane design decision to validate.</p></div></div>
+      </article>
+
+      <article class="reference" id="ref-selection">
+        <div class="reference-header"><span class="eyebrow">Reference B</span><h3>Selection and contextual shortcut help</h3></div>
+        <figure><figcaption><a href="https://mobbin.com/screens/0e821e22-026a-4641-a91b-ac63b0c9e4bc">Open the Superhuman screen on Mobbin</a></figcaption></figure>
+        <div class="guidance"><div><h4>Observed</h4><p>Selected rows have full-width blue fills and checked controls. Sender and subject columns align. A separate panel exposes key bindings by navigation and action groups.</p></div><div><h4>Use in Volplane when</h4><p>Designing row selection, later bulk actions, and shortcut help. Define focused, selected, and opened states separately. A visible checkbox and focus indicator must supplement color.</p></div></div>
+      </article>
+
+      <article class="reference" id="ref-filter">
+        <div class="reference-header"><span class="eyebrow">Reference C</span><h3>A focused conversation filter overlay</h3></div>
+        <figure><figcaption><a href="https://mobbin.com/screens/26e7e85d-6f20-4100-9af8-6a051c118a2e">Open the Superhuman screen on Mobbin</a></figcaption></figure>
+        <div class="guidance"><div><h4>Observed</h4><p>A compact overlay has a title, a clearly highlighted option, and aligned shortcut hints. The inbox remains visible behind it. This screenshot shows a filter menu, not a searchable command palette.</p></div><div><h4>Use in Volplane when</h4><p>Designing small filter pickers. Carry its label/selection/key-hint hierarchy into a future palette, then add search behavior deliberately. Choose overlay colors from Volplane’s theme and contrast requirements.</p></div></div>
+      </article>
+      <p class="compact" style="margin-top:20px">The links and the hashes of the studied captures are in <a href="references/SOURCES.md">references/SOURCES.md</a>. Do not use screenshot pixels, competitor logos, or sample message text as product assets or test data.</p>
+    </section>
+
+    <section id="patterns">
+      <h2>03 / What to use, when</h2>
+      <div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Use when</th><th>Volplane implementation guidance</th></tr></thead><tbody>
+        <tr><td>Dense conversation rows<br><a href="#ref-selection">Reference B</a></td><td>Scanning the inbox and search results.</td><td>Align sender, subject/snippet, labels, and timestamp. Emphasize unread sender/subject; truncate secondary text. Preserve IDs and selection during sync.</td></tr>
+        <tr><td>Mailbox navigation<br><a href="#ref-navigation">Reference A</a></td><td>Switching Inbox, Drafts, Sent, Starred, and Trash.</td><td>Keep destinations stable. Add only implemented workflows. A future split is a saved view over messages, not another message store.</td></tr>
+        <tr><td>Selection and focus<br><a href="#ref-selection">Reference B</a></td><td>Moving between conversations or choosing multiple rows.</td><td>Use independent focused-row and selected-ID state. Keep a visible focus ring and selection marker. Define the next target after archive/delete.</td></tr>
+        <tr><td>Small filter menu<br><a href="#ref-filter">Reference C</a></td><td>Choosing among a small number of bounded filters.</td><td>Use a menu/popover with keyboard navigation, active choice, Escape dismissal, and focus restoration. Do not give menu items unrelated actions.</td></tr>
+        <tr><td>Searchable command palette<br>Volplane proposal</td><td>Finding and executing commands by name.</td><td>Use cmdk with accessible dialog behavior. Read command labels, keys, contexts, availability, and execution from one registry.</td></tr>
+        <tr><td>Shortcut help<br><a href="#ref-selection">Reference B</a></td><td>Learning commands without leaving the current task.</td><td>Show bindings from the registry. Verify against dated shortcut research; avoid copying every key shown in a screenshot. Suppress mail keys during typing/IME.</td></tr>
+        <tr><td>Thread reader<br>Needs a reference</td><td>Opening a conversation and reading individual messages.</td><td>Fetch a dedicated reader reference before matching its visuals. Separate message and thread identity. Isolate sanitized mail HTML from the app bridge.</td></tr>
+        <tr><td>Composer<br>Needs a reference</td><td>Drafting, replying, reply-all, and forwarding.</td><td>Study a dedicated composer first. Tiptap remains a candidate. Persist edits before “saved”; preserve user text across cancellation and remote conflicts.</td></tr>
+        <tr><td>Optional secondary panel<br>Scope decision</td><td>Showing useful local context or user-requested shortcut help.</td><td>The references show Recent Opens, but read tracking is deferred in Volplane. Do not infer a tracking feature from the layout.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section id="tools">
+      <h2>04 / Tools, components, and ownership</h2>
+      <p>These choices come from Volplane’s project guide. Packages are planned, not installed; verify stable versions, compatibility, maintenance, and licenses when implementation begins.</p>
+      <div class="table-wrap"><table><thead><tr><th>Use</th><th>When</th><th>Owner / boundary</th></tr></thead><tbody>
+        <tr><td>Product Design + Mobbin</td><td>Finding visual evidence, comparing a flow, or choosing a screen direction.</td><td>Inspect actual images. Record source, date, state, and gaps. Research does not authorize app work, provider access, or publication.</td></tr>
+        <tr><td>Figma tools</td><td>The user requests editable layouts, tokens, components, or a prototype.</td><td>Load the matching Figma skill before its tools. Keep Volplane branding original and compare later with the actual Electron UI.</td></tr>
+        <tr><td>Image generation</td><td>Exploring a requested icon, illustration, or visual asset.</td><td>Use for raster assets; editable controls, text, and layouts remain real UI components.</td></tr>
+        <tr><td>CSS tokens + Tailwind</td><td>Implementing color, typography, spacing, focus, and density consistently.</td><td>A shared token owner supplies component styling. This guide’s document stylesheet is not that owner.</td></tr>
+        <tr><td>React + strict TypeScript</td><td>Views, transient selection, forms, and focus behavior.</td><td>Renderer receives safe view models. It has no provider tokens, generic IPC, direct database, or arbitrary filesystem access.</td></tr>
+        <tr><td>Radix primitives</td><td>Menus, popovers, dialogs, and related accessible controls.</td><td>Use the semantic primitive for the behavior. Verify focus entry, keyboard movement, Escape, and restoration.</td></tr>
+        <tr><td>cmdk + command registry</td><td>Searchable command discovery.</td><td><code>src/shared/</code> is the planned command metadata owner. Palette, help, menus, and buttons must reference it.</td></tr>
+        <tr><td>TanStack Virtual</td><td>Measured list size/rendering cost justifies virtualization.</td><td>Keep stable keys, selected rows, keyboard targeting, and accessibility. Do not add it solely because screenshots show many rows.</td></tr>
+        <tr><td>Zod + narrow preload bridge</td><td>Data crosses IPC or another runtime trust boundary.</td><td>Main validates inputs and sender frames. Preload exposes named capabilities; shared contracts describe requests/results/events.</td></tr>
+        <tr><td>SQLite repository</td><td>Mail cache/search, durable drafts, preferences, and operation journal are implemented.</td><td>One data owner; account-partitioned records. React does not become an alternative persistence layer. Verify packaged native loading.</td></tr>
+        <tr><td>DOMPurify + isolated rendering</td><td>Displaying incoming email HTML.</td><td>Sanitization and isolation work together. No app bridge, script execution, forms, uncontrolled navigation, or default remote images.</td></tr>
+        <tr><td>Browser / Electron checks</td><td>Verifying a requested visual or desktop journey.</td><td>A browser guide preview proves the document renders. Desktop behavior needs the actual Electron app, including keyboard and packaged checks.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section id="baseline">
+      <h2>05 / Proposed implementation baseline</h2>
+      <p>Starting values for a future real-inbox task, subject to design selection and testing. These are Volplane proposals, not measured Superhuman specifications or approved app tokens.</p>
+      <div class="table-wrap"><table><thead><tr><th>Area</th><th>Starting proposal</th><th>Validate before adoption</th></tr></thead><tbody>
+        <tr><td>Typography</td><td>macOS system UI font; 13–14 px inbox text; 12 px metadata; 15–16 px message text.</td><td>Legibility, unread hierarchy, long subjects, text zoom, and light/dark contrast.</td></tr>
+        <tr><td>Spacing / density</td><td>4 px base spacing scale; approximately 36–40 px inbox rows with a roomier density option.</td><td>Keyboard focus visibility, comfortably clickable rows, label wrapping, and viewport fit.</td></tr>
+        <tr><td>Layout</td><td>Approximately 220–250 px navigation when expanded; flexible list; optional secondary panel only when it serves an implemented task.</td><td>Narrow windows, long senders, truncation, reader mode, and restoring focus after navigation.</td></tr>
+        <tr><td>Color / states</td><td>Neutral surfaces; muted secondary text; one original Volplane accent; distinct focus, selected, hovered, and unread states.</td><td>Contrast in both themes; no color-only meaning; sync changes preserve visible selection.</td></tr>
+        <tr><td>Motion</td><td>Short, subtle transitions around 100–150 ms; no motion required to understand a state.</td><td>Reduced motion, rapid keyboard actions, and absence of layout shifts.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section id="workflow">
+      <h2>06 / Use this in future threads</h2>
+      <ol class="steps">
+        <li><strong>Read the owners.</strong> Inspect current Git state, AGENTS.md, relevant research, then this guide. Confirm the task’s authorized scope; a reference is not an instruction to start roadmap work.</li>
+        <li><strong>Pick the matching state.</strong> Use A for navigation, B for selection/help, C for filters. Acquire missing reader, composer, settings, onboarding, or dark-mode references before claiming a visual match.</li>
+        <li><strong>Inspect current components.</strong> Once code exists, extend its tokens and owners. Verify planned paths rather than inventing a competing registry, repository, or provider adapter.</li>
+        <li><strong>Implement a bounded real journey.</strong> Follow the authorized milestone. Build the desktop shell, then connect Google and read a bounded real inbox. Use the owner's browser to compare mailbox state with actual app/API/cache results. Missing access is a visible connection state, not permission to fill the UI with fake mail. Browser inspection alone does not verify sync.</li>
+        <li><strong>Compare matching states.</strong> Capture the reference and implementation at comparable viewports. Evaluate hierarchy, columns, density, selection, focus, theme, overflow, and keyboard behavior.</li>
+        <li><strong>Report evidence and update status.</strong> State whether evidence is a static guide, actual Electron app, packaged app, Gmail round trip, or completed AI request. Identify any absolutely necessary isolated synthetic check and its limits. Update this guide when an approved design replaces a proposal.</li>
+      </ol>
+      <div class="note"><p><strong>Future task entry point:</strong> “Read <code>AGENTS.md</code> and <code>docs/design/frontend-guide.html</code>. Use the appropriate saved reference and existing owners for the requested screen; keep unsupported states and provider behavior explicit.”</p></div>
+    </section>
+
+    <section id="gaps">
+      <h2>07 / Gaps and evidence limits</h2>
+      <details open><summary>What these references establish</summary><p>Visible light-theme inbox layouts, a selected-row state with shortcut help, and an open filter menu. We inspected the three downloaded high-resolution images. They do not establish interaction mechanics, exact font/token values, native Mac behavior, or feature availability.</p></details>
+      <details><summary>What still needs dedicated visual research</summary><p>Thread reader, composer, search results, settings, onboarding, dark theme, offline, empty, loading, error, and expired-session states. No design for those states is approved here.</p></details>
+      <details><summary>What remains outside the current milestone</summary><p>A runnable Electron app, installed dependencies, provider setup, connected accounts, real email, and completed AI requests. This HTML is a design guidance document. It contains no mailbox behavior or integration.</p></details>
+      <details><summary>Keeping the references</summary><p>Keep only the canonical Mobbin links and their hashes in references/SOURCES.md. Never commit the screenshots themselves: they belong to Superhuman and Mobbin.</p></details>
+    </section>
+    <footer>Volplane / design reference / prepared 2026-10-13. Project decisions remain in AGENTS.md.</footer>
+  </main>
+</div>
+</body>
+</html>

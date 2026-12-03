@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Writing and sending — Volplane docs</title>
+  <meta name="description" content="Compose, docked replies, formatting, attachments, signatures, snippets, 10-second Undo send, Outbox, offline drafts and Write with AI.">
+  <link rel="canonical" href="https://volplane.me/docs/writing">
+  <meta property="og:title" content="Writing and sending — Volplane docs">
+  <meta property="og:description" content="Compose, docked replies, formatting, attachments, signatures, snippets, 10-second Undo send, Outbox, offline drafts and Write with AI.">
+  <meta property="og:url" content="https://volplane.me/docs/writing">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing" aria-current="page">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Writing and sending</h1>
+        <p class="intro">Compose new messages in a floating window, reply right below an open conversation, and count on a fixed 10-second Undo window every time you send.</p>
+        <h2 id="starting">New messages, replies and forwards</h2>
+        <ul>
+          <li><strong>New message:</strong> press <kbd>C</kbd>. It opens as a floating composer over the window. Use <strong>Pop out</strong> and <strong>Pop in</strong> to move it into its own window.</li>
+          <li><strong>Reply:</strong> press <kbd>R</kbd>, click the reply bar below a conversation or start typing there. The reply docks at the bottom of the conversation, stays put while you scroll above it, grows upward to half the window height and keeps <strong>Send</strong> in view.</li>
+          <li><strong>Reply all:</strong> press <kbd>⇧R</kbd> (<kbd>Shift+R</kbd> on Windows), or <kbd>↵</kbd> (<kbd>Enter</kbd> on Windows) while reading.</li>
+          <li><strong>Forward:</strong> press <kbd>F</kbd>.</li>
+        </ul>
+        <p>A reply’s subject stays folded away until you choose <strong>Edit subject</strong>. Press <kbd>Esc</kbd> to save and close a composer; closing a popped-out composer window asks before closing.</p>
+
+        <h2 id="fields">Fields and formatting</h2>
+        <p>The composer includes <strong>To</strong>, <strong>Cc</strong>, <strong>Bcc</strong>, <strong>Subject</strong> and <strong>From</strong> fields. Use the <strong>Cc</strong> and <strong>Bcc</strong> commands to reveal those lines. Recipient fields suggest contacts and turn pasted line breaks into separate recipients.</p>
+        <p>Messages start in rich text with <strong>Bold</strong> (<kbd>⌘B</kbd>, <kbd>Ctrl+B</kbd> on Windows), <strong>Italic</strong> (<kbd>⌘I</kbd>, <kbd>Ctrl+I</kbd> on Windows), <strong>Quote</strong> and <strong>Link</strong> (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd> on Windows, when the cursor is in the body). Use <strong>Rich / plain text</strong> in the command palette or composer menu to switch modes. Pasted and dropped content is cleaned automatically.</p>
+
+        <h2 id="attachments">Attachments</h2>
+        <p>Click the paperclip button, run <strong>Attach</strong> from the command palette or drag files onto the composer. Each message supports up to 30 files and 20 MB total. If a selection exceeds either limit, Volplane adds none of the files and tells you.</p>
+        <p>Attached images offer <strong>Insert inline</strong>. When forwarding, use <strong>Include original attachments</strong> to bring the thread’s attachments along.</p>
+
+        <h2 id="signatures">Signatures</h2>
+        <p>Create signatures in Settings › Mail › Signatures. Each signature has a title, a From address, a formatted body (Bold, Italic and Link) and separate switches for <strong>New messages</strong>, <strong>Replies</strong> and <strong>Forwards</strong>. Pick a <strong>Default signature</strong> (or None), or choose <strong>Save as signature</strong> in a composer’s menu to save text you just wrote.</p>
+
+        <h2 id="snippets">Snippets</h2>
+        <p>Manage reusable text blocks in Settings › Mail › Snippets, or save text directly from a composer with <strong>Save as snippet</strong>. Snippets can also carry attached files.</p>
+        <p>To use one, click the snippet button or choose <strong>Insert snippet</strong> in the command palette, pick the snippet, fill in any custom fields and choose <strong>Insert snippet</strong>. Supported variables:</p>
+        <table>
+          <thead>
+            <tr><th>Variable</th><th>Fills in</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>{{recipient.firstName}}</td><td>First recipient’s first name</td></tr>
+            <tr><td>{{recipient.email}}</td><td>First recipient’s email address</td></tr>
+            <tr><td>{{sender.name}}</td><td>Your sender name</td></tr>
+            <tr><td>{{name}}</td><td>A labelled field you fill in when inserting</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="send">Send and 10-second Undo send</h2>
+        <p>Press <kbd>⌘↵</kbd> (<kbd>Ctrl+Enter</kbd> on Windows) or click <strong>Send</strong>. There is no extra confirmation dialog. <strong>Send &amp; archive</strong> is available as a separate command.</p>
+        <p>Every send waits for a fixed 10-second local delay before Volplane contacts Gmail. This delay is not a recall: once the countdown finishes and Gmail accepts the message, it is sent. Click <strong>Undo</strong> during the countdown to stop the send and return to your draft.</p>
+        <p>Quitting, restarting or losing your connection cancels any countdown that has not yet been submitted. An app update restart waits for active Undo countdowns to finish first.</p>
+
+        <h2 id="outbox">Outbox and uncertain delivery</h2>
+        <p>Open <strong>Outbox</strong> from the navigation or command palette to see recent sends and their states: Submitting…, Delivery uncertain, Not sent, Send cancelled or Send paused.</p>
+        <p class="note">If a send times out, Volplane never retries it blindly, because Gmail does not guarantee duplicate protection.</p>
+        <p>When a send finishes in <strong>Delivery uncertain</strong>, choose <strong>Check mail</strong> to verify whether Gmail sent it, or choose <strong>Retry…</strong> (which warns that retrying may send a duplicate). Failed sends offer <strong>Return to draft</strong>.</p>
+
+        <h2 id="drafts-offline">Drafts, conflicts and working offline</h2>
+        <ul>
+          <li><strong>Local-first saving:</strong> edits save on your computer before uploading to Gmail. Press <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd> on Windows) to save, or choose <strong>Save online</strong> from the composer’s More menu. Crash recovery is automatic.</li>
+          <li><strong>Conflicts:</strong> if a draft was also edited in Gmail, Volplane detects the conflict instead of overwriting it and shows <strong>Recovered versions</strong>.</li>
+          <li><strong>Discarding:</strong> clicking Discard (the trash icon) gives you 10 seconds to undo before deleting both the local and Gmail copies. A draft opened and left untouched is removed automatically.</li>
+          <li><strong>Offline:</strong> Send, Send later, Send &amp; archive, Save online and Check mail are disabled without a connection. Drafts continue saving on your computer, and mailbox actions queue to replay when you reconnect.</li>
+        </ul>
+
+        <h2 id="write-with-ai">Write with AI</h2>
+        <p>With AI set up, the composer’s <strong>Write with AI</strong> menu offers <strong>Write with AI…</strong>, <strong>Rewrite</strong>, <strong>Shorten</strong>, <strong>More formal</strong>, <strong>Friendlier</strong> and <strong>Translate…</strong>. Generated text appears as a preview with <strong>Apply</strong> and <strong>Discard</strong>, and nothing is sent automatically. See <a href="/docs/ai">Set up AI</a> to turn AI on.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/search">Previous: Search</a>
+          <a href="/docs/accounts">Next: Accounts</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

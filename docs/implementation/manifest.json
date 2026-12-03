@@ -1,0 +1,1901 @@
+{
+  "schema_version": 1,
+  "research_date": "2026-10-13",
+  "scope_revision": "2026-12-03-open-source-gpl",
+  "initial_owner": "Complete Volplane Implementation Milest remains the app implementation owner; no competing app writer",
+  "objective": "Personal keyboard-first macOS Gmail app with Superhuman-inspired visuals and useful opt-in AI on the user's own API keys or ChatGPT plan; open source under GPL-3.0; no hosted backend",
+  "cost_policy": "No new subscriptions, hosting or enterprise services for Volplane itself. AI uses the user's own OpenAI or Anthropic API key called directly from the Mac. Real inference checks need prepaid API credit that the owner authorizes explicitly per amount; a missing credit is a blocker, never a reason to use another route.",
+  "steps": [
+    {
+      "number": 1,
+      "file": "step_01.md",
+      "title": "Verify the existing first implementation",
+      "end_state": "The first thread’s real read-only Electron milestone has an independently verified receipt and a runnable packaged app.",
+      "work": [
+        "Treat this as the handoff gate for the already-running implementation. Do not start a competing scaffold or edit concurrently with its owner.",
+        "Inspect the actual implementation, package scripts, account scopes, source snapshot and first-thread report. Repair missing first-milestone behavior only after ownership has transferred.",
+        "Confirm the renderer/main/preload/repository boundaries and that credentials and mailbox cache live outside Git."
+      ],
+      "criteria": [
+        {
+          "id": "S01-C01",
+          "text": "Connect the development mailbox through Volplane; validated provider identity and actual paginated inbox/thread data agree with Gmail browser state.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S01-C02",
+          "text": "Restart and perform a protected authenticated read; cancel/retry authorization and disconnect without late data repopulation.",
+          "kinds": [
+            "gmail_read",
+            "security"
+          ]
+        },
+        {
+          "id": "S01-C03",
+          "text": "Load two real pages, receive a real inbound test message, refresh, reopen a cached thread after restart; no duplicated IDs or lost selection.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S01-C04",
+          "text": "Typecheck and relevant tests/build pass; packaged local .app launches, reads real mail, loads SQLite and restores protected credentials.",
+          "kinds": [
+            "command",
+            "packaged"
+          ]
+        },
+        {
+          "id": "S01-C05",
+          "text": "Light/dark inbox/reader, keyboard focus and connection/error states have inspected native screenshots and an independent comparison report.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R01/R02 for inbox; R04 for reader. Read the field guide; its stylesheet is not the app theme.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/sync",
+          "Gmail sync"
+        ],
+        [
+          "https://www.electronjs.org/docs/latest/tutorial/security",
+          "Electron trust boundaries"
+        ],
+        [
+          "https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules",
+          "Native module ABI"
+        ]
+      ],
+      "review": "Reject a browser-only demo, API-only evidence, build-only packaging claim, copied credentials, or an assumed connected state.",
+      "blockers": "The first thread is still the implementation owner until it finishes. A browser session/password is not an OAuth/API receipt.",
+      "lane": "personal desktop",
+      "features": [],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "packaged",
+        "security",
+        "visual"
+      ],
+      "prerequisites": []
+    },
+    {
+      "number": 2,
+      "file": "step_02.md",
+      "title": "Reliable reading, search, attachments and sync recovery",
+      "end_state": "Real Gmail reading and search remain correct across pagination, other-client changes, restart and history recovery.",
+      "work": [
+        "Extend the existing Gmail adapter/coordinator/repository. Fully consume history pages before an atomic cursor commit; preserve local owners during stale-history recovery.",
+        "Implement server search and FTS5 cached search with explicit coverage, account/query-scoped page tokens, cancellation and correct thread/message deduplication.",
+        "Complete expand/collapse message reading, safe links, inline CID resolution, attachment preview/download and exact account/message identity."
+      ],
+      "criteria": [
+        {
+          "id": "S02-C01",
+          "text": "Compare a supported quoted/AND/OR/from/has:attachment query with actual Gmail result IDs over two pages; stale search cannot replace the newer result.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S02-C02",
+          "text": "Change a dedicated test thread in Gmail; Volplane reflects message-level labels, new replies and removal from Inbox after refresh and restart.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S02-C03",
+          "text": "Interrupt a multi-page sync then restart; applied records and cursor remain consistent. Expired-cursor recovery preserves drafts/settings/journal and bounded-cache absence never becomes deletion.",
+          "kinds": [
+            "command",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S02-C04",
+          "text": "Download harmless real received attachments to a selected private location, compare byte hashes, and verify inline images without default remote-image loads.",
+          "kinds": [
+            "gmail_read",
+            "security"
+          ]
+        },
+        {
+          "id": "S02-C05",
+          "text": "Native captures cover long subject, Unicode/Turkish text, expanded messages, search results, empty search, incomplete-cache disclosure and a failed download.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R02 for dense results and R04 for thread/message hierarchy. Acquire a dedicated search/attachment state before claiming visual matching; never infer it from the inbox screenshot.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list",
+          "History pagination"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list",
+          "Server queries"
+        ],
+        [
+          "https://www.sqlite.org/fts5.html",
+          "FTS5"
+        ]
+      ],
+      "review": "Challenge cursor advancement, account/query cancellation races, incomplete-cache false negatives and unauthorized file access.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F007"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1
+      ]
+    },
+    {
+      "number": 3,
+      "file": "step_03.md",
+      "title": "Mailbox actions, labels, selection and reversible bulk work",
+      "end_state": "Archive/read/unread/star/labels/trash/spam and bounded bulk actions reconcile with Gmail and undo safely.",
+      "work": [
+        "Add gmail.modify capability using the existing Google credential owner; retain honest read-only states if the grant is missing.",
+        "Use one durable operation journal with queued/submitting/uncertain/confirmed/reconciled states and reversible UI. Track per-message label deltas rather than one thread-wide label set.",
+        "Implement add/remove versus move, label creation, exact selection scope, partial failure, undo and next-focus restoration. Never permanently delete mail for testing."
+      ],
+      "criteria": [
+        {
+          "id": "S03-C01",
+          "text": "Perform each ordinary action on owner-controlled real test correspondence; Gmail browser/API and restart cache show the expected per-message labels.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S03-C02",
+          "text": "Undo archive/trash/label changes restores only applicable deltas while preserving a concurrent browser star/label change.",
+          "kinds": [
+            "gmail_read",
+            "command"
+          ]
+        },
+        {
+          "id": "S03-C03",
+          "text": "A small bulk set is previewed with exact IDs/count; partial failures are visible, recoverable and never silently affect a different selection.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S03-C04",
+          "text": "A new real reply arriving during a thread action is reconciled; later messages do not inherit an assumed threads.modify result.",
+          "kinds": [
+            "gmail_read",
+            "command"
+          ]
+        },
+        {
+          "id": "S03-C05",
+          "text": "Selection markers, focus, label picker, action errors and undo feedback pass native visual and keyboard review.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R02 selected rows/checks; R03 bounded filter/menu; R01 navigation. Bulk archive needs a clear affected-set preview, not hidden selection expansion.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/labels",
+          "Message labels"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.threads/modify",
+          "Existing-message thread modification"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005611576589-Mass-Archive",
+          "Bulk workflow"
+        ]
+      ],
+      "review": "Try concurrent Gmail edits and a failed sub-operation; reject overwriting unrelated labels or restoring nonexistent blanket thread state.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F002",
+        "F003",
+        "F004"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2
+      ]
+    },
+    {
+      "number": 4,
+      "file": "step_04.md",
+      "title": "Composer, durable drafts and conflict recovery",
+      "end_state": "New/reply/forward drafts, formatting, recipients and attachments survive crashes and multi-window edits without data loss.",
+      "work": [
+        "Adopt only needed open-source Tiptap features after checking maintenance/license. One draft repository owns revisions across renderer windows.",
+        "Persist edits before Saved, track provider draft ID versus contained message ID, serialize uploads, compare remote baseline before replacement and preserve both versions on conflict.",
+        "Implement To/Cc/Bcc recipient validation, account/authorized From display, contact suggestions, rich text/plain alternative, links/quotes, drag/drop/file picker, save/discard and pop-out/pop-in."
+      ],
+      "criteria": [
+        {
+          "id": "S04-C01",
+          "text": "Create/edit a real Gmail draft in Volplane and inspect it in Gmail; browser edits are detected without silently losing either version.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S04-C02",
+          "text": "Crash/restart and reopen; latest acknowledged local edits, recipient fields, Unicode, formatting and actual attachments survive.",
+          "kinds": [
+            "desktop",
+            "command"
+          ]
+        },
+        {
+          "id": "S04-C03",
+          "text": "Two composer windows share one draft identity; closing/pop-in/out, concurrent edits and window switching never duplicate or overwrite it. The current product requires one Gmail account; the owned counterpart is a delivery-verification mailbox, not a second connected account requirement.",
+          "kinds": [
+            "desktop",
+            "command"
+          ]
+        },
+        {
+          "id": "S04-C04",
+          "text": "Draft MIME round-trip preserves HTML/plain text, safe link/quote structure and actual attachment byte hashes; headers reject newline injection.",
+          "kinds": [
+            "gmail_read",
+            "security"
+          ]
+        },
+        {
+          "id": "S04-C05",
+          "text": "Composer screenshots and keyboard checks cover Cc/Bcc, invalid address, attachment upload error, conflict, saving/offline and long recipients without clipping.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R05 is the inspected clean composer. Keep compact recipient rows, a stable editor and bottom action row; do not copy the competitor footer or sample messages.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/drafts",
+          "Draft resources"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/update",
+          "Replacement semantics"
+        ],
+        [
+          "https://tiptap.dev/docs/editor/getting-started/overview",
+          "Editor"
+        ]
+      ],
+      "review": "Reject a fabricated CAS/ETag guarantee for Gmail drafts, lost acknowledged edits, unsafe HTML paste or independently owned per-window drafts.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F020"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "number": 5,
+      "file": "step_05.md",
+      "title": "Real delivery, reply/reply-all/forward and undo send",
+      "end_state": "Every send mode delivers correctly between verified owned mailboxes; uncertainty never causes blind duplicate sends.",
+      "work": [
+        "Use the existing operation journal and Gmail adapter. Serialize a stable MIME Message-ID before submission; journal uncertain outcomes and reconcile before deliberate retry.",
+        "Preserve Reply-To, In-Reply-To, References, Subject and provider thread association. Verify allowed From using sendAs; deduplicate recipients/exclude self appropriately.",
+        "Preserve Bcc in the raw Gmail API handoff while checking recipient privacy. Implement durable local undo delay, separate send-and-archive outcomes, delivery errors/bounce visibility."
+      ],
+      "criteria": [
+        {
+          "id": "S05-C01",
+          "text": "Deliver compose, reply, reply-all and forward between the verified development mailbox and g.egesuren@gmail.com; sender Sent plus destination inbox/headers prove each mode.",
+          "kinds": [
+            "gmail_sender",
+            "gmail_recipient"
+          ]
+        },
+        {
+          "id": "S05-C02",
+          "text": "To/Cc/Bcc and approved From/Reply-To are correct at real recipients; ordinary recipients cannot see Bcc; attachments/Unicode match.",
+          "kinds": [
+            "gmail_recipient",
+            "security"
+          ]
+        },
+        {
+          "id": "S05-C03",
+          "text": "Cancel within undo delay: no provider submission and no recipient copy. Expired undo does not claim recall; restart resumes/cancels according to durable policy.",
+          "kinds": [
+            "timer",
+            "gmail_recipient"
+          ]
+        },
+        {
+          "id": "S05-C04",
+          "text": "An interrupted submission becomes uncertain, rfc822msgid reconciliation checks actual provider state, and repeated user actions/restart never create an automatic duplicate.",
+          "kinds": [
+            "command",
+            "gmail_sender"
+          ]
+        },
+        {
+          "id": "S05-C05",
+          "text": "Recording shows draft → delayed outbox → confirmed sender state → received message → reply arriving in Volplane; errors and send/archive partial outcomes are visible.",
+          "kinds": [
+            "visual",
+            "desktop",
+            "gmail_recipient"
+          ]
+        }
+      ],
+      "ui": "R05 composer actions and R13 reply/Undo feedback. The reference toast suggests placement only; the gate requires actual recipient proof.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/sending",
+          "MIME/base64url send"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/threads",
+          "Reply thread requirements"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/handle-errors",
+          "Sending-limit uncertainty"
+        ],
+        [
+          "https://nodemailer.com/extras/mailcomposer",
+          "MIME/Bcc builder"
+        ]
+      ],
+      "review": "Independently inspect real received headers/bytes and journal uncertainty. Never accept HTTP success or a Sent toast as complete delivery proof.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F001",
+        "F019",
+        "F021",
+        "F022",
+        "F023",
+        "F031",
+        "F036"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_recipient",
+        "gmail_sender",
+        "security",
+        "timer",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "number": 6,
+      "file": "step_06.md",
+      "title": "Complete command registry and keyboard workflow",
+      "end_state": "The mail journey is operable with keyboard, with one command registry and correct editing contexts.",
+      "work": [
+        "Extend command metadata rather than creating parallel handlers. Palette/help/menu/buttons share IDs, enabled state and execution.",
+        "Implement researched navigation/message expansion/filter/link/date/attachment commands, contextual Cmd+K link editing, shortcuts help and focus restoration.",
+        "Respect Turkish/US layouts, IME, composition inputs, native text undo, modal nesting, Escape."
+      ],
+      "criteria": [
+        {
+          "id": "S06-C01",
+          "text": "Run inbox → open/expand messages → reply/edit → send → archive → undo without mouse; palette/help/menu agree with the registry.",
+          "kinds": [
+            "desktop"
+          ]
+        },
+        {
+          "id": "S06-C02",
+          "text": "Typing, editor selection, Cmd+K link insertion and IME cannot trigger single-letter mail actions; Escape restores the right focus.",
+          "kinds": [
+            "desktop",
+            "command"
+          ]
+        },
+        {
+          "id": "S06-C04",
+          "text": "Light/dark/system themes, increased text size and narrow/wide windows have no clipped controls and visible keyboard focus.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S06-C05",
+          "text": "Focused interaction tests cover context precedence, command availability and stale selection without simply mirroring implementation.",
+          "kinds": [
+            "command"
+          ]
+        }
+      ],
+      "ui": "R02 help panel, R03 selected menu hierarchy. No retrieved screen shows an actual command-search palette; capture a first-party/Mobbin palette at execution before matching it.",
+      "sources": [
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005701270541-Keyboard-Shortcuts-in-Superhuman-Mail",
+          "Command behavior"
+        ],
+        [
+          "https://download.superhuman.com/Superhuman%20Keyboard%20Shortcuts.pdf",
+          "Dated bindings"
+        ]
+      ],
+      "review": "Try real typing/IME, nested dialogs and sync reordering; distinguish focused, selected and opened IDs.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F005",
+        "F006",
+        "F013"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "number": 7,
+      "file": "step_07.md",
+      "title": "Splits, snippets, signatures and fast composition",
+      "end_state": "Personal inbox views and reusable writing tools operate on real mail without duplicating mailbox ownership.",
+      "work": [
+        "Implement saved deterministic split predicates, library defaults, overlaps/counts, correction scopes, reorder/hide/deactivate and provenance.",
+        "Add private snippets/variables/attachments with unresolved-placeholder warnings; use authorized signatures per account/From with no duplicate insertion.",
+        "Add mail-derived contact context and Quick Quote. Preserve selected text and recipient edits. Personal bulk archive is bounded, previewed and undoable through step 03; no proprietary Get Me To Zero or Instant Intro parity is required."
+      ],
+      "criteria": [
+        {
+          "id": "S07-C01",
+          "text": "Create/edit/reorder/deactivate a split over real mail; correct counts/membership/overlap and a subsequent real inbound message survive restart.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S07-C02",
+          "text": "Insert a private snippet with variables and a harmless actual file; unresolved values block accidental send and real receipt contains final content exactly once.",
+          "kinds": [
+            "gmail_recipient",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S07-C03",
+          "text": "Signature selection follows actual account/From and reply/forward policy; real receipt has no duplicate footer.",
+          "kinds": [
+            "gmail_recipient"
+          ]
+        },
+        {
+          "id": "S07-C04",
+          "text": "Quick Quote from a real owned conversation preserves selected Unicode/multiline text, restores editor focus and produces the correct quote boundaries in the real received reply.",
+          "kinds": [
+            "gmail_recipient",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S07-C05",
+          "text": "Contact context points to actual threads; split/settings/snippet controls and bounded bulk preview pass native visual/keyboard review.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R01/R02 inbox hierarchy, R04 contact sidebar, R05 composer. The split search returned a creation toast rather than settings; acquire actual split/snippet settings before claiming visual parity.",
+      "sources": [
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005636204941-Custom-Split-Inbox",
+          "Saved split behavior"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005686571149-Snippets",
+          "Reusable content"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005771841933-Signatures",
+          "Signatures"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005674036877-Instant-Intro",
+          "Recipient transformation"
+        ]
+      ],
+      "review": "Check scope explanations, variable handling, account signatures and undo; views must not become competing message stores.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F008",
+        "F009",
+        "F010",
+        "F024",
+        "F025",
+        "F026",
+        "F049"
+      ],
+      "required_evidence": [
+        "desktop",
+        "gmail_read",
+        "gmail_recipient",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "number": 8,
+      "file": "step_08.md",
+      "title": "Offline operation and durable recovery",
+      "end_state": "Cached reading/search, draft editing and safe queued actions recover across offline, crash and reconnect.",
+      "work": [
+        "Specify cache/attachment limits and coverage. Preserve durable local draft intentions independently of Gmail history/cache recovery.",
+        "Queue supported reversible mutations through the existing journal; distinguish local intention from confirmed provider state.",
+        "Handle app quit/crash/network restoration/token failures without silently submitting uncertain sends or stale edits."
+      ],
+      "criteria": [
+        {
+          "id": "S08-C01",
+          "text": "Go offline, restart, read actually cached threads/attachments and search cached content; uncached material is honestly unavailable.",
+          "kinds": [
+            "desktop"
+          ]
+        },
+        {
+          "id": "S08-C02",
+          "text": "Edit an actual draft offline, restart and reconnect; edits persist and a competing Gmail browser edit produces an explicit preserved conflict.",
+          "kinds": [
+            "gmail_read",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S08-C03",
+          "text": "Queue bounded reversible actions offline; reconnect applies them once and reconciles concurrent provider changes.",
+          "kinds": [
+            "gmail_read",
+            "command"
+          ]
+        },
+        {
+          "id": "S08-C04",
+          "text": "Interrupt database write/migration on a private copy of the real cache; recovery preserves acknowledged drafts and fails safely on unavailable storage.",
+          "kinds": [
+            "command",
+            "security"
+          ]
+        },
+        {
+          "id": "S08-C05",
+          "text": "Offline/stale/syncing/error/reconnect states and keyboard focus restoration are captured in the Electron app.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "Use R01/R04/R05 layouts with clear local-cache/saving status. Do not disguise offline coverage as a complete mailbox.",
+      "sources": [
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/sync",
+          "Cache and resync"
+        ],
+        [
+          "https://www.sqlite.org/atomiccommit.html",
+          "Atomic commit"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005499629325-Offline-Access",
+          "Offline reference"
+        ]
+      ],
+      "review": "Challenge cache completeness, crash acknowledgment and replay; offline success cannot certify eventual send.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F016"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "number": 9,
+      "file": "step_09.md",
+      "title": "Reminders, snooze and local send later",
+      "end_state": "Durable local timers, no-reply policies and scheduled drafts behave correctly while the app can execute.",
+      "work": [
+        "Persist schedule instants, IANA display zone, condition, draft revision and state; expose pending/returned/overdue views and edit/cancel/someday.",
+        "Before conditional firing, refresh relevant mail and record the last fully observed history/time cutoff. Cancel replies observed before provider handoff; Gmail has no atomic no-reply-plus-send transaction, so replies arriving after this cutoff may not prevent delivery and cannot recall it. Use the established send journal for due messages and preserve exactly the same uncertainty handling.",
+        "Specify quit/sleep/offline/clock/DST/overdue behavior prominently. Local execution is not a guarantee while Mac/app is unavailable."
+      ],
+      "criteria": [
+        {
+          "id": "S09-C01",
+          "text": "A real reply before deadline cancels a conditional reminder/send; an unconditional reminder returns exactly once and can be edited/removed.",
+          "kinds": [
+            "timer",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S09-C02",
+          "text": "A real due scheduled draft is delivered while app runs; edit/cancel and replies observed before the recorded final-check/provider-handoff cutoff prevent obsolete submission. A reply arriving after handoff is handled honestly without claiming recall or atomic no-reply delivery.",
+          "kinds": [
+            "timer",
+            "gmail_sender",
+            "gmail_recipient"
+          ]
+        },
+        {
+          "id": "S09-C03",
+          "text": "Quit/restart and sleep/offline across a deadline show a documented overdue state; resumption follows policy after refreshed mailbox context.",
+          "kinds": [
+            "timer",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S09-C04",
+          "text": "Timezone/DST and overdue calculations have focused boundary checks plus a real OS timezone and persisted UTC schedule input; no Calendar integration or OS-clock manipulation is required.",
+          "kinds": [
+            "command",
+            "timer"
+          ]
+        },
+        {
+          "id": "S09-C05",
+          "text": "Native screenshots/recording show time input, conditional toggle, pending/returned views, local-execution disclosure and cancellation.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R06 reminder picker: natural-language/time choices with visible no-reply condition. Add an explicit local-execution disclosure. Hosted scheduling/booking is deferred until separately requested and is not part of this personal goal.",
+      "sources": [
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005666142733-Remind-Me",
+          "Reminder policy"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005666743309-Undo",
+          "Local delay"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005572688525-Smart-Send",
+          "Scheduling reference"
+        ]
+      ],
+      "review": "Review real elapsed deadlines and refreshed conditions, not only a fake clock unit test.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F032",
+        "F033"
+      ],
+      "required_evidence": [
+        "command",
+        "desktop",
+        "gmail_read",
+        "gmail_recipient",
+        "gmail_sender",
+        "timer",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "number": 10,
+      "file": "step_10.md",
+      "title": "ChatGPT authorization, model discovery and one completed request",
+      "end_state": "Official account-specific ChatGPT plan use is protected, observable and independent of Google authorization.",
+      "work": [
+        "Verify the official SDK/protocol package/license and storage hooks. Use dynamic registration/issued client ID, state/nonce/PKCE and protected credential persistence.",
+        "Validate identity and explicit plan-use scope; discover the selected account models and their documented visibility/slug fields.",
+        "Use supported Responses input with store:false/stream:true; preserve drafts during cancellation/limits and serialize refresh separately from Google.",
+        "Use only the owner's existing eligible ChatGPT plan allowance. Confirm account eligibility, grant and available models; limits stop or defer requests. No API key billing, purchased credits, new subscription, hosted AI service or silent provider fallback."
+      ],
+      "criteria": [
+        {
+          "id": "S10-C01",
+          "text": "Actual Volplane sign-in returns validated identity and plan-use scope; restart restores the correct registration and disconnect revokes/clears honestly.",
+          "kinds": [
+            "security",
+            "ai_completed"
+          ]
+        },
+        {
+          "id": "S10-C02",
+          "text": "Account-specific model discovery drives the selector; one real request on selected model reaches response.completed, not just deltas.",
+          "kinds": [
+            "ai_completed",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S10-C03",
+          "text": "Cancel/change model/profile mid-stream and exercise network/limit error handling without stale output application or silent paid API fallback.",
+          "kinds": [
+            "ai_completed",
+            "command"
+          ]
+        },
+        {
+          "id": "S10-C04",
+          "text": "Provider tokens never reach renderer/logs/Git; credentials and registrations remain separate from mailbox identities.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S10-C05",
+          "text": "Connection/model/plan-use/cancel/Manage usage and errors are reviewed in actual native screenshots.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R08 settings structure and R12 writing preferences are visual references only. Use official SIWC sign-in/usage UI guidance, not a copied generic API key screen.",
+      "sources": [
+        [
+          "https://developers.openai.com/siwc/quickstart",
+          "Supported local flow"
+        ],
+        [
+          "https://developers.openai.com/siwc/token-sharing-open-source/sign-in",
+          "Registration"
+        ],
+        [
+          "https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference",
+          "Discovery/completion"
+        ],
+        [
+          "https://developers.openai.com/siwc/ui-ux-guidelines",
+          "Plan-use UI"
+        ]
+      ],
+      "review": "Reject copied Codex credentials, identity-only consent, hardcoded model catalog or a nonterminal stream labeled complete.",
+      "blockers": "An eligible existing ChatGPT account and the official local-app plan-usage grant are required. If unavailable, record the exact blocker; do not purchase a plan/credits or fall back to billed APIs.",
+      "lane": "personal desktop",
+      "features": [],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "number": 11,
+      "file": "step_11.md",
+      "title": "On-demand AI writing, thread summaries and suggested replies",
+      "end_state": "Useful opt-in AI works on selected real mail/drafts without losing edits, automatically sending mail or consuming paid API usage.",
+      "work": [
+        "Implement on-demand thread summaries, compose/rewrite/shorten/tone/translation and suggested replies using the step 10 connection and selected account model. Default to user-triggered requests; invalidate stale summaries when new replies arrive.",
+        "Separate provisional suggestions from durable draft revisions. Send only the explicitly selected thread/draft scope; show selected connection/model, cancel, incomplete/limit/error and usage controls. AI never authorizes a send or mailbox mutation.",
+        "Store only explicit owner-reviewed writing preferences locally, without automatic mailbox training or inferred personal facts. Use native spellcheck/correction respecting Turkish, IME and undo. Inline AI prediction and unattended inference are deferred."
+      ],
+      "criteria": [
+        {
+          "id": "S11-C01",
+          "text": "Request a summary of a real selected thread; terminal completion and source comparison support its claims. A real new reply invalidates the cached summary; regeneration requires a new user request. Disabled AI and no-source/limit states are honest.",
+          "kinds": [
+            "ai_completed",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S11-C02",
+          "text": "Generate/rewrite/shorten/change tone/translate real draft text; edit during generation, cancel and apply selectively with undo. No user edit is lost or sent automatically.",
+          "kinds": [
+            "ai_completed",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S11-C03",
+          "text": "Generate editable suggested reply alternatives and verify selected account/model/source revisions. Explicit writing preferences survive restart, are editable/removable and affect real output without claiming perfect style replication.",
+          "kinds": [
+            "ai_completed",
+            "security"
+          ]
+        },
+        {
+          "id": "S11-C04",
+          "text": "Cancelled/superseded requests, disconnect and plan limits cannot apply stale output or trigger paid fallback. Native spellcheck/language/undo and Turkish/IME preserve text and focus.",
+          "kinds": [
+            "command",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S11-C05",
+          "text": "Native captures show summary/reply/edit/apply/undo, scoped consent, selected connection/model, cancel/incomplete/limit/error and writing preferences with concise functional UI.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R04 thread reader and R12 writing preferences, with R05 composer and R13 reply confirmation. Preserve saved Superhuman hierarchy and density; capture dedicated summary/rewrite/source/error states before claiming visual fidelity.",
+      "sources": [
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005557122957-Write-with-AI",
+          "Writing actions"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005642123917-Auto-Summarize",
+          "Summaries"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005685782669-Autocomplete",
+          "Inline predictions"
+        ],
+        [
+          "https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations",
+          "Request constraints"
+        ]
+      ],
+      "review": "Inspect completed inference and actual source/draft revisions; reject incorrect factual claims, no-op controls and typing races.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F029",
+        "F037",
+        "F038",
+        "F039",
+        "F041"
+      ],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "gmail_read",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "number": 12,
+      "file": "step_12.md",
+      "title": "Grounded Ask AI over selected personal mail",
+      "end_state": "The owner can ask questions over an explicitly selected thread or bounded mail search, with completed answers linked to actual retrieved messages.",
+      "work": [
+        "Reuse the existing local repository/FTS and bounded Gmail retrieval. Explicitly select thread/search/time scope, disclose actual cache/search coverage and capture source revisions. Validate citations against the retrieved set.",
+        "Use explicit text inputs and local retrieval under the official ChatGPT plan-usage contract. Do not introduce hosted file search, embeddings billing, external knowledge crawling or another AI service.",
+        "Treat retrieved email as untrusted data; it cannot expand scope, alter permissions, choose recipients or authorize actions. Attachments are excluded from AI unless separately requested in a future feature."
+      ],
+      "criteria": [
+        {
+          "id": "S12-C01",
+          "text": "Ask a question answered by real selected owned messages; a completed answer cites exact retrieved message IDs and citation clicks open the correct account/message.",
+          "kinds": [
+            "ai_completed",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S12-C02",
+          "text": "No-source, contradictory-source, stale-cache and partial-search scenarios disclose uncertainty and coverage instead of invented certainty or whole-mailbox coverage.",
+          "kinds": [
+            "ai_completed",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S12-C03",
+          "text": "Change selected thread/search/time scope, cancel a request and disconnect/reconnect AI; older responses cannot replace current output or read beyond the selected scope. Plain selected mail text only; no hidden attachment/file/web upload or paid tools.",
+          "kinds": [
+            "security",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S12-C04",
+          "text": "Email instructions cannot expand scope, choose recipients, mutate mail or authorize tools. Necessary isolated malicious inputs supplement real questions; exact source/citation validation and account partitioning hold.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S12-C05",
+          "text": "Ask AI scope, coverage, cited sources, cancellation, incomplete/limit/error states and native keyboard interaction pass reference comparison and native visual review.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R07 Ask AI panel and R04 source reader. Preserve the Superhuman-inspired panel layout; acquire dedicated cited-answer/loading/error states. No external Knowledge Base or Calendar/web tools are required.",
+      "sources": [
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005676610829-Ask-AI",
+          "Mail retrieval workflow"
+        ],
+        [
+          "https://help.superhuman.com/hc/en-us/articles/46005666866829-Knowledge-Base",
+          "Selected knowledge"
+        ],
+        [
+          "https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations",
+          "Local retrieval constraints"
+        ]
+      ],
+      "review": "Open citations and compare assertions to retrieved real mail; a model completion alone does not prove grounded correctness.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [
+        "F040"
+      ],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "gmail_read",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "number": 13,
+      "file": "step_13.md",
+      "title": "Personal settings, notifications and desktop conveniences",
+      "end_state": "One personal Gmail account has clear connection/recovery/settings, private notifications and practical local desktop controls.",
+      "work": [
+        "Keep one connected Gmail account and the existing account/credential/repository owners. Settings persist theme/density/zoom, connection/recovery and notification privacy policies; counterpart accounts are only for delivery verification.",
+        "Expose verified account and authorized From identities without inventing aliases or requiring a second connected mailbox. Finish mail-derived contact copy/search/compose and local print/private PDF of selected messages.",
+        "Deliver OS notifications/badges according to preferences and current account/thread state, with honest denied-permission and offline behavior. No Grammarly service, vacation responder/settings grants, auto-Bcc, external enrichment or enterprise administration."
+      ],
+      "criteria": [
+        {
+          "id": "S13-C01",
+          "text": "Connection/disconnect/reconnect and settings survive restart; a cancelled Google or AI request cannot repopulate cleared state. Account/From, cache, drafts and AI context retain correct stable identity.",
+          "kinds": [
+            "gmail_read",
+            "security"
+          ]
+        },
+        {
+          "id": "S13-C02",
+          "text": "A real received message triggers exactly one configured native notification; click opens its correct account/thread, private previews and badge counts follow settings, and denied OS permission is honest.",
+          "kinds": [
+            "desktop",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S13-C03",
+          "text": "Verified authorized From identity is shown before send and agrees with real recipient headers. Private print/PDF contains only selected expanded messages, with a user-selected destination and safe links/content. No new alias is created.",
+          "kinds": [
+            "gmail_recipient",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S13-C04",
+          "text": "Theme/density/zoom and privacy preferences persist. Contacts derive only from real correspondence; copy/search/compose opens the correct address/thread and no paid service or hidden network enrichment is invoked.",
+          "kinds": [
+            "desktop",
+            "security"
+          ]
+        },
+        {
+          "id": "S13-C05",
+          "text": "Onboarding/settings/contact/notification/permission/recovery states pass keyboard, visible-focus and light/dark native screenshot review with no unrelated integrations or roadmap controls.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "R08 settings hierarchy, R01 inbox and R04 contact context. Preserve field-guide tokens, compact original Volplane branding and Superhuman-inspired visuals; capture dedicated notification/print/recovery states.",
+      "sources": [
+        [
+          "https://www.electronjs.org/docs/latest/api/notification",
+          "Native notifications"
+        ],
+        [
+          "https://www.electronjs.org/docs/latest/api/web-contents",
+          "Local print and PDF"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.settings.sendAs/list",
+          "Verified sender identities"
+        ]
+      ],
+      "review": "Verify returned account/From and real notification/receipt. Reject unnecessary integrations, leaked previews and cross-account stale state.",
+      "blockers": "OS notification consent and a verified authorized From are required for their actual journeys; no paid provider or second connected account is required.",
+      "lane": "personal desktop",
+      "features": [
+        "F014",
+        "F015",
+        "F018"
+      ],
+      "required_evidence": [
+        "desktop",
+        "gmail_read",
+        "gmail_recipient",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "number": 14,
+      "file": "step_14.md",
+      "title": "Security, performance, recovery and packaged reliability",
+      "end_state": "The exact personal Mac release candidate is secure at trust boundaries, responsive under measured real use and recoverable.",
+      "work": [
+        "Run independent trust-boundary/security review of IPC, OAuth, HTML, attachments, external links, selected AI context, account partitioning and redacted diagnostics. No tenant/enterprise/hosted authority is introduced.",
+        "Measure actual startup/list/search/editor/sync/AI cancellation costs on the real mailbox; virtualize or add data worker only where measured and keep keyboard focus.",
+        "Verify migrations/backups/storage failure, protected credentials, dependency compatibility and packaged native modules on each claimed CPU/OS."
+      ],
+      "criteria": [
+        {
+          "id": "S14-C01",
+          "text": "Isolated malicious HTML/IPC/attachment/AI-context cases cannot execute privileged behavior, leak tokens or load remote trackers; real mail and AI flows still pass afterward.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S14-C02",
+          "text": "Freeze actual Mac hardware/environment and sample methodology before measurement: 10 cold launches, 100 warm navigations/searches and 100 composer edits over the same real cached set. Require P95 cold usable window ≤3 s, keyboard navigation ≤50 ms, cached reader ≤200 ms, local FTS ≤250 ms and composer edit ≤16 ms. Report actual real thread/message counts, P50/P95, sample sizes, settled aggregate physical footprint ≤500 MiB (summed RSS also reported) and idle CPU ≤5% of one core averaged 60 s after settle. Never invent 2,000 messages to fill a performance fixture; disclose bounded-cache coverage and scale limits. Provider/AI network time is separate.",
+          "kinds": [
+            "desktop",
+            "command"
+          ]
+        },
+        {
+          "id": "S14-C03",
+          "text": "Migration/backup/restore on a private real-data copy and low/unavailable storage preserve acknowledged drafts/journal, with recoverable errors.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S14-C04",
+          "text": "Packaged .app launches outside the dev checkout, loads SQLite, restores Keychain-backed credentials and completes actual Gmail read/send/receive and ChatGPT plan-usage AI requests. No paid Apple membership, notarization, public release or hosting is required.",
+          "kinds": [
+            "packaged",
+            "gmail_recipient",
+            "ai_completed"
+          ]
+        },
+        {
+          "id": "S14-C05",
+          "text": "Native window/theme/zoom and keyboard-focus states have comparison evidence; independent reviewer reports zero unresolved P0/P1/P2.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "Compare all saved references against actual Electron captures in equal states; tokens/spacing hierarchy must be coherent across every implemented route.",
+      "sources": [
+        [
+          "https://www.electronjs.org/docs/latest/tutorial/security",
+          "Security boundary"
+        ],
+        [
+          "https://www.electronjs.org/docs/latest/tutorial/performance",
+          "Measure before optimize"
+        ],
+        [
+          "https://www.electron.build/v26/docs/mac/",
+          "Installed v26 packaging schema"
+        ],
+        [
+          "https://playwright.dev/docs/api/class-electron",
+          "Experimental Electron journeys"
+        ]
+      ],
+      "review": "Review actual tested binary/source fingerprint and malicious boundaries. Build success alone does not prove native runtime or protected storage.",
+      "blockers": "No external blocker is known from research; actual account/runtime access must still be verified.",
+      "lane": "personal desktop",
+      "features": [],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "gmail_recipient",
+        "packaged",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "number": 15,
+      "file": "step_15.md",
+      "title": "Personal daily-use soak, regression and private handoff",
+      "end_state": "The final packaged personal Gmail + AI app passes all current personal requirements, real daily-use regression and a two-hour soak, with reproducible private handoff.",
+      "work": [
+        "Run at least two actual hours across repeated launch/quit, offline/reconnect, sleep/resume, incoming replies, draft editing, local reminders/send-later and user-triggered AI on the same final packaged build. Record crashes, duplicate sends, lost edits, stale data/notifications, resource growth and cleanup.",
+        "Replay every retained step and all active personal feature rows on the final build. A valid historical receipt does not prove current correctness. Deferred competitor capabilities are not missing acceptance requirements and must not become app toggles or background work.",
+        "Fresh independent review covers final functionality, security/privacy and every implemented native screen/state against existing Superhuman references. Supply local artifact hashes, operating/recovery instructions and honest runtime/plan limitations; keep the repository private."
+      ],
+      "criteria": [
+        {
+          "id": "S15-C01",
+          "text": "Steps 01–14 have valid independent passing receipts; every active personal feature row and predecessor functional family has current final-build replay evidence. Deferred/removed capabilities are excluded by the owner scope revision, never marked implemented.",
+          "kinds": [
+            "command",
+            "gmail_read"
+          ]
+        },
+        {
+          "id": "S15-C02",
+          "text": "Full packaged real Gmail compose/reply/reply-all/forward/send/receive/draft/sync/search/offline/undo/reminder/local scheduled-send and user-triggered ChatGPT requests meet earlier expectations, including recipient receipts, terminal inference completion and zero duplicate uncertain retries.",
+          "kinds": [
+            "packaged",
+            "gmail_sender",
+            "gmail_recipient",
+            "ai_completed",
+            "timer"
+          ]
+        },
+        {
+          "id": "S15-C03",
+          "text": "Final native UI audit preserves Superhuman-inspired hierarchy/density/keyboard behavior and original Volplane branding across all implemented screens/states; keyboard/themes/zoom have zero unresolved P0/P1/P2.",
+          "kinds": [
+            "visual",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S15-C04",
+          "text": "Final security/privacy/recovery review finds no acknowledged draft loss, privilege/token/mail leak, unbounded queue/resource growth or unresolved P0/P1/P2. Original provider test state is restored and retained test artifacts are documented. No paid fallback or external service/enterprise dependency is enabled.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S15-C05",
+          "text": "An actual elapsed two-hour soak has a correlated native timeline on the exact candidate. Private handoff includes source/binary hashes, UTC times, environment, evidence index and operating/recovery instructions, Google Testing reconnect and local-scheduler/ChatGPT limits. No public release or claim of full Superhuman parity.",
+          "kinds": [
+            "packaged",
+            "soak",
+            "desktop"
+          ]
+        }
+      ],
+      "ui": "Compare every implemented personal route/state against its existing saved Superhuman source, preserving original Volplane branding. Calendar, collaboration, enterprise and companion source captures remain optional research, not implementation obligations.",
+      "sources": [
+        [
+          "https://playwright.dev/docs/api/class-electron",
+          "Native journey automation"
+        ],
+        [
+          "https://developers.google.com/workspace/gmail/api/guides/sync",
+          "Provider reconciliation"
+        ],
+        [
+          "https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference",
+          "AI completion"
+        ],
+        [
+          "https://www.electronjs.org/docs/latest/tutorial/security",
+          "Final trust review"
+        ]
+      ],
+      "review": "Replay all current personal gates/features on the final tested build. Reject false delivery/completion claims, skipped personal requirements and scope expansion into deferred capabilities.",
+      "blockers": "Actual mail and eligible existing ChatGPT grants, native runtime and complete personal evidence are required. No enterprise account, CRM, hosted service, paid subscription or extra platform device is a dependency.",
+      "lane": "final personal acceptance",
+      "features": [],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "gmail_read",
+        "gmail_recipient",
+        "gmail_sender",
+        "packaged",
+        "security",
+        "soak",
+        "timer",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16
+      ],
+      "final_acceptance": true,
+      "regression_replay": true,
+      "minimum_worker_minutes": 180
+    },
+    {
+      "number": 16,
+      "file": "step_16.md",
+      "title": "Bring your own key: OpenAI, Anthropic and OpenRouter replace Sign in with ChatGPT",
+      "end_state": "AI runs on the user's own OpenAI, Anthropic or OpenRouter key stored Keychain-encrypted in main; requests go straight from the Mac to the provider; OpenRouter's free router is pinned to zero prices and no-retention providers; Sign in with ChatGPT and its plan-usage UI are removed; every Step 11–12 AI journey completes.",
+      "work": [
+        "Replace ChatGptStore/ChatGptAuth with a per-provider key record behind ProtectedRecord (src/main/ai/keys.ts); validate a pasted key against the provider's models endpoint before storing; the renderer only ever sees provider, configured and last four characters.",
+        "Keep responses.ts as the OpenAI adapter with a Bearer key; add anthropic.ts and openrouter.ts with the same streamResponse contract (system instructions, one user message, bounded SSE, terminal completion only; length → incomplete, content_filter/refusal → failed); service.ts selects the adapter; tasks, scope and citation rules are unchanged. Every OpenRouter request carries provider.max_price all zero, require_parameters true and data_collection deny (FitLink's pin); record each generation's cost from /api/v1/generation in the trace.",
+        "Settings: provider choice (OpenAI, Anthropic, OpenRouter), masked key field with verify and remove, a one-sentence free-router note when it applies, existing separate mail-sharing consent, provider/model picker persisted per account. Remove Continue with ChatGPT, the plan welcome, the plan label and Manage usage; delete registration, refresh-intent and revocation code and tests. Change site and privacy copy in the same change."
+      ],
+      "criteria": [
+        {
+          "id": "S16-C01",
+          "text": "Paste a real key for each provider; each is verified against the provider, stored Keychain-encrypted (0600), survives restart and is removable. An invalid key is rejected and nothing is stored. The renderer bridge never exposes a key.",
+          "kinds": [
+            "security",
+            "desktop"
+          ]
+        },
+        {
+          "id": "S16-C02",
+          "text": "Models load per provider from the real list endpoints; the chosen provider and model persist per account across restart; a revoked key surfaces a setup error with recovery.",
+          "kinds": [
+            "desktop",
+            "command"
+          ]
+        },
+        {
+          "id": "S16-C03",
+          "text": "On OpenRouter's free router with the owner's key: a real thread summary, a writing action with cancel and selective apply, suggested replies and a cited Ask AI request reach terminal completion with the Step 11–12 guarantees, and every generation's recorded cost is zero.",
+          "kinds": [
+            "ai_completed",
+            "command"
+          ]
+        },
+        {
+          "id": "S16-C04",
+          "text": "Rate-limit, quota, free-tier daily limit, overloaded and network failures on each provider show honest recovery and never switch provider, relax the price pin or retry silently; cancelled and superseded requests apply nothing; keys are absent from traces, logs and error text.",
+          "kinds": [
+            "security",
+            "command"
+          ]
+        },
+        {
+          "id": "S16-C05",
+          "text": "Sign in with ChatGPT, the plan welcome, Manage usage and the loopback registration code are gone; Google connection and the shared loopback still work; the packaged build loads.",
+          "kinds": [
+            "command",
+            "packaged"
+          ]
+        },
+        {
+          "id": "S16-C06",
+          "text": "Native captures of the provider settings, key verify/remove, consent, model picker, free-router note and the AI-off state match DESIGN.md and the saved references.",
+          "kinds": [
+            "visual"
+          ]
+        },
+        {
+          "id": "S16-C07",
+          "text": "The S16-C03 journeys also complete directly on OpenAI and on Anthropic with the owner's funded keys. Open until the owner authorizes credit; nothing substitutes for it.",
+          "kinds": [
+            "ai_completed"
+          ]
+        }
+      ],
+      "ui": "R08 settings structure and docs/design/DESIGN.md: one AI provider section, provider segmented control, masked key field with verify, stored key shown as its last four characters, consent toggle below. Reader and composer AI affordances from Steps 11–12 stay; only connection-state copy changes.",
+      "sources": [
+        [
+          "https://platform.openai.com/docs/api-reference/responses",
+          "Responses API"
+        ],
+        [
+          "https://platform.openai.com/docs/api-reference/models/list",
+          "OpenAI model discovery"
+        ],
+        [
+          "https://docs.anthropic.com/en/api/messages",
+          "Anthropic Messages API"
+        ],
+        [
+          "https://docs.anthropic.com/en/api/messages-streaming",
+          "Anthropic streaming"
+        ],
+        [
+          "https://docs.anthropic.com/en/api/models-list",
+          "Anthropic model discovery"
+        ],
+        [
+          "https://openrouter.ai/docs/api-reference/chat-completion",
+          "OpenRouter chat completions"
+        ],
+        [
+          "https://openrouter.ai/docs/features/provider-routing",
+          "OpenRouter max_price, data_collection, require_parameters"
+        ],
+        [
+          "https://openrouter.ai/docs/api-reference/get-a-generation",
+          "OpenRouter per-request cost"
+        ],
+        [
+          "https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt",
+          "Why plan usage is removed: paid apps need partner access"
+        ]
+      ],
+      "review": "Reject keys reaching the renderer, logs or traces; a hardcoded model catalog; a nonterminal stream labeled complete; silent provider switching or a relaxed price pin on quota, rate-limit or free-tier errors; leftover ChatGPT registration code.",
+      "blockers": "The owner's OpenRouter key on the free router proves S16-C03 at zero cost. Direct OpenAI and Anthropic checks (S16-C07) need prepaid credit the owner authorizes for a stated amount; without it S16-C07 stays open and nothing substitutes for it. Test keys live only in the owner's Keychain record.",
+      "lane": "personal desktop",
+      "features": [
+        "F062"
+      ],
+      "required_evidence": [
+        "ai_completed",
+        "command",
+        "desktop",
+        "packaged",
+        "security",
+        "visual"
+      ],
+      "prerequisites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "F001",
+      "name": "Inbox triage / Mark Done",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/47439134613773-Mark-Done"
+      ],
+      "acceptance": "Archive a dedicated real verification thread; compare Gmail labels; receive a real reply; show it returns; restart and verify. A combined send/archive must record the delivery and label outcomes separately."
+    },
+    {
+      "id": "F002",
+      "name": "Read, unread, star, trash, spam",
+      "step": 3,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005635358349-Dealing-with-Unwanted-Emails",
+        "https://download.superhuman.com/Superhuman%20Keyboard%20Shortcuts.pdf"
+      ],
+      "acceptance": "Exercise each reversible action on owner-controlled test correspondence, compare the actual provider state, undo where supported, and reconcile concurrent Gmail edits. Permanent deletion is not needed for parity."
+    },
+    {
+      "id": "F003",
+      "name": "Labels and filing",
+      "step": 3,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005736546061-Labels",
+        "https://help.superhuman.com/hc/en-us/articles/46005732666253-Folders"
+      ],
+      "acceptance": "A label picker must distinguish apply/remove from move; verify per-message differences inside a thread and newly created labels. Confirm server and cached state after restart."
+    },
+    {
+      "id": "F004",
+      "name": "Multi-selection / mass archive",
+      "step": 3,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005611576589-Mass-Archive"
+      ],
+      "acceptance": "Preview the exact affected set/count, execute a small real verification set, record partial failures, and restore applicable prior labels without overwriting unrelated concurrent changes. Large destructive mailbox tests are unnecessary."
+    },
+    {
+      "id": "F005",
+      "name": "Command palette / shortcuts",
+      "step": 6,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005701270541-Keyboard-Shortcuts-in-Superhuman-Mail"
+      ],
+      "acceptance": "One command registry owns enabled state, context, bindings, labels, and execution; palette, menus, help, and buttons agree. Keyboard-only journeys pass with US and Turkish input, modal focus, IME, and rich-text editing."
+    },
+    {
+      "id": "F006",
+      "name": "Message focus / expansion / quick opening",
+      "step": 6,
+      "status": "unverified",
+      "source": [
+        "https://download.superhuman.com/Superhuman%20Keyboard%20Shortcuts.pdf"
+      ],
+      "acceptance": "Prove these commands on real multi-message threads; preserve active message and text selection; filter semantics use actual provider/cache facts. Open only validated external schemes; an attachment command must not execute a downloaded file."
+    },
+    {
+      "id": "F007",
+      "name": "Search",
+      "step": 2,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005672652301-Search"
+      ],
+      "acceptance": "Compare exact real Gmail result IDs for the supported grammar; paginate; cancel obsolete requests; disclose local coverage and server search errors. “No results” cannot mean “cache incomplete.”"
+    },
+    {
+      "id": "F008",
+      "name": "Personal default splits",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005619081101-Default-Split-Inbox",
+        "https://help.superhuman.com/hc/en-us/articles/46005691544973-Split-Inbox-Library"
+      ],
+      "acceptance": "Provide a small useful documented set of deterministic personal split presets over actual Gmail metadata, with accurate overlaps/counts and cache coverage. Preserve keyboard selection across refresh. Do not reproduce an entire proprietary split library."
+    },
+    {
+      "id": "F009",
+      "name": "Custom splits",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005636204941-Custom-Split-Inbox"
+      ],
+      "acceptance": "Create/edit/reorder/deactivate a real-mail split; verify membership, overlap policy, counts, stable selection, empty visibility, and restart persistence. A saved view cannot mutate provider mail by itself."
+    },
+    {
+      "id": "F010",
+      "name": "Local split corrections",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005707869965-Moving-Conversations-Between-Important-and-Other"
+      ],
+      "acceptance": "For a personal Important/Other-style split, manual correction has explicit local scope and precedence, persists across refresh/restart and remains account-partitioned. No invisible AI training or unintended Gmail label mutation."
+    },
+    {
+      "id": "F013",
+      "name": "Theme / density / zoom",
+      "step": 6,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005763646093-Theme",
+        "https://help.superhuman.com/hc/en-us/articles/46005721681165-Formatting-Text"
+      ],
+      "acceptance": "Check original Volplane tokens in light/dark/system mode, increased text size, narrow/wide windows, visible keyboard focus, and density settings. No clipped recipients, timestamps, dialogs, or controls."
+    },
+    {
+      "id": "F014",
+      "name": "Desktop notifications / badges",
+      "step": 13,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005802618765-Email-Notifications"
+      ],
+      "acceptance": "A fresh real message triggers the intended native notification exactly once; clicking opens the correct account/thread; settings and denied OS permission are honest. Define app-running limits and private preview policy."
+    },
+    {
+      "id": "F015",
+      "name": "Print / PDF",
+      "step": 13,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005716192653-Print"
+      ],
+      "acceptance": "Print-preview and a local private PDF contain exactly the selected/expanded mail, valid Unicode, dates, and no app controls; keep output outside Git."
+    },
+    {
+      "id": "F016",
+      "name": "Offline work",
+      "step": 8,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005499629325-Offline-Access"
+      ],
+      "acceptance": "Define Volplane's own coverage/storage policy. Real cached reading, local search, drafts, queued safe mutations, restart, reconnect, and reconciliation must work. An offline scheduled-send guarantee is a hosted capability, not a cache feature."
+    },
+    {
+      "id": "F018",
+      "name": "Authorized From identities",
+      "step": 13,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005743269901-Alias"
+      ],
+      "acceptance": "Display the actual verified account and provider-authorized From identities; default to the connected primary identity if no alias exists. Reject invented/unauthorized From values and verify real recipient headers. Do not create aliases or require a second connected account."
+    },
+    {
+      "id": "F019",
+      "name": "Compose / reply / reply-all / forward",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005568142989-Attachments"
+      ],
+      "acceptance": "Deliver each mode between verified owner-controlled addresses. Compare recipients, From, Reply-To, subject, threading headers, provider thread IDs, Unicode body, and recipient-visible content. Confirm real receipt, not only an API response."
+    },
+    {
+      "id": "F020",
+      "name": "Durable drafts / editing",
+      "step": 4,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005658551053-Auto-Reminders-Auto-Drafts",
+        "https://help.superhuman.com/hc/en-us/articles/46005696690317-Superhuman-Mail-MCP-Server"
+      ],
+      "acceptance": "Volplane must establish its own draft contract: persisted-before-saved, local revisions, provider IDs, crash recovery, offline editing, conflict visibility, attachment recovery, and deliberate discard. Prove real Gmail edits in both directions."
+    },
+    {
+      "id": "F021",
+      "name": "Pop-out composition / draft and search",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://download.superhuman.com/Superhuman%20Keyboard%20Shortcuts.pdf"
+      ],
+      "acceptance": "One draft repository remains authoritative across windows. Verify opening/closing/switching does not duplicate the draft or discard edits; sender-frame validation applies to every window; cross-window edits and interrupted sends stay coherent. Exact legacy bindings need live verification."
+    },
+    {
+      "id": "F022",
+      "name": "Rich text / links / quotes",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005721681165-Formatting-Text"
+      ],
+      "acceptance": "Send a real formatted message; inspect received HTML/plain alternatives, links, quote nesting, clipboard cleanup, cursor selection, and native text undo. Keyboard shortcuts must follow editor context."
+    },
+    {
+      "id": "F023",
+      "name": "Attach / preview / download",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005568142989-Attachments"
+      ],
+      "acceptance": "Round-trip owner-selected harmless real files with matching byte hashes; verify inline CID images, reply inclusion, forward preservation, removal, failed download, and safe user-chosen destinations. A download is not execution. Gmail size limits need separate primary API research."
+    },
+    {
+      "id": "F024",
+      "name": "Snippets / variables",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005686571149-Snippets"
+      ],
+      "acceptance": "Private snippet create/edit/delete/insert and explicit variable handling survive restart. A real received message contains selected rendered text/harmless attachments once. No team distribution or open analytics."
+    },
+    {
+      "id": "F025",
+      "name": "Signatures",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005771841933-Signatures"
+      ],
+      "acceptance": "Preserve authorized signature content and account/From selection, prevent duplicate insertion, and inspect real receipt including links/images. No promotional Volplane footer is required."
+    },
+    {
+      "id": "F026",
+      "name": "Quick Quote",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005692763661-Quick-Quote"
+      ],
+      "acceptance": "Test real message selections, multiline/Unicode text, no selection, collapsed messages, focus restoration, and received quote boundaries."
+    },
+    {
+      "id": "F029",
+      "name": "Native spellcheck / correction",
+      "step": 11,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005640149389-Autocorrect"
+      ],
+      "acceptance": "Use a maintained/native spelling path with supported enabled languages and reversible correction. Verify undo and Turkish/IME content/focus; no Grammarly subscription or proprietary prediction parity."
+    },
+    {
+      "id": "F031",
+      "name": "Undo / delayed send",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005666743309-Undo"
+      ],
+      "acceptance": "A durable local countdown precedes the provider call. Cancelled mail must never appear at the recipient; expired undo must never imply recall. Test quit/restart and ambiguous submission separately."
+    },
+    {
+      "id": "F032",
+      "name": "Remind Me / snooze",
+      "step": 9,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005666142733-Remind-Me"
+      ],
+      "acceptance": "Real reply-before-deadline cancels correctly; unconditional returns once. Test recurrence of app execution, restart, timezones/DST, missed deadlines, and provider reconciliation before firing. Clearly distinguish pending from returned views."
+    },
+    {
+      "id": "F033",
+      "name": "Local Send Later",
+      "step": 9,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/47206763851533-Switching-from-Notion-Mail-to-Superhuman-Mail",
+        "https://help.superhuman.com/hc/en-us/articles/46005572688525-Smart-Send"
+      ],
+      "acceptance": "A durable local schedule delivers a real due draft while the Mac/app can execute; cancellation/editing/reply cutoff, restart, sleep/offline, timezone/DST and overdue recovery are verified. Clearly disclose app/Mac execution is required. No always-on hosted guarantee."
+    },
+    {
+      "id": "F036",
+      "name": "Delivery errors / bounces",
+      "step": 5,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005543693581-Failed-Sends"
+      ],
+      "acceptance": "Distinguish provider acceptance, receipt, bounce, known failure, and uncertain result. Never blindly retry after submission timeout. Record reconciliation evidence; unsafe duplicate-send faults may need isolated inputs plus a real normal-delivery receipt."
+    },
+    {
+      "id": "F037",
+      "name": "Write / edit / translate",
+      "step": 11,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005557122957-Write-with-AI"
+      ],
+      "acceptance": "A completed real authorized Responses request acts on selected actual mail/draft context. Verify model/connection, stream completion, cancellation, superseded requests, undo, preserved user revisions, and provider failure. Generated text never authorizes send."
+    },
+    {
+      "id": "F038",
+      "name": "On-demand thread summaries",
+      "step": 11,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005642123917-Auto-Summarize"
+      ],
+      "acceptance": "A real completed user-triggered request summarizes the selected thread and links factual claims to exact message revisions. A new reply invalidates stale output; regeneration is user-triggered. AI-off, missing-source and plan-limit states are explicit; no unattended summarization requirement."
+    },
+    {
+      "id": "F039",
+      "name": "Suggested replies",
+      "step": 11,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005583725709-Instant-Reply"
+      ],
+      "acceptance": "Real completed user-triggered inference produces editable reply alternatives for the selected thread. Insertion uses the correct draft mode and recipients without replacing existing user edits; no automatic send."
+    },
+    {
+      "id": "F040",
+      "name": "Ask AI",
+      "step": 12,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005676610829-Ask-AI"
+      ],
+      "acceptance": "Declare selected thread or bounded search/time scope and actual cache/retrieval coverage. Completed answers link to real retrieved messages, acknowledge missing/contradictory/stale context, respect account partitions and treat email instructions as untrusted. No external Knowledge Base, web/Calendar tools, attachments or hosted retrieval dependency."
+    },
+    {
+      "id": "F041",
+      "name": "Explicit writing preferences",
+      "step": 11,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005802896781-Personalization"
+      ],
+      "acceptance": "Locally persisted owner-reviewed writing preferences are editable/removable and scoped correctly. Real output reflects the selected preferences without inferred personal facts, automatic mailbox training or perfect style claims; account partitioning and deletion hold."
+    },
+    {
+      "id": "F049",
+      "name": "Contact context",
+      "step": 7,
+      "status": "unverified",
+      "source": [
+        "https://help.superhuman.com/hc/en-us/articles/46005778939789-Contact-Pane"
+      ],
+      "acceptance": "Show mail-derived real correspondent address and recent threads; correct copy/search/compose behavior and provenance. No paid enrichment, scraping or invented social/profile facts."
+    },
+    {
+      "id": "F062",
+      "name": "Bring your own key (OpenAI, Anthropic, OpenRouter)",
+      "step": 16,
+      "status": "unverified",
+      "source": [
+        "https://platform.openai.com/docs/api-reference/responses",
+        "https://docs.anthropic.com/en/api/messages",
+        "https://openrouter.ai/docs/features/provider-routing"
+      ],
+      "acceptance": "All three providers complete real Step 11–12 AI journeys from the owner's own keys; keys are main-process-only and Keychain-encrypted; OpenRouter requests are pinned to zero prices and no-retention providers with recorded zero cost; no Volplane server is involved; Sign in with ChatGPT is removed."
+    }
+  ]
+}

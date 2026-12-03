@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inbox and triage — Volplane docs</title>
+  <meta name="description" content="Window layout, navigation views, Mark done, Undo, bulk select, Waiting on you, labels, sender details and reading mail.">
+  <link rel="canonical" href="https://volplane.me/docs/inbox">
+  <meta property="og:title" content="Inbox and triage — Volplane docs">
+  <meta property="og:description" content="Window layout, navigation views, Mark done, Undo, bulk select, Waiting on you, labels, sender details and reading mail.">
+  <meta property="og:url" content="https://volplane.me/docs/inbox">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox" aria-current="page">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Inbox and triage</h1>
+        <p class="intro">Volplane keeps one cursor on your mail list so you can read, mark done, label and undo without lifting your hands from the keyboard.</p>
+        <h2 id="layout">Layout</h2>
+        <p>When the window is at least 1100 CSS pixels wide (after zoom), Volplane shows the conversation list (380 pixels) and the reader side by side. Narrower windows show one pane at a time, with Back, previous and next buttons at the top of the reader. The default window size is 1320 by 860 pixels, and the minimum is about 900 by 600.</p>
+        <p>The left navigation starts as an icon column. Click its toggle or press <kbd>⇧⌘M</kbd> (<kbd>Ctrl+Shift+M</kbd> on Windows) to expand it to labels, counts and shortcuts. Counts above 999 shorten (for example 14k), with the exact count in the tooltip. Volplane remembers whether the navigation is open or closed.</p>
+
+        <h2 id="places">Places in the navigation</h2>
+        <p>The navigation lists your mailbox views in two groups, with <strong>Keyboard shortcuts</strong>, <strong>Find a command</strong> and <strong>Settings</strong> in the footer.</p>
+        <ul>
+          <li><strong>Primary views:</strong> All inboxes (with two or more accounts), Inbox, Starred, Reminders (shown only while there are upcoming or missed reminders) and Done.</li>
+          <li><strong>Other views:</strong> Sent, Drafts, Scheduled, Outbox, Trash and Spam.</li>
+        </ul>
+        <p>In the Inbox, the top bar shows your Split tabs. In every other view, the top bar shows the view name as plain text. Opening Drafts also brings in drafts started on Gmail web or on your phone. An empty Inbox shows Inbox zero; other empty views say they are empty.</p>
+
+        <h2 id="mark-done">Mark done and Done</h2>
+        <p>Press <kbd>E</kbd> to <strong>Mark done</strong> (archive). The conversation leaves your Inbox and Waiting on you, and comes back if someone replies. You can also choose <strong>Send &amp; archive</strong> when replying.</p>
+        <p>Open the Done view with <kbd>G</kbd> then <kbd>O</kbd> to see conversations outside Inbox, Trash and Spam that contain mail you received. Inside Done, <kbd>E</kbd> becomes <strong>Move to Inbox</strong>.</p>
+
+        <h2 id="undo">Undo</h2>
+        <p>Press <kbd>Z</kbd> to undo your most recent action. Pressing <kbd>Z</kbd> again steps back through earlier actions one at a time, even after reopening the window, and each undo runs in the account where the action happened.</p>
+        <ul>
+          <li><strong>Included:</strong> Mark done, moves, starring, manual read or unread changes, Trash, Spam, label changes, Split changes, a discarded draft within its 10-second window and bulk actions (undone as one step).</li>
+          <li><strong>Not included:</strong> automatic silent reads, Undo itself and actions Gmail never confirmed.</li>
+        </ul>
+        <p>Success toasts disappear after 3 seconds and pause while your pointer rests over them. Toasts that need your attention—failed, queued, uncertain or needs review—stay until you handle them.</p>
+
+        <h2 id="selecting">Selecting many conversations</h2>
+        <p>Press <kbd>X</kbd>, click a row’s left gutter or hold <kbd>⌘</kbd> (<kbd>Ctrl</kbd> on Windows) and click to select conversations in a list. Extend the selection with <kbd>⇧J</kbd> or <kbd>⇧↓</kbd> (<kbd>Shift+J</kbd> or <kbd>Shift+↓</kbd> on Windows) and <kbd>⇧K</kbd> or <kbd>⇧↑</kbd> (<kbd>Shift+K</kbd> or <kbd>Shift+↑</kbd> on Windows), or press <kbd>⌘A</kbd> (<kbd>Ctrl+A</kbd> on Windows) to select all. Press <kbd>Esc</kbd> to clear the selection.</p>
+        <p>You can select up to 100 conversations at a time. Mark done, labels, Trash, read or unread, star and Spam apply to the whole selection as one undoable step.</p>
+
+        <h2 id="waiting">Waiting on you</h2>
+        <p>When people are waiting on a reply, a quiet line above your Inbox names the newest two senders and how many more are waiting. Click it or press <kbd>G</kbd> then <kbd>W</kbd> to filter down to those conversations, and press <kbd>Esc</kbd> to return.</p>
+        <p>A conversation appears in <strong>Waiting on you</strong> without using AI when all of these hold:</p>
+        <ul>
+          <li>The newest non-draft message is from someone other than your own addresses and arrived within the last 14 days.</li>
+          <li>You are in To, among at most 4 To recipients and 10 To and Cc recipients combined.</li>
+          <li>It is not list or automated mail, and it is not snoozed or reminded.</li>
+          <li>You have written to that sender before, or the message asks a question or makes a request.</li>
+        </ul>
+
+        <h2 id="unread">Filter unread</h2>
+        <p>Press <kbd>⇧U</kbd> (<kbd>Shift+U</kbd> on Windows) to turn on <strong>Filter unread</strong>. Press <kbd>Esc</kbd>, click the filter chip or run <strong>All conversations</strong> in the command palette to see everything again. A conversation you just read stays in place at the cursor until you move to another row.</p>
+
+        <h2 id="reading">Reading mail</h2>
+        <p>In the side-by-side layout, the selected conversation opens right away. When you move the cursor with <kbd>J</kbd>, <kbd>K</kbd>, the arrow keys or <kbd>⇧J</kbd> / <kbd>⇧K</kbd>, the conversation is marked read after staying at the cursor for 1 second. Opening a conversation directly with <kbd>↵</kbd> (<kbd>Enter</kbd> on Windows), <kbd>→</kbd> or a click marks it read immediately.</p>
+        <p>Automatic reads are silent: they show no toast and leave Undo on your last real action. Pressing <kbd>U</kbd> to mark read or unread by hand cancels a pending read timer. Opening a conversation never opens Ask AI on its own.</p>
+        <p>In an open thread, press <kbd>N</kbd> and <kbd>P</kbd> to move between messages, <kbd>O</kbd> to expand or collapse one message, and <kbd>⇧O</kbd> (<kbd>Shift+O</kbd> on Windows) for all messages. Select text and right-click for <strong>Quick Quote reply</strong>.</p>
+
+        <h2 id="labels">Labels</h2>
+        <p>Press <kbd>L</kbd> to open <strong>Labels</strong>, where you can filter with Find label or create one with New label. Press <kbd>V</kbd> for <strong>Move to label</strong> (which also moves to a Split when applicable). The command palette also offers <strong>Apply label</strong>, <strong>Remove label</strong> and <strong>Create label</strong>. If a label action fails, Volplane offers <strong>Choose another label</strong>.</p>
+
+        <h2 id="sender">Sender details</h2>
+        <p>Click a sender’s name in an open message header, or press <kbd>I</kbd> (<strong>Show sender</strong>), to open the sender card. It shows their name, address with Copy, New message, Search mail in that account, recent conversations with them and your writing note for that person (editable in Settings › Advanced › Writing).</p>
+        <p>In conversation lists, Volplane shows a sender’s BIMI logo or website icon before their name, or their initial in a tinted circle when no logo is available.</p>
+
+        <h2 id="unsubscribe">Unsubscribe</h2>
+        <p>When a message includes unsubscribe instructions, an <strong>Unsubscribe</strong> button appears in its header. Clicking it either sends the sender’s one-click unsubscribe request, opens a prefilled message for you to send or opens the sender’s page in your browser. Once finished, the button reads <strong>Unsubscribed</strong> for that sender in that account. Volplane never unsubscribes on its own or through AI.</p>
+
+        <h2 id="links-attachments">Links and attachments</h2>
+        <p>Press <kbd>⌘O</kbd> (<kbd>Ctrl+O</kbd> on Windows) for <strong>Open links, dates and attachments</strong> to list everything linked or attached in the current message.</p>
+        <ul>
+          <li>Web links are checked before opening in your default browser. A mailto link opens a new Volplane composer instead of another mail app.</li>
+          <li>Images and PDFs preview inside Volplane.</li>
+          <li>Saving an attachment always asks where to save it, uses a safe filename and marks the file as downloaded (quarantine on Mac, Mark of the Web on Windows). Volplane never executes attachments.</li>
+        </ul>
+
+        <h2 id="print">Print and PDF</h2>
+        <p>Press <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> on Windows) or choose <strong>Print…</strong> from the command palette to print the open conversation. Choose <strong>Save as PDF…</strong> in the command palette to export it as a PDF.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/getting-started">Previous: Getting started</a>
+          <a href="/docs/reminders">Next: Reminders and send later</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+  <head>
+    <!-- The probe window's page (src/main/probe.ts). Inline styles are allowed as in the main
+         window's page: each one refused is a report, and the probe must take the time the main
+         window takes (four times as long without). -->
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'" />
+  </head>
+  <body>
+    <script type="module" src="/probe.ts"></script>
+  </body>
+</html>

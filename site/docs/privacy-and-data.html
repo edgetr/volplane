@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your data — Volplane docs</title>
+  <meta name="description" content="Where Volplane stores mail locally, what goes to Google and AI providers, how remote images work and how to delete all data.">
+  <link rel="canonical" href="https://volplane.me/docs/privacy-and-data">
+  <meta property="og:title" content="Your data — Volplane docs">
+  <meta property="og:description" content="Where Volplane stores mail locally, what goes to Google and AI providers, how remote images work and how to delete all data.">
+  <meta property="og:url" content="https://volplane.me/docs/privacy-and-data">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data" aria-current="page">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Your data</h1>
+        <p class="intro">Volplane runs on your computer with no Volplane servers in between. For the full legal text, read the <a href="/privacy">privacy policy</a>.</p>
+        <h2 id="no-servers">No Volplane servers</h2>
+        <p>Volplane has no servers that receive, store or process your mail. There is no analytics, crash reporting, advertising or tracking. No one at Edgetr can read your mail or access your Google account.</p>
+
+        <h2 id="local">What is stored on your computer</h2>
+        <p>Everything Volplane keeps lives in its data folder (~/Library/Application Support/Volplane on Mac, %LOCALAPPDATA%\Volplane on Windows):</p>
+        <ul>
+          <li>Messages, drafts, search index, settings, reminders and scheduled sends, saved AI chats and summaries, Split and Noise classifications, downloaded remote images, sender logos and each account’s small profile photo.</li>
+          <li>Google sign-in credentials and any AI keys you enter and your ChatGPT sign-in, encrypted by macOS Keychain or Windows data protection (DPAPI).</li>
+        </ul>
+        <p>The cache trims itself automatically. Downloaded remote images are capped at 64 MB and attachments at 100 MB, each kept for at most 60 days. Older message bodies are dropped and fetched again from Gmail when you open them.</p>
+
+        <h2 id="google">What goes to Google</h2>
+        <p>Volplane connects directly to Google’s Gmail API using permissions for basic profile and email (openid, email, profile) and managing Gmail (gmail.modify): reading, searching, composing, sending, labeling, archiving, marking read or unread and moving to Trash. Volplane never asks to permanently delete mail.</p>
+        <p>Your Google profile photo is fetched when you connect and then at most once a day. Volplane follows the Google API Services User Data Policy (including Limited Use): your data is never sold, used for ads or used to train AI. You can revoke access anytime at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+        <h2 id="ai-providers">AI providers</h2>
+        <p>Without an API key or a ChatGPT sign-in, nothing is ever sent to an AI provider. Once you add a key, mail is sent directly from your computer to OpenAI, Anthropic or OpenRouter only for requests you trigger or features you enable. If you sign in with ChatGPT instead, those requests go to OpenAI and count against your ChatGPT plan. Keys are sent only to their own provider. The ChatGPT sign-in is stored encrypted, separate from your keys and your Google sign-in, and <strong>Sign out</strong> in Settings › AI revokes it and deletes it from your computer. OpenAI and ChatGPT requests set store to false, and OpenRouter requests deny data collection and pin free models to zero price.</p>
+
+        <h2 id="updates">Update checks</h2>
+        <p>Update checks read the public GitHub release list for edgetr/volplane and send nothing about your account or mail. Installers download from GitHub only when you click to update.</p>
+
+        <h2 id="remote-images">Remote images, links and sender logos</h2>
+        <p>When you open a message, Volplane downloads its remote images automatically through its main process without cookies or a referrer and caches them locally—they are not blocked. Known tracker hosts, tracking pixels, hidden images and images 2 by 2 pixels or smaller are skipped. Each message is capped at 40 MB and 100 images. Note that the server hosting a loaded image can still see your IP address and when it was requested.</p>
+        <ul>
+          <li><strong>Isolated rendering:</strong> incoming HTML is sanitized and rendered in an isolated frame with no scripts or forms. Very heavy messages fall back to plain text.</li>
+          <li><strong>Sender logos:</strong> Volplane checks a sender domain’s BIMI DNS record or site icon at most once a week, without cookies.</li>
+          <li><strong>Unsubscribe:</strong> Volplane contacts a sender’s unsubscribe link or address only when you click <strong>Unsubscribe</strong>.</li>
+        </ul>
+
+        <h2 id="attachments">Attachments</h2>
+        <p>Saving an attachment always asks where to put it, cleans its filename and applies macOS quarantine or Windows Mark of the Web so your operating system checks it before opening. Volplane never runs attachments.</p>
+
+        <h2 id="delete">How to delete your data</h2>
+        <ul>
+          <li><strong>One account:</strong> choose <strong>Remove</strong> in Settings › Account to revoke Google access and delete that account’s credentials, cached mail, drafts, timers, AI chats, writing style, photo and account-specific AI keys. Nothing in Gmail changes.</li>
+          <li><strong>AI keys:</strong> choose <strong>Remove key</strong> in Settings › AI, and optionally revoke the key on the provider’s website.</li>
+          <li><strong>ChatGPT:</strong> choose <strong>Sign out</strong> in Settings › AI.</li>
+          <li><strong>Everything on this computer:</strong> quit Volplane and delete its data folder (~/Library/Application Support/Volplane on Mac or %LOCALAPPDATA%\Volplane on Windows). Uninstalling the app does not remove that folder automatically.</li>
+        </ul>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/mac-and-windows">Previous: Mac and Windows</a>
+          <a href="/docs/support">Next: Support</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,554 @@
+import { useEffect, useRef, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { wallTime, type SaveSchedule, type Schedule } from '../shared/schedules'
+import { describeTime, parseTime } from './time-parse'
+import { scheduleCommands } from '../shared/commands'
+import { ClockIcon, CloseIcon } from './icons'
+import { useItemMenu } from './ItemMenu'
+import { firstItem } from './list-keys'
+import { tip } from './ui'
+import { thisDevice } from '../shared/platform'
+
+const localTimerPolicy = () =>
+  `Volplane must be open, ${thisDevice()} awake and the mail account connected. Missed timers stay Overdue until you resume them.`
+const failure = (error: unknown) =>
+  error instanceof Error ? error.message : 'Timer could not be saved.'
+const formatTime = (instant: number, zone: string) =>
+  new Intl.DateTimeFormat(undefined, {
+    timeZone: zone,
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }).format(instant)
+// A timer's zone is named only when it is not this Mac's.
+const inZone = (text: string, zone: string) =>
+  zone === Intl.DateTimeFormat().resolvedOptions().timeZone ? text : `${text} (${zone})`
+const when = (value: Schedule) =>
+  `${value.dueAt === null ? 'Someday' : inZone(formatTime(value.dueAt, value.zone), value.zone)}${value.condition === 'no-reply' ? ', if no reply' : ''}`
+const stateLabel = (state: Schedule['state']) =>
+  state === 'changed' ? 'Draft changed' : state[0]!.toUpperCase() + state.slice(1)
+
+const PRESETS: [string, string][] = [
+  ['Later today', 'later today'],
+  ['Tomorrow morning', 'tomorrow'],
+  ['Next week', 'next week']
+]
+const pad = (value: number) => String(value).padStart(2, '0')
+function editableTime(instant: number, zone: string, now: number) {
+  const wall = wallTime(instant, zone)
+  const month = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(
+    Date.UTC(2000, Number(wall.slice(5, 7)) - 1, 1)
+  )
+  const year = wall.slice(0, 4) === wallTime(now, zone).slice(0, 4) ? '' : ` ${wall.slice(0, 4)}`
+  return `${month.toLowerCase()} ${Number(wall.slice(8, 10))}${year} ${wall.slice(11, 13)}:${pad(Number(wall.slice(14, 16)))}`
+}
+
+export function SchedulePicker({
+  source,
+  previous,
+  close,
+  saved
+}: {
+  source: () => Promise<SaveSchedule>
+  previous?: Schedule
+  close: () => void
+  saved?: () => void
+}) {
+  const [returnFocus] = useState(() => {
+    const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const fallback = origin?.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('button')
+    return { origin, fallback }
+  })
+  const zone = previous?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone
+  const [text, setText] = useState(() =>
+    previous?.dueAt ? editableTime(previous.dueAt, zone, Date.now()) : ''
+  )
+  const [condition, setCondition] = useState(previous?.condition === 'no-reply')
+  const [snooze, setSnooze] = useState(previous?.snooze || false)
+  const [base, setBase] = useState<SaveSchedule | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    let active = true
+    void source()
+      .then((value) => {
+        if (active) setBase(value)
+      })
+      .catch((error) => {
+        if (active) setError(failure(error))
+      })
+      .finally(() => {
+        if (active) setBusy(false)
+      })
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [])
+  const parsed = parseTime(text, now, zone)
+  const reminder = base?.kind === 'reminder'
+  // One line under the field: the time typed so far, or what went wrong. Nothing while empty.
+  const invalid = !!error || (!!parsed && 'error' in parsed)
+  const line =
+    error ||
+    (parsed
+      ? 'dueAt' in parsed
+        ? inZone(describeTime(parsed.dueAt, now, zone), zone)
+        : parsed.error
+      : text.trim()
+        ? 'Try “tomorrow 9am” or “in 2 hours”'
+        : '')
+  // Down and Up in the When field choose a preset (-1 is the typed time); Enter takes it.
+  const [active, setActive] = useState(-1)
+  const presets = [
+    ...PRESETS.flatMap(([label, preset]) => {
+      const value = parseTime(preset, now, zone)
+      return value && 'dueAt' in value
+        ? [
+            {
+              label,
+              dueAt: value.dueAt as number | null,
+              when: describeTime(value.dueAt, now, zone)
+            }
+          ]
+        : []
+    }),
+    ...(reminder ? [{ label: 'Someday', dueAt: null, when: '' }] : [])
+  ]
+  const chosen = active >= 0 ? presets[active] : undefined
+  const submit = async (dueAt: number | null) => {
+    if (!base) return
+    if (dueAt !== null && dueAt <= Date.now()) {
+      setError('That time has passed.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await window.volplane.saveSchedule({
+        ...base,
+        ...(previous ? { id: previous.id, generation: previous.generation } : {}),
+        dueAt,
+        zone,
+        condition: condition ? 'no-reply' : 'always',
+        snooze: reminder && snooze
+      })
+      saved?.()
+      close()
+    } catch (error) {
+      setError(failure(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  // A reminder already set can be taken away here too (the Reminders view's way out).
+  const remove = async () => {
+    if (!previous) return
+    setBusy(true)
+    setError('')
+    try {
+      await window.volplane.cancelSchedule({ accountId: previous.accountId, id: previous.id, generation: previous.generation })
+      saved?.()
+      close()
+    } catch (error) {
+      setError(failure(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const title = base?.kind === 'send' ? 'Send later' : 'Remind me'
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Content
+          className="dialog schedule-picker"
+          aria-describedby="local-timer-policy"
+          onCloseAutoFocus={(event) => {
+            const target = returnFocus.origin?.isConnected
+              ? returnFocus.origin
+              : returnFocus.fallback
+            if (target?.isConnected) {
+              event.preventDefault()
+              target.focus()
+            }
+          }}
+        >
+          <div className="schedule-head">
+            <ClockIcon size={16} />
+            <Dialog.Title>{title}</Dialog.Title>
+            <button
+              className="icon-button"
+              aria-label="Close"
+              {...tip('Close', 'Esc')}
+              disabled={busy}
+              onClick={close}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          <form
+            className="when-field"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (chosen) void submit(chosen.dueAt)
+              else if (parsed && 'dueAt' in parsed) void submit(parsed.dueAt)
+              else setError(parsed?.error ?? 'Try “tomorrow 9am” or “in 2 hours”.')
+            }}
+          >
+            <input
+              aria-label="When"
+              placeholder="tomorrow 9am, in 2 hours, mon 3pm…"
+              value={text}
+              autoFocus
+              aria-activedescendant={chosen ? `when-preset-${active}` : undefined}
+              onChange={(event) => {
+                setText(event.target.value)
+                setActive(-1)
+                setError('')
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                event.preventDefault()
+                const step = event.key === 'ArrowDown' ? 1 : -1
+                setActive((index) => Math.max(-1, Math.min(presets.length - 1, index + step)))
+              }}
+            />
+            {base?.threadId && (
+              <button
+                type="button"
+                className="condition-toggle"
+                aria-pressed={condition}
+                onClick={() => setCondition((value) => !value)}
+              >
+                If no reply
+              </button>
+            )}
+          </form>
+          {line &&
+            (invalid ? (
+              <p className="when-preview invalid" role="alert">
+                {line}
+              </p>
+            ) : (
+              <p className="when-preview" role="status">
+                {line}
+              </p>
+            ))}
+          <div className="dialog-list when-presets">
+            {presets.map((preset, index) => (
+              <button
+                key={preset.label}
+                id={`when-preset-${index}`}
+                data-active={index === active}
+                disabled={busy || !base}
+                onMouseMove={() => setActive(index)}
+                onClick={() => void submit(preset.dueAt)}
+              >
+                <strong>{preset.label}</strong>
+                <span>{preset.when}</span>
+              </button>
+            ))}
+          </div>
+          {reminder && (
+            <label className="schedule-toggle">
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={snooze}
+                onChange={(event) => setSnooze(event.target.checked)}
+              />
+              Hide from inbox until then
+            </label>
+          )}
+          {reminder && previous?.kind === 'reminder' && (
+            <div className="button-row">
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove()}>
+                Remove reminder
+              </button>
+            </div>
+          )}
+          <p className="schedule-policy" id="local-timer-policy">
+            {localTimerPolicy()}
+          </p>
+          {condition && (
+            <p className="schedule-policy">
+              A reply after the final mail check may not stop delivery.
+            </p>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+export function Schedules({
+  accountId,
+  openThread,
+  openDraft
+}: {
+  accountId: string
+  openThread: (id: string) => void
+  openDraft: (id: string) => void
+}) {
+  const [values, setValues] = useState<Schedule[] | null>(null),
+    [tab, setTab] = useState('pending'),
+    [editing, setEditing] = useState<Schedule | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('')
+  const refresh = () =>
+    void window.volplane
+      .schedules({ accountId })
+      .then(setValues)
+      .catch((error) => setError(failure(error)))
+  useEffect(() => {
+    refresh()
+    const timer = setInterval(refresh, 1000)
+    return () => clearInterval(timer)
+  }, [accountId])
+  const source = async (value: Schedule): Promise<SaveSchedule> => {
+    const draft = value.draftId
+      ? await window.volplane.draft({ accountId, id: value.draftId })
+      : null
+    return {
+      accountId,
+      kind: value.kind,
+      dueAt: value.dueAt,
+      zone: value.zone,
+      condition: value.condition,
+      snooze: value.snooze,
+      threadId: value.threadId,
+      draftId: value.draftId,
+      draftRevision: draft?.revision ?? null,
+      draftVersion: draft?.version ?? null
+    }
+  }
+  const run = async (task: () => Promise<unknown>) => {
+    setBusy(true)
+    setError('')
+    try {
+      await task()
+      refresh()
+    } catch (error) {
+      setError(failure(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const timerCommands = (value: Schedule) => {
+    const key = { accountId, id: value.id, generation: value.generation }
+    return scheduleCommands(
+      { state: value.state, busy, handoff: !!value.handoffAt, draft: !!value.draftId },
+      {
+        open: () =>
+          value.threadId ? openThread(value.threadId) : value.draftId && openDraft(value.draftId),
+        edit: () => setEditing(value),
+        cancel: () => void run(() => window.volplane.cancelSchedule(key)),
+        resume: () => void run(() => window.volplane.resumeSchedule(key)),
+        editDraft: () =>
+          void run(async () => {
+            await window.volplane.cancelSchedule(key)
+            openDraft(value.draftId!)
+          })
+      }
+    )
+  }
+  // The same commands as the row's buttons, rechecked when the menu is built and when one is chosen.
+  const timerMenu = useItemMenu<Schedule>('Timer actions', (opened) => {
+    // The list refreshes every second, so the timer is looked up again; one that is gone has no menu.
+    const value = values?.find((item) => item.id === opened.id)
+    return value
+      ? [
+          timerCommands(value).map((command) => ({
+            id: command.id,
+            label: command.label,
+            disabled: !command.enabled,
+            run: command.execute
+          }))
+        ]
+      : []
+  })
+  const groups: Record<string, string[]> = {
+    pending: ['pending', 'someday', 'checking', 'queued'],
+    returned: ['returned'],
+    overdue: ['overdue', 'changed', 'failed', 'uncertain'],
+    completed: ['cancelled', 'sent']
+  }
+  const all = values ?? []
+  const shown = all.filter((value) => groups[tab]!.includes(value.state))
+  // The dialog opened on Close while the list loaded; its first timer (or, with none in this
+  // tab, the tab itself) takes focus once it is there, unless the user has moved on.
+  const root = useRef<HTMLDivElement>(null)
+  const loaded = values !== null
+  useEffect(() => {
+    if (!loaded) return
+    const dialog = root.current?.closest('[role="dialog"]')
+    const active = document.activeElement
+    if (dialog?.contains(active) && !root.current?.contains(active))
+      (
+        firstItem(root.current) ??
+        root.current?.querySelector<HTMLElement>('.schedule-tabs [aria-pressed="true"]')
+      )?.focus()
+  }, [loaded])
+  return (
+    <div className="schedules" ref={root}>
+      <div className="segmented schedule-tabs">
+        {Object.keys(groups).map((name) => (
+          <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+            {name[0]!.toUpperCase() + name.slice(1)}{' '}
+            <span>{all.filter((value) => groups[name]!.includes(value.state)).length}</span>
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {shown.map((value) => {
+        const commands = timerCommands(value)
+        return (
+          <section
+            className="schedule-row"
+            key={value.id}
+            aria-label={value.subject || '(No subject)'}
+            data-list-item
+            tabIndex={-1}
+            {...timerMenu.bind(value)}
+          >
+            <div>
+              <strong>
+                {value.subject || '(No subject)'}
+                {/* The tab already names the usual state; another one gets a chip. */}
+                {value.state !== tab && value.state !== 'someday' && (
+                  <span className="chip">{stateLabel(value.state)}</span>
+                )}
+              </strong>
+              <span>
+                {value.kind === 'send' ? 'Send later' : 'Remind me'}: {when(value)}
+              </span>
+            </div>
+            {value.error && <p>{value.error}</p>}
+            {value.finalCheck && (
+              <p className="schedule-cutoff">
+                Last mail check: {formatTime(value.finalCheck.observedAt, value.zone)}
+              </p>
+            )}
+            {value.finalCheck && value.handoffAt && (
+              <p className="schedule-cutoff">
+                Submitted {formatTime(value.handoffAt, value.zone)}. Cannot recall.
+              </p>
+            )}
+            <div className="schedule-row-actions">
+              {commands
+                .filter((command) => command.enabled)
+                .map((command) => (
+                  <button
+                    key={command.id}
+                    className="text-button"
+                    data-primary={command.id === 'open' || undefined}
+                    onClick={command.execute}
+                  >
+                    {command.label}
+                  </button>
+                ))}
+            </div>
+          </section>
+        )
+      })}
+      {loaded && !shown.length && (
+        <p className="dialog-empty">{tab === 'pending' ? 'Nothing scheduled' : `Nothing ${tab}`}</p>
+      )}
+      {timerMenu.element}
+      {editing && (
+        <SchedulePicker
+          previous={editing}
+          source={() => source(editing)}
+          close={() => setEditing(null)}
+          saved={refresh}
+        />
+      )}
+    </div>
+  )
+}
+
+export function DraftTimer({ accountId, draftId }: { accountId: string; draftId: string }) {
+  const [value, setValue] = useState<Schedule | null>(null),
+    [error, setError] = useState(''),
+    [editing, setEditing] = useState(false)
+  const refresh = () =>
+    void window.volplane
+      .schedules({ accountId })
+      .then((values) =>
+        setValue(
+          values.find(
+            (value) => value.draftId === draftId && !['cancelled', 'sent'].includes(value.state)
+          ) || null
+        )
+      )
+      .catch(() => {})
+  useEffect(() => {
+    refresh()
+    const timer = setInterval(refresh, 1000)
+    return () => clearInterval(timer)
+  }, [accountId, draftId])
+  if (!value) return null
+  const commands = scheduleCommands(
+    { state: value.state, busy: false, handoff: !!value.handoffAt, draft: true },
+    {
+      open: () => {},
+      editDraft: () => {},
+      resume: () => {},
+      edit: () => setEditing(true),
+      cancel: () => {
+        void window.volplane
+          .cancelSchedule({ accountId, id: value.id, generation: value.generation })
+          .then(refresh)
+          .catch((error) => setError(failure(error)))
+      }
+    }
+  )
+  return (
+    <div className="draft-timer">
+      <span>
+        Send later: {when(value)}
+        {value.state !== 'pending' && <span className="chip">{stateLabel(value.state)}</span>}
+      </span>
+      {commands
+        .filter((command) => ['edit', 'cancel'].includes(command.id) && command.enabled)
+        .map((command) => (
+          <button key={command.id} className="text-button" onClick={command.execute}>
+            {command.label}
+          </button>
+        ))}
+      {value.error && <p>{value.error}</p>}
+      {error && <p role="alert">{error}</p>}
+      {editing && (
+        <SchedulePicker
+          previous={value}
+          close={() => setEditing(false)}
+          saved={refresh}
+          source={async () => {
+            const draft = await window.volplane.draft({ accountId, id: draftId })
+            return {
+              accountId,
+              kind: 'send',
+              dueAt: value.dueAt,
+              zone: value.zone,
+              condition: value.condition,
+              snooze: false,
+              threadId: value.threadId,
+              draftId,
+              draftRevision: draft.revision,
+              draftVersion: draft.version
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}

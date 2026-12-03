@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in Volplane doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first, and keep the report to one problem.
+        **Never paste real mail, other people's addresses, tokens or keys.** Crop or blur screenshots, and describe a message instead of pasting it.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [macOS, Windows, Both]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Volplane version
+      description: Settings shows it. Say if you built it yourself, and from which commit.
+      placeholder: 1.2.6
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a conversation with an attachment
+        2. Press R and start typing
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - Mail lost, sent wrongly or changed without asking
+        - Can't use Volplane
+        - Something important fails, often
+        - Minor or occasional
+        - Cosmetic
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots (cropped), what you tried, a workaround.
+  - type: input
+    id: agent
+    attributes:
+      label: Filed with
+      description: If a coding agent investigated or wrote this report, which model and tool.
+      placeholder: Claude Opus 5.5 in Claude Code

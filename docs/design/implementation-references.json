@@ -1,0 +1,122 @@
+[
+  {
+    "key": "R04",
+    "name": "thread-reader",
+    "observed": "Expanded message card within a thread; sender/time and reply suggestions, with a contact sidebar.",
+    "use": "Thread reader and local contact-context hierarchy.",
+    "gap": "No keyboard or provider behavior is proven.",
+    "screen_id": "fc612c83-eeb2-459e-b8e5-f432214fc257",
+    "url": "https://mobbin.com/screens/fc612c83-eeb2-459e-b8e5-f432214fc257",
+    "sha256": "9e5d5b63ff8754e6500c8f97112d103ad28ed41e6b81d0355b68572285c4c44f",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R05",
+    "name": "composer",
+    "observed": "New Message editor with To field, message body, signature and a bottom Send/Send later/Remind me action row.",
+    "use": "Composer, signature, attachment action placement.",
+    "gap": "This capture does not show a snippets picker despite the search query.",
+    "screen_id": "e8afe8fc-c828-46b6-a560-0330be7d74a6",
+    "url": "https://mobbin.com/screens/e8afe8fc-c828-46b6-a560-0330be7d74a6",
+    "sha256": "32139de0a0775befd33529942381eb038138f19999b224c2ed8ac622ce6ff334",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R06",
+    "name": "reminder-picker",
+    "observed": "Dark Remind me time picker over a composer, with a conditional no-reply option.",
+    "use": "Time input, reminders and conditional scheduling UI.",
+    "gap": "No scheduler behavior or delivery guarantee is established.",
+    "screen_id": "fee3125f-ea21-4ae3-848d-65d3fa4cb48f",
+    "url": "https://mobbin.com/screens/fee3125f-ea21-4ae3-848d-65d3fa4cb48f",
+    "sha256": "129e54a0764bc0f491e23d3f6df20771cc9520e6330bfa526060db0c9457e9b1",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R07",
+    "name": "ask-ai-panel",
+    "observed": "Inbox with an Ask AI panel containing suggested questions and an input.",
+    "use": "Ask AI entry point and side panel layout.",
+    "gap": "Not a command palette; no cited answer is shown.",
+    "screen_id": "f82c4de7-e063-4c5d-a2b4-b4556f2c86cf",
+    "url": "https://mobbin.com/screens/f82c4de7-e063-4c5d-a2b4-b4556f2c86cf",
+    "sha256": "88df41c1b8c81d45aa16d5be8d2a8c13384ca7dc0158bc458c56cb60a014fa8a",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R08",
+    "name": "autocorrect-settings",
+    "observed": "Autocorrect modal over a settings sidebar, language checkboxes and a master toggle.",
+    "use": "Settings, correction languages, accessible toggles.",
+    "gap": "Does not show a command search dialog.",
+    "screen_id": "ffdb98a9-053e-4749-975e-96dd619d4d19",
+    "url": "https://mobbin.com/screens/ffdb98a9-053e-4749-975e-96dd619d4d19",
+    "sha256": "da4c2c034b4d23c5b1710ce538f49bb3570f9f7c259c5b56a8135e350e79c79c",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R09",
+    "name": "calendar-day",
+    "observed": "Day grid on the right with time rows and inbox retained on the left.",
+    "use": "Calendar day layout and compact time grid.",
+    "gap": "No week view, event editor or invitation is shown.",
+    "screen_id": "52bfffb2-8ba8-4c29-81ee-f0d6a403c064",
+    "url": "https://mobbin.com/flows/e34738b1-b15a-42ed-b07e-eed004d30816",
+    "sha256": "85321dcff83ebb08fb1c6b7009dbe54104f1f139e79e73f739c60adef9611002",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R10",
+    "name": "calendar-settings",
+    "observed": "Calendar Settings modal with secondary timezone, meeting-link options and add-calendar controls.",
+    "use": "Calendar settings, explicit additional connections and timezone choice.",
+    "gap": "No authenticated calendar API round trip is established.",
+    "screen_id": "4f793cde-af6b-48f1-a8ec-b3a9846703df",
+    "url": "https://mobbin.com/flows/e34738b1-b15a-42ed-b07e-eed004d30816",
+    "sha256": "16d66e23795e91a9d3e6cde30ca6740ee27af41c5379744380d50acdaf69bb89",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R11",
+    "name": "share-conversation",
+    "observed": "Share Conversation dialog with recipient input, existing-access list and a Share action.",
+    "use": "Sharing, participant roles and visibility explanation.",
+    "gap": "Does not prove authorization or revocation.",
+    "screen_id": "333dc230-56b3-401a-ad88-aefc9dae4f8f",
+    "url": "https://mobbin.com/flows/a50d5fee-1671-42cf-90a3-7b2d29ce1192",
+    "sha256": "4962be81d2870099febdd4b3a4e143b124374591652a46303d6b8791906c860a",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R12",
+    "name": "ai-writing-profile",
+    "observed": "Write with AI settings form for job title, company, greeting and signoff.",
+    "use": "Explicit local writing preferences and AI settings.",
+    "gap": "Does not show model inference or a Knowledge Base document.",
+    "screen_id": "600803e5-0c8f-4b5d-8e91-e366b9bb17a0",
+    "url": "https://mobbin.com/flows/b13b3657-32fb-4ace-92b7-3ec362afabd3",
+    "sha256": "19379627f7379723f90c14a57084c8b5a1135551cc437b0a21db36a81b6ef2e2",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  },
+  {
+    "key": "R13",
+    "name": "reply-confirmation",
+    "observed": "Original message and an outgoing reply, with a Reply sent / Undo toast.",
+    "use": "Reply flow and local undo feedback placement.",
+    "gap": "A competitor success toast is not Volplane receipt proof.",
+    "screen_id": "00cf4dd4-211a-44bf-8691-ba3c6abd5c0e",
+    "url": "https://mobbin.com/flows/d81cbc0a-d23f-47dc-9f63-919d0fdb75d0",
+    "sha256": "3dd6ece70261dbbe47f83d017aa6d94322b24a6e4c894a34cd22bb668d92128a",
+    "retrieved": "2026-10-13",
+    "product": "Superhuman Mail (web)"
+  }
+]

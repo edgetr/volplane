@@ -1,0 +1,191 @@
+{
+  "name": "volplane",
+  "version": "1.3.0",
+  "private": true,
+  "description": "A personal keyboard-first Gmail client for macOS and Windows",
+  "author": {
+    "name": "Gökay Ege Süren",
+    "email": "founder@edgetr.tech"
+  },
+  "license": "GPL-3.0-only",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:native": "node scripts/test-native.mjs",
+    "build": "npm run typecheck && electron-vite build",
+    "rebuild": "electron-builder install-app-deps",
+    "package:mac": "npm run build && electron-builder --mac --arm64 --dir --publish never",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --dir --publish never",
+    "test:desktop": "playwright test",
+    "postinstall": "electron-builder install-app-deps",
+    "release": "node scripts/release.mjs --both",
+    "release:mac": "node scripts/release.mjs --mac",
+    "release:win": "node scripts/release.mjs --win",
+    "harden:win": "npx @electron/fuses write --app release/win-unpacked/Volplane.exe RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off EnableEmbeddedAsarIntegrityValidation=on OnlyLoadAppFromAsar=on EnableCookieEncryption=off",
+    "harden:mac": "npx @electron/fuses write --app release/mac-arm64/Volplane.app RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off EnableEmbeddedAsarIntegrityValidation=on OnlyLoadAppFromAsar=on EnableCookieEncryption=off && codesign --force --deep --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --options runtime --entitlements build/entitlements/volplane.plist --identifier com.edgetr.volplane release/mac-arm64/Volplane.app && codesign --force --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --identifier com.edgetr.volplane.keychain2 --options runtime release/mac-arm64/Volplane.app/Contents/MacOS/volplane-keychain && codesign --force --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --options runtime --entitlements build/entitlements/volplane.plist --identifier com.edgetr.volplane release/mac-arm64/Volplane.app",
+    "perf": "node scripts/perf.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@13.0.3"
+  },
+  "devDependencies": {
+    "@electron/fuses": "1.8.0",
+    "@playwright/test": "1.64.0",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@radix-ui/react-popover": "1.3.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.8",
+    "@tiptap/pm": "3.32.0",
+    "@tiptap/react": "3.32.0",
+    "@tiptap/starter-kit": "3.32.0",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/mailparser": "3.9.0",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/sanitize-html": "2.16.2",
+    "@vitejs/plugin-react": "5.2.0",
+    "cmdk": "1.1.1",
+    "dompurify": "3.4.17",
+    "electron": "44.11.2",
+    "electron-builder": "26.15.3",
+    "electron-updater": "6.8.9",
+    "electron-vite": "5.0.0",
+    "htmlparser2": "10.1.0",
+    "jsdom": "30.1.2",
+    "mailparser": "3.9.43",
+    "nodemailer": "10.1.4",
+    "parse5": "8.0.1",
+    "pdfjs-dist": "6.4.299",
+    "prettier": "3.9.10",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "sanitize-html": "2.18.2",
+    "tailwindcss": "4.3.3",
+    "typescript": "7.0.2",
+    "vite": "7.3.7",
+    "vitest": "5.0.4",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "global-agent": "4.1.3"
+  },
+  "build": {
+    "appId": "com.edgetr.volplane",
+    "productName": "Volplane",
+    "directories": {
+      "output": "release"
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "tr"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/Volplane.icon",
+      "identity": null,
+      "target": "dir",
+      "extendInfo": {
+        "ElectronSquirrelPreventDowngrades": true
+      },
+      "extraFiles": [
+        {
+          "from": "build/keychain/volplane-keychain",
+          "to": "MacOS/volplane-keychain"
+        }
+      ],
+      "files": [
+        "out/main/**",
+        "out/preload/**",
+        "out/renderer/**",
+        "package.json",
+        "!**/node_modules/node-addon-api/**",
+        "!**/node_modules/better-sqlite3/{deps,src}/**",
+        "!**/node_modules/better-sqlite3/lib/{darwin-x64,darwin-arm64,linux-x64,linux-arm64,linuxmusl-x64,linuxmusl-arm64,win32-x64,win32-arm64}.js",
+        "!**/node_modules/**/*.{map,ts,mts,cts}",
+        "!**/node_modules/better-sqlite3/prebuilds/{darwin-x64,linux-*,linuxmusl-*,win32-*}.node"
+      ]
+    },
+    "win": {
+      "icon": "build/windows/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "build/windows/icon.ico",
+          "to": "icon.ico"
+        }
+      ],
+      "files": [
+        "out/main/**",
+        "out/preload/**",
+        "out/renderer/**",
+        "package.json",
+        "!**/node_modules/node-addon-api/**",
+        "!**/node_modules/better-sqlite3/{deps,src}/**",
+        "!**/node_modules/better-sqlite3/lib/{darwin-x64,darwin-arm64,linux-x64,linux-arm64,linuxmusl-x64,linuxmusl-arm64,win32-x64,win32-arm64}.js",
+        "!**/node_modules/**/*.{map,ts,mts,cts}",
+        "!**/node_modules/better-sqlite3/prebuilds/{darwin-*,linux-*,linuxmusl-*,win32-arm64}.node"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Volplane-Setup.exe",
+      "shortcutName": "Volplane",
+      "deleteAppDataOnUninstall": false
+    },
+    "dmg": {
+      "artifactName": "Volplane.dmg",
+      "title": "Volplane",
+      "writeUpdateInfo": false,
+      "background": "build/dmg-background.tiff",
+      "iconSize": 128,
+      "window": {
+        "width": 640,
+        "height": 432
+      },
+      "contents": [
+        {
+          "x": 172,
+          "y": 180,
+          "type": "file"
+        },
+        {
+          "x": 468,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "afterPack": "./build/after-pack.cjs",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "edgetr",
+        "repo": "volplane"
+      }
+    ]
+  }
+}

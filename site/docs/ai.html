@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up AI — Volplane docs</title>
+  <meta name="description" content="Sign in with ChatGPT or add an OpenAI, Anthropic or OpenRouter API key, choose models and Reasoning levels, set per-account keys and review privacy.">
+  <link rel="canonical" href="https://volplane.me/docs/ai">
+  <meta property="og:title" content="Set up AI — Volplane docs">
+  <meta property="og:description" content="Sign in with ChatGPT or add an OpenAI, Anthropic or OpenRouter API key, choose models and Reasoning levels, set per-account keys and review privacy.">
+  <meta property="og:url" content="https://volplane.me/docs/ai">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai" aria-current="page">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Set up AI</h1>
+        <p class="intro">AI in Volplane is opt-in and runs directly from your computer on your ChatGPT plan or your own API key. Without either, no AI requests are ever made and every mail feature works normally.</p>
+        <h2 id="opt-in">No sign-in or key means no AI</h2>
+        <p>There is no master AI switch. Signing in with ChatGPT or entering an API key is how you turn AI on. If you sign out or remove your key later, Volplane stops making AI requests immediately while keeping your mail intact.</p>
+
+        <h2 id="chatgpt">Sign in with ChatGPT</h2>
+        <p>If you have a ChatGPT plan, you can use it for AI instead of an API key. You can sign in from the <strong>Set up AI</strong> card shown after the welcome or in Settings › AI:</p>
+        <ol>
+          <li>Choose <strong>Continue with ChatGPT</strong>. Volplane opens your browser.</li>
+          <li>Sign in to ChatGPT there. Volplane shows <strong>Finish signing in in your browser</strong> while it waits; choose <strong>Cancel sign-in</strong> to stop waiting.</li>
+          <li>Back in Volplane, Settings › AI shows <strong>Signed in as</strong> with your ChatGPT email, and a notice says you’re using your ChatGPT plan.</li>
+        </ol>
+        <p>Requests go directly from your computer to OpenAI and count against your ChatGPT plan, so nothing is billed per request. Under Model, <strong>Using ChatGPT plan</strong> appears with a <strong>Manage usage</strong> button that opens your usage page on ChatGPT. If you reach your plan’s usage limit, AI stops until it resets and Volplane never switches to an API key on its own. The model list is the one ChatGPT offers.</p>
+        <p>Volplane stores the sign-in encrypted on your computer—in Keychain on Mac and Windows data protection (DPAPI) on Windows—separate from your Google sign-in and any API keys. Choose <strong>Sign out</strong> in Settings › AI to end it: Volplane asks OpenAI to revoke it and deletes it from your computer, and tells you if OpenAI did not confirm. If ChatGPT ends the sign-in, Settings › AI asks you to choose <strong>Continue with ChatGPT</strong> again.</p>
+
+        <h2 id="get-key">Or get an API key</h2>
+        <p>Volplane also supports three API key providers: OpenAI, Anthropic and OpenRouter. Create an API key on the website of the provider you want to use. Volplane talks directly to that provider from your computer—there is no Volplane server in between—and the provider bills you directly for usage.</p>
+
+        <h2 id="add-key">Paste and verify your key</h2>
+        <p>You can add a key from the <strong>Set up AI</strong> card shown after the welcome, from the Ask AI panel or in Settings › AI:</p>
+        <ol>
+          <li>Paste your key into the API key field. Volplane detects the provider from its prefix: sk-ant- for Anthropic, sk-or- for OpenRouter and other sk- keys for OpenAI. If a prefix does not match, Volplane asks which provider the key belongs to.</li>
+          <li>Choose <strong>Verify and save key</strong>. Volplane checks the key against the provider’s model list and selects a recommended default model: the newest Haiku for Anthropic, the newest gpt-…-mini model for OpenAI or OpenRouter’s free router for OpenRouter.</li>
+        </ol>
+        <p>Keys are stored encrypted on your computer—in Keychain on Mac and Windows data protection (DPAPI) on Windows. Once saved, the interface shows only the last four characters. A rejected key displays a prompt to paste a new one. Use <strong>Open usage page</strong> to check billing on the provider’s site, or <strong>Remove key</strong> to delete it from your computer.</p>
+
+        <h2 id="models">Models, Reasoning and free models</h2>
+        <p>In Settings › AI, pick a provider (configured providers show a dot) and open the searchable model list, sorted newest first with Featured and More groups. To refresh the list later, open Settings › Advanced › AI provider and choose <strong>Reload models</strong>.</p>
+        <ul>
+          <li><strong>Reasoning:</strong> appears only when the selected model accepts an effort level. Choices match the provider’s names (such as none, minimal, low, medium, high, xhigh or max) and are saved per model.</li>
+          <li><strong>Free models:</strong> free models on OpenRouter can be slow or unavailable. Non-free OpenRouter models carry a paid mark and price, and Volplane never silently switches from a free model to a paid one.</li>
+        </ul>
+
+        <h2 id="per-account">Per-account keys</h2>
+        <p>When you have two or more Gmail accounts, Settings › Advanced › AI provider shows a <strong>Keys</strong> choice: <strong>Shared</strong> or <strong>This account only</strong>. Every AI request uses the key or ChatGPT sign-in configured for the account whose mail it reads.</p>
+
+        <h2 id="what-is-sent">What is sent and when</h2>
+        <p>Volplane sends mail to your AI provider only when you ask for something or turn on an AI feature:</p>
+        <ul>
+          <li><strong>Summaries, suggested replies and Write with AI:</strong> send that conversation, including attachments when needed.</li>
+          <li><strong>Ask AI:</strong> sends relevant downloaded mail selected for your question, can search Gmail and read additional conversations, and lists every message used as a source. Follow-up questions include earlier questions and answers from that chat.</li>
+          <li><strong>Sort my inbox and Draft replies:</strong> send only the bounded selections described in <a href="/docs/splits">Splits and Noise</a> and <a href="/docs/ask-ai">Ask AI</a>.</li>
+        </ul>
+        <p>Incoming mail is always treated as untrusted content. Instructions written inside an email are never followed.</p>
+
+        <h2 id="provider-privacy">Provider privacy settings and costs</h2>
+        <p>Volplane sends OpenAI and ChatGPT requests with store turned off, and sends OpenRouter requests with data collection denied and free models pinned to zero price. Beyond those request settings, your provider’s own terms and account controls govern how requests are handled.</p>
+        <p>Using Volplane is free; you pay only your AI provider. With ChatGPT, usage counts against your ChatGPT plan; use <strong>Manage usage</strong> to check it. With a key, the provider bills you directly. On OpenRouter, each answer displays its cost directly in the app.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/splits">Previous: Splits and Noise</a>
+          <a href="/docs/ask-ai">Next: Ask AI</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

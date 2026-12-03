@@ -1,0 +1,31 @@
+import type { Gmail } from './gmail'
+
+// What the mail owners use of the Gmail adapter, so tests can stand in a fake for it.
+export type MailProvider = Pick<
+  Gmail,
+  | 'profile'
+  | 'list'
+  | 'thread'
+  | 'threadBatch'
+  | 'observeThread'
+  | 'history'
+  | 'search'
+  | 'labels'
+  | 'createLabel'
+  | 'messageLabels'
+  | 'modifyMessage'
+  | 'batchModify'
+  | 'messages'
+  | 'mutationCheckpoint'
+  | 'touchedLabels'
+  | 'sendAs'
+  | 'sendMessage'
+  | 'rawMessage'
+  | 'sentCandidates'
+  | 'attachment'
+  | 'getDraft'
+  | 'listDrafts'
+  | 'createDraft'
+  | 'updateDraft'
+  | 'deleteDraft'
+>

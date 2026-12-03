@@ -1,0 +1,56 @@
+# Dependencies and generated outputs
+node_modules/
+out/
+out-tests/
+dist/
+dist-electron/
+release/
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.tsbuildinfo
+
+# Local configuration and credentials
+CLAUDE.local.md
+.env
+.env.*
+!.env.example
+.one/
+credentials.json
+client_secret*.json
+token.json
+tokens.json
+chatgpt-host.json
+chatgpt-profiles/
+secrets/
+*.pem
+*.p12
+*.pfx
+*.key
+
+# Private runtime data: store outside this repository regardless
+.glide/
+user-data/
+mail-cache/
+attachments/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.eml
+*.mbox
+
+# Machine noise and diagnostics
+.DS_Store
+*.log
+logs/
+*.dmg
+*.app/
+.vercel
+
+# Editor and tool state
+.cursor/
+.freebuff/

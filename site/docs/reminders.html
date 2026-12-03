@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reminders and send later — Volplane docs</title>
+  <meta name="description" content="Set reminders with H, hide conversations locally, schedule sends and understand when local timers run.">
+  <link rel="canonical" href="https://volplane.me/docs/reminders">
+  <meta property="og:title" content="Reminders and send later — Volplane docs">
+  <meta property="og:description" content="Set reminders with H, hide conversations locally, schedule sends and understand when local timers run.">
+  <meta property="og:url" content="https://volplane.me/docs/reminders">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders" aria-current="page">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Reminders and send later</h1>
+        <p class="intro">Reminders bring a conversation back when you need it, and Send later holds a finished message until the time you pick. Both run locally on your computer.</p>
+        <h2 id="remind-me">Remind me</h2>
+        <p>Select or open a conversation and press <kbd>H</kbd> to open <strong>Remind me</strong>. Setting a reminder requires a connection to Gmail.</p>
+        <p>Choose a preset with <kbd>↑</kbd> and <kbd>↓</kbd>—<strong>Later today</strong>, <strong>Tomorrow morning</strong>, <strong>Next week</strong> or <strong>Someday</strong>—or type a time into the When field. Volplane previews the exact date and time as you type. On a conversation that already has a reminder, pressing <kbd>H</kbd> edits it and offers <strong>Remove reminder</strong>.</p>
+
+        <h2 id="times">Times you can type</h2>
+        <p>Both <strong>Remind me</strong> and <strong>Send later</strong> understand plain time phrases:</p>
+        <table>
+          <thead>
+            <tr><th>Form</th><th>Examples</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Relative</td><td>in 2 hours, 30m, 3 days, 2 weeks</td></tr>
+            <tr><td>Named days</td><td>today, tomorrow, tmrw, mon, next friday, this thursday</td></tr>
+            <tr><td>Week boundaries</td><td>weekend, next week</td></tr>
+            <tr><td>Clock times</td><td>9am, 14:00, noon, tonight</td></tr>
+            <tr><td>Dates</td><td>oct 20, 2027-01-05</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>A bare date without a clock time uses 8:00.</li>
+          <li><strong>Later today</strong> schedules about 3 hours from now, rounded to 15 minutes. If that lands tomorrow, Volplane prompts you to try tomorrow instead.</li>
+          <li><strong>Next week</strong> schedules the first Monday after tomorrow at 8:00.</li>
+          <li>Times in the past are not accepted.</li>
+        </ul>
+
+        <h2 id="options">If no reply and hiding from the Inbox</h2>
+        <ul>
+          <li><strong>If no reply:</strong> cancels the reminder automatically if someone replies before the due time.</li>
+          <li><strong>Hide from inbox until then:</strong> snoozes the conversation locally out of your Inbox until the reminder is due. It does not change Gmail labels.</li>
+        </ul>
+
+        <h2 id="reminders-view">Reminders view</h2>
+        <p>Press <kbd>G</kbd> then <kbd>H</kbd> or choose <strong>Reminders</strong> in the navigation to see every upcoming and missed reminder for the current account. The Reminders entry appears in the navigation only while you have active or overdue reminders.</p>
+        <p>Each row shows when it is due: a clock time for today, Tomorrow, a weekday, a date, Someday or Overdue. When a reminder’s time arrives, it is marked returned, listed under Returned in Scheduled and any hidden conversation becomes visible in your Inbox again.</p>
+
+        <h2 id="send-later">Send later</h2>
+        <p>In a composer, choose <strong>Send later</strong> to schedule a message instead of sending it now. It uses the same time presets (without Someday), the same typed time phrases and the <strong>If no reply</strong> toggle.</p>
+        <p>Send later requires an active connection when you schedule it. If a reply arrives right after the final check before delivery, it may not stop the send. Scheduled sends cannot attach local files through AI’s Files tool.</p>
+
+        <h2 id="scheduled">Managing Scheduled timers</h2>
+        <p>Open <strong>Scheduled</strong> from the navigation or command palette to see every reminder and scheduled send across four tabs: pending, returned, overdue and completed. From each row you can <strong>Open</strong>, <strong>Edit timer</strong>, <strong>Resume now</strong>, <strong>Edit draft</strong> or <strong>Cancel timer</strong> (or <strong>Remove</strong> for a returned reminder).</p>
+
+        <h2 id="when-timers-run">When timers can run</h2>
+        <p class="note">Volplane has no server. For a reminder or scheduled send to fire on time, Volplane must be open, your computer must be awake and the mail account must be connected.</p>
+        <p>While a timer is due within the next hour, Volplane keeps your computer from idle sleep (and opts out of App Nap on Mac). If your computer is asleep, offline or quit when a timer is due, it stays marked <strong>Overdue</strong> until you resume it yourself in Reminders or Scheduled.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/inbox">Previous: Inbox and triage</a>
+          <a href="/docs/search">Next: Search</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

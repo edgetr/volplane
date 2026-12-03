@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started — Volplane docs</title>
+  <meta name="description" content="System requirements, installing Volplane on Mac and Windows, signing in with Google, first sync and Clean start.">
+  <link rel="canonical" href="https://volplane.me/docs/getting-started">
+  <meta property="og:title" content="Getting started — Volplane docs">
+  <meta property="og:description" content="System requirements, installing Volplane on Mac and Windows, signing in with Google, first sync and Clean start.">
+  <meta property="og:url" content="https://volplane.me/docs/getting-started">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started" aria-current="page">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Getting started</h1>
+        <p class="intro">Volplane runs on Mac and Windows and connects directly to Gmail. Installing it and signing in takes a few minutes.</p>
+        <h2 id="requirements">Requirements</h2>
+        <ul>
+          <li><strong>Mac:</strong> Apple silicon with macOS 13 or later.</li>
+          <li><strong>Windows:</strong> 64-bit Windows 10 or later.</li>
+          <li><strong>Mail account:</strong> Gmail only, connected through Google sign-in.</li>
+        </ul>
+        <p>Linux is in development. There are no phone apps.</p>
+
+        <h2 id="install">Install and first open</h2>
+        <p><a href="/download">Download Volplane</a> for your computer. Volplane does not have paid Apple or Microsoft developer certificates yet, so your system asks once before opening it.</p>
+        <h3>Mac</h3>
+        <ol>
+          <li>Open Volplane.dmg in your Downloads folder and drag Volplane into Applications.</li>
+          <li>Open Volplane from Applications. When macOS says it was not opened, close that message.</li>
+          <li>Open the Apple menu, choose System Settings, then Privacy &amp; Security. Scroll down and choose <strong>Open Anyway</strong>.</li>
+          <li>Choose <strong>Open Anyway</strong> again and enter your Mac password.</li>
+          <li>When macOS asks to let Volplane’s keychain helper use the saved Volplane password, choose <strong>Always Allow</strong> once.</li>
+        </ol>
+        <h3>Windows</h3>
+        <ol>
+          <li>Open Volplane-Setup.exe in your Downloads folder. It installs for your Windows account in one click and needs no administrator rights.</li>
+          <li>If SmartScreen shows “Windows protected your PC”, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Volplane installs and opens.</li>
+        </ol>
+
+        <h2 id="sign-in">Sign in with Google</h2>
+        <ol>
+          <li>On the first-run screen, choose <strong>Sign in with Google</strong>. Your browser opens Google’s sign-in page. While Volplane waits, you can choose <strong>Cancel sign-in</strong> to stop without an error.</li>
+          <li>Google shows an unverified-app warning because Volplane has not completed Google’s paid yearly security audit. Choose <strong>Advanced</strong>, then <strong>Go to Volplane (unsafe)</strong>, and allow access.</li>
+          <li>Return to Volplane. Your Inbox opens.</li>
+        </ol>
+        <p>Volplane asks Google only for the access it needs to read, compose, send and organize mail and show your account name and photo. It never asks to permanently delete mail.</p>
+        <p class="note">On a Mac with FileVault turned off, the first-run screen notifies you and offers a button to open System Settings so you can protect the local mailbox with your login password.</p>
+
+        <h2 id="first-sync">First sync and background download</h2>
+        <p>The first sync loads your newest Inbox conversations right away. A background download then fetches list details for the entire Inbox, followed by conversations from the last 12 months outside Spam and Trash, newest first.</p>
+        <ul>
+          <li>The download resumes after restarts and sends no notifications for old mail.</li>
+          <li>The activity indicator beside Refresh shows progress as “Downloading mail: N of ~M”.</li>
+          <li>Message bodies download when you open a conversation, or ahead of time for rows near your cursor.</li>
+          <li>Lists scroll as far back as your mail goes, with no Load more button. Scrolling past downloaded mail fetches older conversations from Gmail.</li>
+          <li>The local cache keeps full bodies for recent and likely-needed mail (the newest 90 days, starred mail and recently opened threads). Older bodies are fetched again when opened, while search still finds their words.</li>
+        </ul>
+
+        <h2 id="welcome">The welcome</h2>
+        <p>After your first sign-in on a computer, Volplane walks through six quick steps on your real Inbox, advancing as you try each one:</p>
+        <ol>
+          <li>Move through the list with <kbd>J</kbd> and <kbd>K</kbd> or the arrow keys.</li>
+          <li>Press <kbd>E</kbd> to mark a conversation done.</li>
+          <li>Press <kbd>Z</kbd> to bring it back with Undo.</li>
+          <li>Press <kbd>R</kbd> to reply in the bar below the conversation (or press <kbd>↵</kbd> on Mac / <kbd>Enter</kbd> on Windows to open one first, then <kbd>R</kbd>).</li>
+          <li>Press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open <strong>Find a command</strong>.</li>
+          <li>Choose whether to run <strong>Clean start</strong> (<strong>Not now</strong> or <strong>Choose a date</strong>).</li>
+        </ol>
+        <p>Press <kbd>Esc</kbd> or choose Skip at any step to end the welcome. Replay it later from Help › Show the basics again on Mac, or by running <strong>Show the basics again</strong> in the command palette. Your first send afterward shows a one-time note that Undo works until the countdown ends.</p>
+
+        <h2 id="clean-start">Clean start</h2>
+        <p><strong>Clean start</strong> archives every Inbox conversation whose Inbox messages are all older than the start of a date you choose. Open it from the end of the welcome, the account menu or the command palette under <strong>Archive everything before a date…</strong>.</p>
+        <ul>
+          <li>Pick <strong>1 week</strong>, <strong>1 month</strong>, <strong>3 months</strong> or a specific <strong>Date</strong>. Volplane counts how many conversations match before you confirm.</li>
+          <li>Archiving runs in the background in batches, with progress and a <strong>Cancel</strong> button. It resumes after quitting or going offline.</li>
+          <li>Nothing is deleted. Conversations that changed after the run started stay untouched, and Undo restores the Inbox label to the rest.</li>
+        </ul>
+
+        <h2 id="ai">Setting up AI (optional)</h2>
+        <p>Volplane works without AI. After the welcome, if AI is not set up, the Inbox shows a <strong>Set up AI</strong> card. Choose <strong>Continue with ChatGPT</strong> to use your ChatGPT plan, or paste an OpenAI, Anthropic or OpenRouter API key. Choose <strong>Not now</strong> to dismiss it, or follow <a href="/docs/ai">Set up AI</a> whenever you want to turn AI on.</p>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs">Previous: Overview</a>
+          <a href="/docs/inbox">Next: Inbox and triage</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

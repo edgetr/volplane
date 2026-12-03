@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Volplane — Gmail at typing speed</title>
+  <meta name="description" content="A free, open-source, keyboard-first Gmail app for Mac and Windows. Fast shortcuts, several accounts, mail sorted as it arrives, and optional AI on your ChatGPT plan or your own API key.">
+  <meta property="og:title" content="Volplane — Gmail at typing speed">
+  <meta property="og:description" content="A free, open-source, keyboard-first Gmail app for Mac and Windows, with optional AI on your ChatGPT plan or your own API key.">
+  <meta property="og:url" content="https://volplane.me">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://volplane.me">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/home.css">
+  <script src="/theme.js"></script>
+  <script src="/home.js"></script>
+</head>
+<body class="home">
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="m-hero">
+      <div class="m-wrap">
+        <h1 class="m-display">Gmail at typing speed</h1>
+        <p class="m-lede">A keyboard-first Gmail app for Mac and Windows. Free, with optional AI on your ChatGPT plan or your own API key.</p>
+        <div class="m-cta">
+          <a class="m-button os-mac" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Download for Mac</span></a>
+          <a class="m-button os-win" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg><span>Download for Windows</span></a>
+          <p class="m-note">macOS 13 or later on Apple silicon. Windows 10 or later, 64-bit. <a href="/download#first-open">How to open it the first time</a></p>
+          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. Before you open it, <a href="/download#first-open">read the first-open steps</a>.</p>
+          <p class="m-phone">Volplane is a desktop app for Mac and Windows. Open volplane.me on your computer to download it. <button type="button" class="m-share" data-share hidden>Share link</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="m-band reveal" id="inbox" aria-label="Inbox">
+      <figure class="inbox">
+        <figcaption>Inbox</figcaption>
+        <ul class="mail">
+          <li class="unread selected">
+            <span class="dot"></span>
+            <span class="who">Lena Hoffmann</span>
+            <span class="what">Lisbon: Thursday works</span>
+            <time>9:12</time>
+          </li>
+          <li class="unread">
+            <span class="dot"></span>
+            <span class="who">Yusuf Demir</span>
+            <span class="what">Notice period in clause 7</span>
+            <time>8:41</time>
+          </li>
+          <li>
+            <span class="dot"></span>
+            <span class="who">Marta</span>
+            <span class="what">Hiring on Monday</span>
+            <time>Yesterday</time>
+          </li>
+          <li>
+            <span class="dot"></span>
+            <span class="who">Priya Natarajan</span>
+            <span class="what">Workshop slides, final</span>
+            <time>Tuesday</time>
+          </li>
+          <li>
+            <span class="dot"></span>
+            <span class="who">Harbour Supply</span>
+            <span class="what">Order 4471 has shipped</span>
+            <time>Monday</time>
+          </li>
+        </ul>
+      </figure>
+    </section>
+
+    <section class="m-section reveal" id="keyboard" aria-labelledby="keyboard-title">
+      <div class="m-wrap">
+        <div class="m-intro">
+          <h2 class="m-heading" id="keyboard-title">The keyboard is the interface</h2>
+          <p>Every action has a key. Try J, K, E and Z while the inbox above is on screen. The <a href="/docs/shortcuts">shortcut reference</a> lists them all.</p>
+        </div>
+        <dl class="shortcuts">
+          <dt data-live="move"><span class="cap">J</span><span class="cap">K</span></dt><dd>Next and previous conversation</dd>
+          <dt data-live="enter"><span class="cap wide">Enter</span></dt><dd>Open conversation</dd>
+          <dt data-live="e"><span class="cap">E</span></dt><dd>Mark done</dd>
+          <dt data-live="h"><span class="cap">H</span></dt><dd>Remind me later</dd>
+          <dt data-live="z"><span class="cap">Z</span></dt><dd>Undo</dd>
+          <dt data-live="slash"><span class="cap">/</span></dt><dd>Search mail</dd>
+          <dt data-live="k"><span class="cap wide os-mac">⌘K</span><span class="cap wide os-win">Ctrl+K</span></dt><dd>Command palette</dd>
+          <dt data-live="ask"><span class="cap wide os-mac">⌘J</span><span class="cap wide os-win">Ctrl+J</span></dt><dd>Ask AI</dd>
+          <dt data-live="esc"><span class="cap wide">Esc</span></dt><dd>Go back or close</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="m-solid reveal" id="desk" aria-label="Ask, organize, and send">
+      <div class="m-desks">
+        <div id="ask">
+          <h2 class="m-heading" id="ask-title">Ask your inbox</h2>
+          <p>Press <span class="os-mac">Command J</span><span class="os-win">Ctrl+J</span> for answers from your mail, with sources, and reply drafts you approve.</p>
+          <div class="desk" data-specimen="ask">
+            <div class="ask">
+              <div class="ask-head"><span>Ask AI</span></div>
+              <p class="ask-q">Who still owes me a reply?</p>
+              <div class="ask-a">
+                <p><span class="type" data-text="Two people. Yusuf is waiting on the notice period in clause 7"></span><span class="cite">1</span><span class="type" data-text=", and Marta wants to go through hiring on Monday"></span><span class="cite">2</span><span class="type" data-text="."></span></p>
+              </div>
+              <div class="ask-card">
+                <div class="ask-card-top"><b>Reply to Yusuf Demir</b><span>Draft</span></div>
+                <p>Thirty days works for me. Please send the clean copy.</p>
+                <div class="ask-card-actions"><span class="m-chip primary">Send</span><span class="m-chip">Edit</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="sorted">
+          <h2 class="m-heading" id="sorted-title">Sorted before you look</h2>
+          <p>Splits sort new mail by topic, and Noise sets cold pitches aside.</p>
+          <div class="desk sort-card" data-specimen="sort">
+            <div class="tabs" role="presentation">
+              <span class="tab on" data-tab="inbox">Other <b>4</b></span>
+              <span class="tab" data-tab="team">Team <b>1</b></span>
+              <span class="tab" data-tab="receipts">Receipts <b>2</b></span>
+              <span class="tab" data-tab="noise">Noise <b>6</b></span>
+            </div>
+            <div class="rows">
+              <div class="srow" data-to="team"><b>Priya Natarajan</b><span>Workshop slides, final</span></div>
+              <div class="srow" data-to="receipts"><b>Harbour Supply</b><span>Order 4471 has shipped</span></div>
+              <div class="srow" data-to="noise"><b>Growth Partners</b><span>Quick question about your pipeline</span></div>
+              <div class="srow stays"><b>Lena Hoffmann</b><span>Lisbon: Thursday works</span></div>
+            </div>
+          </div>
+        </div>
+        <div id="undo">
+          <h2 class="m-heading" id="undo-title">Nothing leaves without you</h2>
+          <p>Every message waits ten seconds before it sends, so you can take it back.</p>
+          <div class="desk" data-specimen="undo">
+            <div class="compose">
+              <div class="compose-line"><span>To</span>Lena Hoffmann</div>
+              <div class="compose-line"><span>Subject</span>Re: Lisbon: Thursday works</div>
+              <p>Thursday morning is perfect. I'll bring the printed version.</p>
+            </div>
+            <div class="sending"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="left" cx="18" cy="18" r="15"/></svg><span>Sending in <b class="secs">10</b>s</span><span class="m-chip light">Undo</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="m-section reveal" id="more" aria-labelledby="more-title">
+      <div class="m-wrap">
+        <h2 class="m-heading" id="more-title">And the rest of it</h2>
+        <ul class="features">
+          <li><h3>All your Gmail accounts</h3><p>Add as many as you like. Read them one at a time or together in All inboxes.</p></li>
+          <li><h3>Remind me and send later</h3><p>Bring a conversation back when you need it, or schedule a message to go out later.</p></li>
+          <li><h3>A hundred at once</h3><p>Select across your inbox, then mark done, label or trash in one move.</p></li>
+          <li><h3>Saved chats</h3><p>Come back to any Ask AI conversation and pick up where you left off.</p></li>
+          <li><h3>One command palette</h3><p>Every action in one list, with its shortcut beside it.</p></li>
+          <li><h3>Light, dark, compact</h3><p>Switch theme, row density and zoom without leaving the keyboard.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="m-section reveal" id="open-source" aria-labelledby="open-source-title">
+      <div class="m-wrap">
+        <h2 class="m-heading" id="open-source-title">Open source</h2>
+        <p>All of Volplane’s code is public on GitHub under the GNU General Public License. Read exactly what it does with your mail, build it yourself, or send a fix.</p>
+        <p><a href="https://github.com/edgetr/volplane">Volplane on GitHub</a></p>
+      </div>
+    </section>
+
+    <section class="m-section m-get reveal" id="download" aria-labelledby="download-title">
+      <div class="m-wrap">
+        <img src="/icon-512.webp" width="88" height="88" alt="">
+        <h2 class="m-heading" id="download-title">Free for Mac and Windows</h2>
+        <p>For Macs with Apple silicon on macOS 13 or later, and 64-bit Windows 10 or later. Updates install when you click.</p>
+        <div class="m-cta">
+          <a class="m-button" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Download for Mac</span></a>
+          <a class="m-button" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg><span>Download for Windows</span></a>
+          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. Before you open it, <a href="/download#first-open">read the first-open steps</a>.</p>
+          <p class="m-phone">Volplane is a desktop app for Mac and Windows. Open volplane.me on your computer to download it. <button type="button" class="m-share" data-share hidden>Share link</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="m-section m-faq reveal" id="faq" aria-labelledby="faq-title">
+      <div class="m-wrap">
+        <div class="m-intro">
+          <h2 class="m-heading" id="faq-title">Good to know</h2>
+          <p>The <a href="/docs">docs</a> cover the rest. Something else? Write to <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>.</p>
+        </div>
+        <div class="m-questions">
+          <details>
+            <summary><span>Is Volplane free?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Yes, and using it with your ChatGPT plan or your own OpenAI, Anthropic or OpenRouter key will always be free. You pay only your AI provider, and only if you use AI. An optional account with a subscription may come later for extra features, as the <a href="/terms">terms</a> say.</p>
+          </details>
+          <details>
+            <summary><span>Is Volplane open source?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Yes. The code is on <a href="https://github.com/edgetr/volplane">GitHub</a> under the GNU General Public License, version 3. A copy you build yourself needs its own Google sign-in setup, which the README explains.</p>
+          </details>
+          <details>
+            <summary><span>Why does macOS or Windows warn me the first time?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Volplane isn’t signed with Apple’s or Microsoft’s paid developer certificates yet, so your computer asks once before opening it. The <a href="/download#first-open">download page</a> walks through each step.</p>
+          </details>
+          <details>
+            <summary><span>Why does Google say Volplane isn’t verified?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Google asks apps that read Gmail to pass a paid yearly security audit, which Volplane hasn’t done yet. When Google shows the warning, choose Advanced, then Go to Volplane (unsafe). The <a href="/privacy">privacy policy</a> lists the access Volplane gets.</p>
+          </details>
+          <details>
+            <summary><span>Does my mail pass through Volplane’s servers?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>No. Volplane has no servers, analytics or tracking. Your mail goes only to Gmail, and to your AI provider when you use AI.</p>
+          </details>
+          <details>
+            <summary><span>Can I use more than one Gmail account?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Yes. Add as many Gmail accounts as you like, and read them one at a time or together in All inboxes.</p>
+          </details>
+          <details>
+            <summary><span>How do updates work?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Volplane checks GitHub for a new version, sending nothing about you or your mail, and installs it when you click. <a href="https://github.com/edgetr/volplane/releases">Release notes</a> are on GitHub.</p>
+          </details>
+          <details>
+            <summary><span>Is there a Linux or phone version?</span><svg class="faq-mark" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg></summary>
+            <p>Linux is in development. There are no phone apps: Volplane is made for a computer and its keyboard.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="section-rail" aria-label="On this page">
+    <a href="#top" aria-current="true"><span>Top</span></a>
+    <a href="#inbox"><span>Inbox</span></a>
+    <a href="#keyboard"><span>Keyboard</span></a>
+    <a href="#desk"><span>Ask, sort, undo</span></a>
+    <a href="#more"><span>The rest</span></a>
+    <a href="#open-source"><span>Open source</span></a>
+    <a href="#download"><span>Download</span></a>
+    <a href="#faq"><span>Good to know</span></a>
+  </nav>
+
+  <div class="wrap">
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="#keyboard">Keyboard</a>
+          <a href="#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

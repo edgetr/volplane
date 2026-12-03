@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440">
+  <defs>
+    <radialGradient id="glow" cx="320" cy="196" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5a4bd6" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#5a4bd6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse" x="9" y="9">
+      <circle cx="1" cy="1" r="1.1" fill="#cfd2de"/>
+    </pattern>
+    <radialGradient id="fade" cx="320" cy="200" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0.35" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="dotmask"><rect width="640" height="440" fill="url(#fade)"/></mask>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1c1f40" flood-opacity="0.10"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#1c1f40" flood-opacity="0.06"/>
+    </filter>
+    <linearGradient id="trail" x1="282" y1="0" x2="352" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5a4bd6" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#5a4bd6" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="440" fill="#f5f6fa"/>
+  <rect width="640" height="440" fill="url(#dots)" mask="url(#dotmask)"/>
+  <rect width="640" height="440" fill="url(#glow)"/>
+  <!-- The app: a raised card. -->
+  <rect x="84" y="92" width="176" height="212" rx="40" fill="#ffffff" stroke="#e3e5ee" filter="url(#lift)"/>
+  <!-- Applications: the place it goes. -->
+  <rect x="380" y="92" width="176" height="212" rx="40" fill="#f0eefb" stroke="#5a4bd6" stroke-opacity="0.42" stroke-width="2" stroke-dasharray="9 8"/>
+  <!-- A glide from one to the other. -->
+  <path d="M272 189 C 280 187.5, 288 186.4, 296 185.6" fill="none" stroke="#5a4bd6" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 10"/>
+  <path d="M304 184.4 C 322 182.6, 342 186, 359 196.4" fill="none" stroke="#5a4bd6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M354.5 182.6 L 360 197 L 344.6 199.2" fill="none" stroke="#5a4bd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac and Windows — Volplane docs</title>
+  <meta name="description" content="Platform differences between macOS and Windows—window controls, tray, Keychain, encryption, data folders and updates.">
+  <link rel="canonical" href="https://volplane.me/docs/mac-and-windows">
+  <meta property="og:title" content="Mac and Windows — Volplane docs">
+  <meta property="og:description" content="Platform differences between macOS and Windows—window controls, tray, Keychain, encryption, data folders and updates.">
+  <meta property="og:url" content="https://volplane.me/docs/mac-and-windows">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://volplane.me/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/FunnelDisplay-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/FunnelSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="/" aria-label="Volplane"><img src="/icon.png" alt="">Volplane</a>
+    <nav class="nav-links" aria-label="Volplane">
+      <a href="/docs" aria-current="page">Docs</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>
+      </button>
+      <a class="nav-download" href="/download">Download</a>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="docs">
+      <nav class="docs-side" aria-label="Docs">
+        <h4>Start</h4>
+        <a href="/docs">Overview</a>
+        <a href="/docs/getting-started">Getting started</a>
+        <h4>Mail</h4>
+        <a href="/docs/inbox">Inbox and triage</a>
+        <a href="/docs/reminders">Reminders and send later</a>
+        <a href="/docs/search">Search</a>
+        <a href="/docs/writing">Writing and sending</a>
+        <a href="/docs/accounts">Accounts</a>
+        <a href="/docs/splits">Splits and Noise</a>
+        <h4>AI</h4>
+        <a href="/docs/ai">Set up AI</a>
+        <a href="/docs/ask-ai">Ask AI</a>
+        <h4>Reference</h4>
+        <a href="/docs/shortcuts">Keyboard shortcuts</a>
+        <a href="/docs/settings">Settings</a>
+        <a href="/docs/mac-and-windows" aria-current="page">Mac and Windows</a>
+        <a href="/docs/privacy-and-data">Your data</a>
+        <h4>Help</h4>
+        <a href="/docs/support">Support</a>
+      </nav>
+      <main class="docs-page">
+        <h1>Mac and Windows</h1>
+        <p class="intro">Volplane has the same mail and AI features on macOS and Windows, adapted to each operating system’s conventions for keys, windows, security and storage.</p>
+        <h2 id="differences">At a glance</h2>
+        <table>
+          <thead>
+            <tr><th>Area</th><th>Mac</th><th>Windows</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Requirements</td><td>Apple silicon, macOS 13 or later</td><td>64-bit Windows 10 or later</td></tr>
+            <tr><td>Installer</td><td>Volplane.dmg, drag to Applications</td><td>Volplane-Setup.exe, one-click per-user install</td></tr>
+            <tr><td>First-open warning</td><td><strong>Open Anyway</strong> in Privacy &amp; Security</td><td>SmartScreen: <strong>More info</strong>, then <strong>Run anyway</strong></td></tr>
+            <tr><td>Shortcuts</td><td><kbd>⌘</kbd>, <kbd>⇧</kbd>, <kbd>⌥</kbd></td><td><kbd>Ctrl</kbd>, <kbd>Shift</kbd>, <kbd>Alt</kbd></td></tr>
+            <tr><td>Window controls</td><td>Traffic lights inset in the top bar</td><td>Minimize, maximize and close in the top right of the title bar</td></tr>
+            <tr><td>Menu bar</td><td>Native menu bar (Volplane, Mail, Edit, View, Window, Help)</td><td>No menu bar; use keys, the palette and the navigation</td></tr>
+            <tr><td>Closing last window</td><td>Keeps running; reopen from Dock or notification</td><td>Keeps running; reopen from the notification-area (tray) icon</td></tr>
+            <tr><td>Quitting</td><td><kbd>⌘Q</kbd> or Dock</td><td>Tray menu › <strong>Quit Volplane</strong></td></tr>
+            <tr><td>Unread badge</td><td>Dock badge</td><td>Red dot on the taskbar button and tray tooltip “Volplane: N unread”</td></tr>
+            <tr><td>Open at login</td><td>System Settings › General › Login Items</td><td>Settings › Apps › Startup</td></tr>
+            <tr><td>Credentials</td><td>macOS Keychain via a helper app</td><td>Windows data protection (DPAPI)</td></tr>
+            <tr><td>Mailbox protection</td><td>Owner-only files and FileVault (warns if FileVault is off)</td><td>Full local database encryption (ChaCha20-Poly1305)</td></tr>
+            <tr><td>Data folder</td><td>~/Library/Application Support/Volplane</td><td>%LOCALAPPDATA%\Volplane</td></tr>
+            <tr><td>Saved attachments</td><td>Marked with macOS quarantine flag</td><td>Marked with Mark of the Web (Zone.Identifier)</td></tr>
+            <tr><td>Look Up</td><td>Look Up on right-click for selected text</td><td>Not offered</td></tr>
+            <tr><td>Release timing</td><td>Ships to Mac first</td><td>Ships once checked on Windows; download may lag briefly</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="window-tray">Closing the window and quitting</h2>
+        <p>Closing the last Volplane window leaves the app running in the background so syncing, notifications and local timers can keep working. On Mac, click the Dock icon, press <kbd>⇧⌘0</kbd> or click a notification to bring the window back, and quit with <kbd>⌘Q</kbd>. On Windows, click the Volplane tray icon or open its menu for <strong>Open Volplane</strong> and <strong>Quit Volplane</strong>.</p>
+
+        <h2 id="security">Keychain, encryption and lost Windows keys</h2>
+        <ul>
+          <li><strong>Mac Keychain prompt:</strong> on first launch, macOS asks once to let Volplane’s keychain helper use the saved Volplane password. Choose <strong>Always Allow</strong> so you are not asked repeatedly.</li>
+          <li><strong>Mailbox encryption:</strong> on Mac, Volplane relies on owner-only file permissions and macOS FileVault, and tells you when FileVault is off. On Windows, Volplane encrypts the entire local mailbox itself using a key tied to your Windows account.</li>
+          <li><strong>Lost Windows key:</strong> if Windows can no longer unlock that key (for example after a Windows password reset), Volplane displays “Volplane can’t read the mail it keeps on this PC” with <strong>Start Over</strong> or <strong>Quit</strong>. Choosing <strong>Start Over</strong> sets the unreadable cache aside and downloads your mail from Gmail again; drafts not yet uploaded are lost.</li>
+        </ul>
+
+        <h2 id="data-folder">Data folder and uninstalling</h2>
+        <p>Volplane keeps its database and cache in ~/Library/Application Support/Volplane on Mac and %LOCALAPPDATA%\Volplane on Windows. Uninstalling Volplane leaves that folder in place so reinstalling keeps your data. Delete the folder after quitting Volplane if you want to remove everything.</p>
+
+        <h2 id="updates">Updates</h2>
+        <p>Volplane checks its public GitHub releases feed about 30 seconds after launch and then once an hour, sending nothing about you or your mail. You can also run <strong>Check for Updates…</strong> from the Mac app menu, the command palette or Settings › Account.</p>
+        <ul>
+          <li>When a new version is available, an update indicator appears in the navigation footer (with a dot on the toggle when collapsed) and in Settings › Account, showing up to 8 lines of release notes.</li>
+          <li>Nothing downloads until you click <strong>Download Volplane</strong>. Updates download only changed blocks and install only when signed with Volplane’s own key.</li>
+          <li>Click <strong>Restart to update</strong> when ready. Volplane waits for any active 10-second Undo send countdowns and open windows to save before restarting.</li>
+          <li>New versions ship on Mac first and follow on Windows once verified there. When Windows is briefly on an earlier release, the GitHub release notes state which version Windows uses.</li>
+        </ul>
+        <nav class="docs-next" aria-label="Previous and next">
+          <a href="/docs/settings">Previous: Settings</a>
+          <a href="/docs/privacy-and-data">Next: Your data</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="site">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/icon.png" alt="">Volplane</a>
+          <p>A free, open-source, keyboard-first Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+        </div>
+        <div>
+          <h4>Volplane</h4>
+          <a href="/download">Download</a>
+          <a href="/docs">Docs</a>
+          <a href="/#keyboard">Keyboard</a>
+          <a href="/#ask">Ask AI</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="https://github.com/edgetr/volplane">Source code</a>
+        </div>
+        <div>
+          <h4>Edgetr</h4>
+          <a href="https://edgetr.tech">edgetr.tech</a>
+          <a href="https://sayzen-app.vercel.app">Sayzen</a>
+          <a href="https://fitlink.page">FitLink</a>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <a href="mailto:founder@edgetr.tech">founder@edgetr.tech</a>
+        </div>
+      </div>
+      <p class="foot-line">© 2026 Edgetr</p>
+    </footer>
+  </div>
+</body>
+</html>

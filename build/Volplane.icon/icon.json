@@ -1,0 +1,166 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.94510,0.94118,0.92549,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.07843,0.08235,0.09412,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Unread",
+      "layers": [
+        {
+          "name": "04-unread",
+          "image-name-specializations": [
+            {
+              "value": "04-unread.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "04-unread-dark.svg"
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "03-unread-ring",
+          "image-name-specializations": [
+            {
+              "value": "03-unread-ring.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "03-unread-ring-dark.svg"
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "lighting": "individual",
+      "specular": "inside",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "blur": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.35,
+        "strength": 0.35
+      }
+    },
+    {
+      "name": "Flap",
+      "layers": [
+        {
+          "name": "02-flap",
+          "image-name-specializations": [
+            {
+              "value": "02-flap.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "02-flap-dark.svg"
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "lighting": "combined",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      }
+    },
+    {
+      "name": "Envelope",
+      "layers": [
+        {
+          "name": "01-body",
+          "image-name-specializations": [
+            {
+              "value": "01-body.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "01-body-dark.svg"
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": "inside",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "blur": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": false,
+        "depth": 0,
+        "strength": 0
+      }
+    },
+    {
+      "name": "Paper",
+      "layers": [
+        {
+          "name": "grain",
+          "image-name-specializations": [
+            {
+              "value": "grain.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "grain-dark.png"
+            }
+          ],
+          "glass": false,
+          "opacity": 0.5
+        }
+      ],
+      "lighting": "combined",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "position": {
+        "scale": 2,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
