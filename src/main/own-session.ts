@@ -6,7 +6,6 @@ import { execFile, spawn } from 'node:child_process'
 // (a line in the user's shell startup files, a coding agent, a CLI found first on PATH) is refused
 // instead of handing the password to whatever Volplane does with that program's output. On Windows
 // there is no helper, and a detached child would get a console of its own, so nothing changes there.
-export const ownSession = (): { detached?: true } => (process.platform === 'win32' ? {} : { detached: true })
 
 type Options = { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number; maxBuffer?: number; windowsHide?: boolean }
 type Done = (error: (Error & { code?: number | string | null }) | null, stdout: string, stderr: string) => void

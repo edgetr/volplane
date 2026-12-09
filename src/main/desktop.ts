@@ -219,9 +219,6 @@ export class Desktop {
     if (!this.stored().notifications) return false
     return this.notify({ title, body, open })
   }
-  clearBadge() {
-    this.badgeTo(0)
-  }
   async print(
     parent: BrowserWindow,
     accountId: string,

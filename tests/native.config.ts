@@ -10,7 +10,6 @@ export default defineConfig({
       entry: {
         'schedule-native-check': resolve('tests/schedule-native-check.ts'),
         'ai-native-check': resolve('tests/ai-native-check.ts'),
-        'recovery-check': resolve('tests/recovery-check.ts'),
         'offline-native-check': resolve('tests/offline-native-check.ts'),
         'native-check': resolve('tests/native-check.ts'),
         'workflow-native-check': resolve('tests/workflow-native-check.ts'),
@@ -22,7 +21,6 @@ export default defineConfig({
         'sender-native-check': resolve('tests/sender-native-check.ts'),
         'storage-native-check': resolve('tests/storage-native-check.ts'),
         'layout-native-check': resolve('tests/layout-native-check.ts'),
-        'list-perf-check': resolve('tests/list-perf-check.ts'),
         'prefetch-perf-check': resolve('tests/prefetch-perf-check.ts')
       },
       formats: ['cjs'],

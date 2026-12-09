@@ -628,11 +628,9 @@ it('Restart to update waits for a send in its Undo delay, then for the Quit hand
   expect(h.value.quit).toHaveBeenCalledOnce()
   expect(updates.status().update).toMatchObject({ waiting: 'closing' })
   expect(updater.quitAndInstall).not.toHaveBeenCalled()
-  expect(updates.installing).toBe(false)
   h.quits[0]!(true)
   await settle()
   expect(updater.quitAndInstall).toHaveBeenCalledOnce()
-  expect(updates.installing).toBe(true)
   expect(h.value.relaunch).not.toHaveBeenCalled()
 })
 
@@ -646,7 +644,6 @@ it('a window kept open keeps the update ready, and installs nothing', async () =
   await settle()
   expect(updates.status().update).toMatchObject({ state: 'ready', waiting: null })
   expect(updater.quitAndInstall).not.toHaveBeenCalled()
-  expect(updates.installing).toBe(false)
   // electron-updater's own errors meanwhile relaunch nothing.
   updater.emit('error', new Error('later'))
   expect(h.value.relaunch).not.toHaveBeenCalled()

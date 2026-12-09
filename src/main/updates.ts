@@ -105,9 +105,6 @@ export class Updates {
       if (this.finishing) this.host.relaunch()
     })
   }
-  get installing() {
-    return this.finishing
-  }
   status(): UpdateStatus {
     return {
       current: this.current,
