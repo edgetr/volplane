@@ -1,134 +1,116 @@
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const state = vi.hoisted(() => ({
-  release: true,
-  packaged: true,
-  mock: false,
-  helper: true,
-  result: { status: 0 as number | null, stdout: Buffer.from('password'), stderr: Buffer.alloc(0) },
-  runs: 0,
-  call: null as { args: string[]; options: { stdio?: unknown } } | null,
-  platform: 'darwin' as NodeJS.Platform
+  available: true,
+  platform: 'darwin' as NodeJS.Platform,
+  failDecrypt: false
 }))
 vi.mock('electron', () => ({
-  app: {
-    get isPackaged() {
-      return state.packaged
-    },
-    commandLine: { hasSwitch: (name: string) => name === 'use-mock-keychain' && state.mock }
-  },
   safeStorage: {
-    isEncryptionAvailable: () => true,
+    isEncryptionAvailable: () => state.available,
     encryptString: (text: string) => Buffer.from(`safe:${text}`),
-    decryptString: (data: Buffer) => data.toString().slice(5)
+    decryptString: (data: Buffer) => {
+      const value = data.toString()
+      if (state.failDecrypt || !value.startsWith('safe:')) throw new Error('Could not decrypt')
+      return value.slice(5)
+    }
   }
 }))
-vi.mock('../src/main/auth/google-client', () => ({
-  get RELEASE() {
-    return state.release
-  }
-}))
-vi.mock('node:fs', async (original) => ({ ...(await original<typeof import('node:fs')>()), existsSync: () => state.helper }))
-vi.mock('node:child_process', () => ({
-  spawnSync: (_: string, args: string[], options: { stdio?: unknown }) => {
-    state.call = { args, options }
-    state.runs++
-    return state.result
-  }
-}))
-Object.defineProperty(process, 'resourcesPath', { value: '/Applications/Volplane.app/Contents/Resources', configurable: true })
-// Each test runs as the platform it describes, whichever this is.
-const platform = process.platform
+
+const originalPlatform = process.platform
 Object.defineProperty(process, 'platform', { get: () => state.platform, configurable: true })
-afterAll(() => Object.defineProperty(process, 'platform', { value: platform, configurable: true }))
+afterAll(() => Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true }))
 
 const load = async () => {
   vi.resetModules()
   return import('../src/main/auth/keychain')
 }
-const answer = (status: number | null, stdout = '') => {
-  state.result = { status, stdout: Buffer.from(stdout), stderr: Buffer.alloc(0) }
-}
+
+const scratch = mkdtempSync(join(tmpdir(), 'volplane-keychain-app-test-'))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 beforeEach(() => {
-  Object.assign(state, { release: true, packaged: true, mock: false, helper: true, runs: 0, platform: 'darwin' })
-  answer(0, 'password')
+  Object.assign(state, { available: true, platform: 'darwin', failDecrypt: false })
 })
 
-it("a release encrypts with the helper's password, asked once", async () => {
-  const { keychain, keyFrom, seal } = await load()
-  const sealed = keychain.encrypt('secret')
-  expect(sealed.equals(seal(keyFrom('password'), 'secret'))).toBe(true)
-  expect(keychain.decrypt(sealed)).toBe('secret')
-  expect(keychain.available()).toBe(true)
-  expect(state.runs).toBe(1)
-  // The helper answers only down a channel this process alone holds: Node's pipe, never inherited.
-  expect(state.call).toEqual({ args: ['read'], options: { stdio: ['ignore', 'pipe', 'pipe'] } })
-})
+it('uses Electron safeStorage directly on macOS and Windows, with no fallback elsewhere', async () => {
+  for (const [platform, label] of [
+    ['darwin', 'macOS Keychain'],
+    ['win32', 'Windows data protection']
+  ] as const) {
+    state.platform = platform
+    const { keychain } = await load()
+    expect(keychain.label).toBe(label)
+    expect(keychain.available()).toBe(true)
+    const sealed = keychain.encrypt('secret')
+    expect(sealed.toString()).toBe('safe:secret')
+    expect(keychain.decrypt(sealed)).toBe('secret')
+  }
 
-it('a refused channel is asked about once more, and no more', async () => {
-  answer(3)
-  const { keychain } = await load()
-  expect(keychain.available()).toBe(false)
-  expect(state.runs).toBe(2)
-  expect(keychain.available()).toBe(false)
-  expect(state.runs).toBe(2)
-})
+  state.platform = 'darwin'
+  state.available = false
+  const unavailable = (await load()).keychain
+  expect(unavailable.available()).toBe(false)
+  expect(() => unavailable.encrypt('secret')).toThrow(/unavailable/)
+  expect(() => unavailable.decrypt(Buffer.from('safe:secret'))).toThrow(/unavailable/)
 
-it.each([
-  ['not protected', 6],
-  ['stopped by a signal', null],
-  ['no password', 0]
-])('a release with a helper that gives no password (%s) has no keychain', async (_, status) => {
-  answer(status)
-  const { keychain } = await load()
-  expect(keychain.available()).toBe(false)
-  expect(() => keychain.encrypt('secret')).toThrow()
-  expect(() => keychain.decrypt(Buffer.from('v10'))).toThrow()
-  expect(state.runs).toBe(1)
-})
-
-it.each([
-  ['a development run', { packaged: false }],
-  ['a packaged test build with the mock keychain', { release: false, mock: true }],
-  ['a packaged test build with no helper in the bundle', { release: false, helper: false }],
-  // The helper answers only a release, so a copy built from source never asks it.
-  ['a packaged build from source, helper in the bundle', { release: false }]
-])("%s uses Electron's safeStorage", async (_, change) => {
-  Object.assign(state, change)
-  const { keychain } = await load()
-  expect(keychain.encrypt('secret').toString()).toBe('safe:secret')
-  expect(keychain.decrypt(Buffer.from('safe:secret'))).toBe('secret')
-  expect(state.runs).toBe(0)
-})
-
-it("a release started with the mock keychain still asks its helper, never the mock's public password", async () => {
-  state.mock = true
-  const { keychain, keyFrom, seal } = await load()
-  expect(keychain.encrypt('secret').equals(seal(keyFrom('password'), 'secret'))).toBe(true)
-  expect(state.runs).toBe(1)
-})
-
-it('a release with no helper in the bundle has no keychain', async () => {
-  state.helper = false
-  const { keychain } = await load()
-  expect(keychain.available()).toBe(false)
-  expect(() => keychain.encrypt('secret')).toThrow()
-  expect(state.runs).toBe(0)
-})
-
-it("a Windows release uses Electron's safeStorage, which DPAPI protects, and never looks for a helper", async () => {
-  state.platform = 'win32'
-  const { keychain } = await load()
-  expect(keychain.available()).toBe(true)
-  expect(keychain.label).toBe('Windows data protection')
-  expect(keychain.encrypt('secret').toString()).toBe('safe:secret')
-  expect(keychain.decrypt(Buffer.from('safe:secret'))).toBe('secret')
-  expect(state.runs).toBe(0)
-})
-
-it('no other platform stores credentials', async () => {
   state.platform = 'linux'
-  const { keychain } = await load()
-  expect(keychain.available()).toBe(false)
+  state.available = true
+  const linux = (await load()).keychain
+  expect(linux.available()).toBe(false)
+  expect(() => linux.encrypt('secret')).toThrow(/unavailable/)
+})
+
+it('sets aside undecryptable pre-Developer-ID v10 AI vaults once on macOS releases, leaving corrupt and newer files untouched', async () => {
+  const dir = mkdtempSync(join(scratch, 'migrate-'))
+  const oldV10 = Buffer.concat([Buffer.from('v10'), Buffer.alloc(32, 0xaa)])
+  const current = Buffer.from('safe:{"provider":null}')
+  writeFileSync(join(dir, 'ai-keys.encrypted'), oldV10)
+  writeFileSync(join(dir, 'chatgpt.encrypted'), current)
+
+  const { migratePreDeveloperIdVaults } = await load()
+  let marked = false
+  // Non-release builds and Windows never run the macOS helper migration.
+  expect(await migratePreDeveloperIdVaults(dir, false, () => { marked = true }, { release: false, platform: 'darwin' })).toBe(false)
+  expect(await migratePreDeveloperIdVaults(dir, false, () => { marked = true }, { release: true, platform: 'win32' })).toBe(false)
+  expect(marked).toBe(false)
+  expect(existsSync(join(dir, 'ai-keys.encrypted'))).toBe(true)
+
+  // On a macOS release with working safeStorage, the old v10 vault is set aside once; the readable one stays.
+  expect(await migratePreDeveloperIdVaults(dir, false, () => { marked = true }, { release: true, platform: 'darwin' })).toBe(true)
+  expect(marked).toBe(true)
+  expect(existsSync(join(dir, 'ai-keys.encrypted'))).toBe(false)
+  expect(readFileSync(join(dir, 'ai-keys.encrypted.pre-developer-id')).equals(oldV10)).toBe(true)
+  expect(readFileSync(join(dir, 'chatgpt.encrypted')).equals(current)).toBe(true)
+
+  // Subsequent runs with migrated=true never touch a corrupt vault.
+  const corrupt = Buffer.from('isolated corrupt AI-vault fault, not credentials')
+  writeFileSync(join(dir, 'ai-keys.encrypted'), corrupt)
+  expect(await migratePreDeveloperIdVaults(dir, true, () => {}, { release: true, platform: 'darwin' })).toBe(false)
+  expect(readFileSync(join(dir, 'ai-keys.encrypted')).equals(corrupt)).toBe(true)
+})
+
+it('never moves non-v10 corrupt files or runs when safeStorage cannot round-trip', async () => {
+  const dir = mkdtempSync(join(scratch, 'corrupt-'))
+  const corrupt = Buffer.from('isolated corrupt AI-vault fault, not credentials')
+  writeFileSync(join(dir, 'ai-keys.encrypted'), corrupt)
+
+  const { migratePreDeveloperIdVaults } = await load()
+  let marked = false
+  expect(await migratePreDeveloperIdVaults(dir, false, () => { marked = true }, { release: true, platform: 'darwin' })).toBe(true)
+  expect(marked).toBe(true)
+  expect(readFileSync(join(dir, 'ai-keys.encrypted')).equals(corrupt)).toBe(true)
+
+  // When safeStorage fails its probe, nothing is moved and migration is not marked done.
+  const lockedDir = mkdtempSync(join(scratch, 'locked-'))
+  const oldV10 = Buffer.concat([Buffer.from('v10'), Buffer.alloc(32, 0xbb)])
+  writeFileSync(join(lockedDir, 'ai-keys.encrypted'), oldV10)
+  state.failDecrypt = true
+  let lockedMarked = false
+  expect(await migratePreDeveloperIdVaults(lockedDir, false, () => { lockedMarked = true }, { release: true, platform: 'darwin' })).toBe(false)
+  expect(lockedMarked).toBe(false)
+  expect(readFileSync(join(lockedDir, 'ai-keys.encrypted')).equals(oldV10)).toBe(true)
 })

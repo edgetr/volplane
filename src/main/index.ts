@@ -18,6 +18,7 @@ import { join, resolve, isAbsolute, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { MailRepository } from '../data/repository'
 import { CredentialStore } from './auth/credential-store'
+import { migratePreDeveloperIdVaults } from './auth/keychain'
 import { GoogleAuth } from './auth/oauth'
 import { MailService, aiMail } from './service'
 import { Accounts } from './accounts'
@@ -74,8 +75,7 @@ if (refused || refusedEnv) {
   app.exit(1)
 }
 // Anything but a release runs as "Volplane Self-Built": its safeStorage Keychain item is named
-// after the app, and a release's keychain helper deletes the "Volplane Safe Storage" item of the
-// versions before it, which would leave a self-built copy beside it unable to read its sign-ins.
+// after the app, keeping self-built and development copies apart from an installed release.
 app.setName(userDataName(RELEASE))
 process.umask(0o077)
 const checkout = resolve(__dirname, '../..')
@@ -414,6 +414,12 @@ else if ((refusal = planFolder())) {
       // A locked/corrupt AI vault must not prevent cached mail or draft recovery.
       let aiStartupError: string | undefined
       try {
+        await migratePreDeveloperIdVaults(
+          directory,
+          repo.setting('keychain-safestorage-v1', (value) => value === true, false),
+          () => repo!.saveSetting('keychain-safestorage-v1', true),
+          { release: RELEASE }
+        )
         const aiStore = new AiKeyStore(directory)
         await aiStore.load()
         // ChatGPT's tokens are their own record; one that can't be read leaves the API keys working.

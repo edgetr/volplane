@@ -1,6 +1,6 @@
 // Live, owner at the Mac: builds tests/live/prompt-cache-check.ts and runs it under Node.
 // node tests/live/prompt-cache-check.mjs [model]   (default claude-haiku-5-5)
-// macOS asks once to let `security` read "Volplane Credentials": click Allow. Prints token counts
+// macOS asks once to let `security` read "Volplane Safe Storage": click Allow. Prints token counts
 // and PASS/FAIL only; see the .ts file for what each request checks.
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'

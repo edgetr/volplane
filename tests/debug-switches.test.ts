@@ -9,7 +9,7 @@ it.each(DEBUG_SWITCHES.map((name) => [name]))('a release refuses to start with -
 
 it('a release starts with switches that open nothing to other programs', () => {
   expect(refusedSwitch(true, has())).toBeNull()
-  expect(refusedSwitch(true, has('disk-cache-size', 'use-mock-keychain', 'remote-debugging'))).toBeNull()
+  expect(refusedSwitch(true, has('disk-cache-size', 'remote-debugging'))).toBeNull()
 })
 
 it('development and package:mac builds keep the switches Playwright and perf drive them with', () => {

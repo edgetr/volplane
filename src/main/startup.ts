@@ -43,12 +43,12 @@ export function deferredStart(start: () => void, held: () => boolean) {
   }
 }
 
-// Switches that let another program on this computer run code in Volplane or drive its windows
-// (Chromium's DevTools protocol, V8 flags, Node's inspector, an unpacked extension, a program
-// named to start or wrap Volplane's own child processes, which would run as Volplane's child and
-// be answered by the keychain helper), which no fuse turns off. A release refuses to start with
-// any of them; development and package:mac builds keep them, since Playwright and perf drive
-// those builds through the DevTools protocol.
+// Switches that let another program on this computer run code in Volplane, drive its windows, or
+// bypass OS credential encryption (Chromium's DevTools protocol, V8 flags, Node's inspector, an
+// unpacked extension, the mock keychain, or a program named to start or wrap Volplane's child
+// processes), which no fuse turns off. A release refuses to start with any of them; development
+// and package:mac builds keep them, since Playwright and perf drive those builds through the
+// DevTools protocol and mock keychain.
 export const DEBUG_SWITCHES = [
   'remote-debugging-port',
   'remote-debugging-pipe',
@@ -59,6 +59,7 @@ export const DEBUG_SWITCHES = [
   'inspect-brk',
   'inspect-port',
   'load-extension',
+  'use-mock-keychain',
   'browser-subprocess-path',
   'renderer-cmd-prefix',
   'gpu-launcher',
@@ -80,10 +81,10 @@ export const refusedVariable = (release: boolean, env: NodeJS.ProcessEnv) =>
   release ? (DEBUG_VARIABLES.find((name) => env[name] !== undefined) ?? null) : null
 
 // On macOS main finds programs by name only on launchd's own PATH, whatever it was started with. A
-// library that runs one by name in Volplane's own session (electron-updater runs `sysctl` and
-// `uname` when an update downloads) would otherwise run whatever another program put first on PATH
-// (a launch environment, `launchctl setenv`), and that program could stand in for the keychain
-// helper. Coding agents and `git init` get the user's PATH from the login shell (agents/detect.ts).
+// library that runs one by name (electron-updater runs `sysctl` and `uname` when an update
+// downloads) would otherwise run whatever another program put first on PATH (a launch environment,
+// `launchctl setenv`). Coding agents and `git init` get the user's PATH from the login shell
+// (agents/detect.ts).
 export const LAUNCHD_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 export function pinPath(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform) {
   if (platform === 'darwin') env.PATH = LAUNCHD_PATH

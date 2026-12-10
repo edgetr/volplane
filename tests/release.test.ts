@@ -15,7 +15,8 @@ vi.mock('node:fs', async (original) => ({
 import * as release from '../scripts/release.mjs'
 const { parseArgs, checkSource, productionGoogleClient, runPackageBin, checkWindowsFuses,
   withWindowsSource, macAssetSnapshot, checkMacAssets, replaceWindows, externalModules, checkBundle, checkBlockmap,
-  keychainFloor, belowKeychainFloor, repos, BRIDGE, pointsAtReleases, bridgedWindowsVersion } = release
+  parseDeveloperIdIdentities, resolveMacSigningIdentity, resolveNotaryAuth, parseNotaryResult, checkMacSignatureInfo,
+  DEFAULT_NOTARY_PROFILE, repos, BRIDGE, pointsAtReleases, bridgedWindowsVersion } = release
 
 const mac = 'd'.repeat(40), windows = 'e'.repeat(40)
 const tag = `v${packageJson.version}`
@@ -31,15 +32,18 @@ const assets = [
 beforeEach(() => vi.clearAllMocks())
 
 it('requires an explicit full Windows source, without changing the split release options', () => {
-  expect(parseArgs([])).toMatchObject({ mode: 'both', windowsSource: null })
+  expect(parseArgs([])).toMatchObject({ mode: 'both', windowsSource: null, skipNotarize: false })
   expect(parseArgs(['--mac', '--no-windows'])).toMatchObject({ mode: 'mac', noWindows: true })
+  expect(parseArgs(['--mac', '--dry-run', '--skip-notarize'])).toMatchObject({ mode: 'mac', dry: true, skipNotarize: true })
   expect(parseArgs(['--win', '--dry-run', `--windows-source=${windows}`]))
     .toMatchObject({ mode: 'win', dry: true, windowsSource: windows })
   for (const args of [
     ['--mac', `--windows-source=${windows}`], [`--windows-source=${windows}`],
     ['--win', '--windows-source=abcdef0'], ['--win', '--windows-source='],
     ['--win', `--windows-source=${windows}`, `--windows-source=${windows}`],
-    ['--win', '--no-windows']
+    ['--win', '--no-windows'],
+    ['--mac', '--skip-notarize'],
+    ['--win', '--dry-run', '--skip-notarize']
   ]) expect(() => parseArgs(args)).toThrow()
 })
 
@@ -207,12 +211,69 @@ it('accepts a block map only when its blocks add up to the file', () => {
   expect(() => checkBlockmap(Buffer.from('not gzip'), 30)).toThrow(/not readable/)
 })
 
-it("releases no Mac version the keychain helper would refuse, compared by number as it does", () => {
-  // The floor is the helper's own (native/keychain/main.swift), read from its source.
-  expect(keychainFloor()).toEqual([1, 2, 1])
-  expect(() => keychainFloor('let service = "x"')).toThrow(/versionFloor/)
-  for (const version of ['1.2.0', '1.1.10', '0.9.99', '1.2', '1.2.0.9', 'one', ''])
-    expect(belowKeychainFloor(version, [1, 2, 1]), version).toBe(true)
-  for (const version of ['1.2.1', '1.2.10', '1.10.0', '2.0.0', '1.2.1.0', '1.3.0-beta.1'])
-    expect(belowKeychainFloor(version, [1, 2, 1]), version).toBe(false)
+it('discovers only valid Developer ID Application identities and enforces optional overrides', () => {
+  const onlyDev = `  1) ${'1'.repeat(40)} "Apple Development: someone@example.com (DEV0000001)"\n  2) ${'2'.repeat(40)} "Volplane"\n     2 valid identities found`
+  expect(parseDeveloperIdIdentities(onlyDev)).toEqual([])
+  expect(() => resolveMacSigningIdentity(onlyDev, {})).toThrow(/Developer ID Application/)
+
+  const hashA = 'A'.repeat(40), hashB = 'B'.repeat(40)
+  const single = `${onlyDev}\n  3) ${hashA} "Developer ID Application: Example Corp (TEAM123456)"\n`
+  expect(resolveMacSigningIdentity(single, {})).toEqual({
+    hash: hashA,
+    name: 'Developer ID Application: Example Corp (TEAM123456)',
+    teamId: 'TEAM123456'
+  })
+  expect(resolveMacSigningIdentity(single, { VOLPLANE_APPLE_TEAM_ID: 'TEAM123456' }).teamId).toBe('TEAM123456')
+  expect(() => resolveMacSigningIdentity(single, { VOLPLANE_APPLE_TEAM_ID: 'OTHER99999' })).toThrow(/TEAM123456/)
+
+  const multiple = `${single}  4) ${hashB} "Developer ID Application: Second Corp (TEAM999999)"\n`
+  expect(() => resolveMacSigningIdentity(multiple, {})).toThrow(/multiple/)
+  expect(resolveMacSigningIdentity(multiple, { VOLPLANE_SIGN_IDENTITY: hashB }).teamId).toBe('TEAM999999')
+  expect(() => resolveMacSigningIdentity(multiple, { VOLPLANE_SIGN_IDENTITY: 'missing' })).toThrow(/did not match/)
+})
+
+it('resolves notarytool credentials and parses submission JSON', () => {
+  expect(resolveNotaryAuth({}, () => '/tmp/key.p8')).toEqual({
+    kind: 'profile',
+    profile: DEFAULT_NOTARY_PROFILE,
+    label: `notarytool profile "${DEFAULT_NOTARY_PROFILE}"`,
+    args: ['--keychain-profile', DEFAULT_NOTARY_PROFILE]
+  })
+  expect(resolveNotaryAuth({ VOLPLANE_NOTARY_PROFILE: 'custom-profile' }, () => '/tmp/key.p8')).toMatchObject({
+    kind: 'profile',
+    profile: 'custom-profile',
+    args: ['--keychain-profile', 'custom-profile']
+  })
+  expect(
+    resolveNotaryAuth(
+      { APPLE_API_KEY: '/outside/AuthKey.p8', APPLE_API_KEY_ID: 'KEY123', APPLE_API_ISSUER: 'ISSUER-UUID' },
+      () => '/outside/AuthKey.p8'
+    )
+  ).toMatchObject({
+    kind: 'api-key',
+    args: ['--key', '/outside/AuthKey.p8', '--key-id', 'KEY123', '--issuer', 'ISSUER-UUID']
+  })
+  expect(() => resolveNotaryAuth({ APPLE_API_KEY: '/outside/AuthKey.p8' }, () => '/outside/AuthKey.p8')).toThrow(/together/)
+  expect(parseNotaryResult('{"id":"abc-123","status":"Accepted","message":"Processing complete"}')).toEqual({
+    id: 'abc-123',
+    status: 'Accepted'
+  })
+  expect(() => parseNotaryResult('not json')).toThrow(/unreadable/)
+})
+
+it('checks Developer ID authority, TeamIdentifier, timestamp, hardened runtime and exact entitlements', () => {
+  const plist = '<plist><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>'
+  const okStderr = [
+    'CodeDirectory v=20500 size=1000 flags=0x10000(runtime) hashes=1+2',
+    'Authority=Developer ID Application: Example Corp (TEAM123456)',
+    'TeamIdentifier=TEAM123456',
+    'Timestamp=10 Dec 2026 at 10:00:00'
+  ].join('\n')
+  expect(() => checkMacSignatureInfo(okStderr, plist, plist, 'TEAM123456')).not.toThrow()
+  expect(() => checkMacSignatureInfo(okStderr.replace('Developer ID Application:', 'Apple Development:'), plist, plist, 'TEAM123456')).toThrow(/Developer ID Application/)
+  expect(() => checkMacSignatureInfo(okStderr.replace('TeamIdentifier=TEAM123456', 'TeamIdentifier=WRONG00000'), plist, plist, 'TEAM123456')).toThrow(/TeamIdentifier/)
+  expect(() => checkMacSignatureInfo(okStderr.replace('Timestamp=10 Dec 2026 at 10:00:00', ''), plist, plist, 'TEAM123456')).toThrow(/timestamp/)
+  expect(() => checkMacSignatureInfo(okStderr.replace('flags=0x10000(runtime)', 'flags=0x0(none)'), plist, plist, 'TEAM123456')).toThrow(/hardened runtime/)
+  const extraEntitlement = '<plist><dict><key>com.apple.security.cs.allow-jit</key><true/><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>'
+  expect(() => checkMacSignatureInfo(okStderr, extraEntitlement, plist, 'TEAM123456')).toThrow(/other entitlements/)
 })

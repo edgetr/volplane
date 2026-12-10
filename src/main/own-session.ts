@@ -1,11 +1,9 @@
 import { execFile, spawn } from 'node:child_process'
 
-// Every program Volplane starts on macOS, except its keychain helper, runs in a session of its own.
-// The helper answers only a child in Volplane's own session and process group
-// (native/keychain/main.swift), so a program Volplane runs that execs the helper in its own place
-// (a line in the user's shell startup files, a coding agent, a CLI found first on PATH) is refused
-// instead of handing the password to whatever Volplane does with that program's output. On Windows
-// there is no helper, and a detached child would get a console of its own, so nothing changes there.
+// Every program Volplane starts on macOS runs in a session and process group of its own, so child
+// processes stay isolated from Volplane's session and a timeout or maxBuffer failure terminates
+// the whole process group cleanly. On Windows, a detached child would get a console of its own, so
+// execFile is used there instead.
 
 type Options = { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number; maxBuffer?: number; windowsHide?: boolean }
 type Done = (error: (Error & { code?: number | string | null }) | null, stdout: string, stderr: string) => void

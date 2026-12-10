@@ -78,7 +78,7 @@
           <tbody>
             <tr><td>Requirements</td><td>Apple silicon, macOS 13 or later</td><td>64-bit Windows 10 or later</td></tr>
             <tr><td>Installer</td><td>Volplane.dmg, drag to Applications</td><td>Volplane-Setup.exe, one-click per-user install</td></tr>
-            <tr><td>First-open warning</td><td><strong>Open Anyway</strong> in Privacy &amp; Security</td><td>SmartScreen: <strong>More info</strong>, then <strong>Run anyway</strong></td></tr>
+            <tr><td>First-open warning</td><td>None (signed and notarized with Apple)</td><td>SmartScreen: <strong>More info</strong>, then <strong>Run anyway</strong></td></tr>
             <tr><td>Shortcuts</td><td><kbd>⌘</kbd>, <kbd>⇧</kbd>, <kbd>⌥</kbd></td><td><kbd>Ctrl</kbd>, <kbd>Shift</kbd>, <kbd>Alt</kbd></td></tr>
             <tr><td>Window controls</td><td>Traffic lights inset in the top bar</td><td>Minimize, maximize and close in the top right of the title bar</td></tr>
             <tr><td>Menu bar</td><td>Native menu bar (Volplane, Mail, Edit, View, Window, Help)</td><td>No menu bar; use keys, the palette and the navigation</td></tr>
@@ -86,7 +86,7 @@
             <tr><td>Quitting</td><td><kbd>⌘Q</kbd> or Dock</td><td>Tray menu › <strong>Quit Volplane</strong></td></tr>
             <tr><td>Unread badge</td><td>Dock badge</td><td>Red dot on the taskbar button and tray tooltip “Volplane: N unread”</td></tr>
             <tr><td>Open at login</td><td>System Settings › General › Login Items</td><td>Settings › Apps › Startup</td></tr>
-            <tr><td>Credentials</td><td>macOS Keychain via a helper app</td><td>Windows data protection (DPAPI)</td></tr>
+            <tr><td>Credentials</td><td>macOS Keychain</td><td>Windows data protection (DPAPI)</td></tr>
             <tr><td>Mailbox protection</td><td>Owner-only files and FileVault (warns if FileVault is off)</td><td>Full local database encryption (ChaCha20-Poly1305)</td></tr>
             <tr><td>Data folder</td><td>~/Library/Application Support/Volplane</td><td>%LOCALAPPDATA%\Volplane</td></tr>
             <tr><td>Saved attachments</td><td>Marked with macOS quarantine flag</td><td>Marked with Mark of the Web (Zone.Identifier)</td></tr>
@@ -100,7 +100,7 @@
 
         <h2 id="security">Keychain, encryption and lost Windows keys</h2>
         <ul>
-          <li><strong>Mac Keychain prompt:</strong> on first launch, macOS asks once to let Volplane’s keychain helper use the saved Volplane password. Choose <strong>Always Allow</strong> so you are not asked repeatedly.</li>
+          <li><strong>Mac Keychain:</strong> official Mac builds are signed with an Apple Developer ID, so macOS Keychain keeps Volplane’s access across updates automatically.</li>
           <li><strong>Mailbox encryption:</strong> on Mac, Volplane relies on owner-only file permissions and macOS FileVault, and tells you when FileVault is off. On Windows, Volplane encrypts the entire local mailbox itself using a key tied to your Windows account.</li>
           <li><strong>Lost Windows key:</strong> if Windows can no longer unlock that key (for example after a Windows password reset), Volplane displays “Volplane can’t read the mail it keeps on this PC” with <strong>Start Over</strong> or <strong>Quit</strong>. Choosing <strong>Start Over</strong> sets the unreadable cache aside and downloads your mail from Gmail again; drafts not yet uploaded are lost.</li>
         </ul>
@@ -112,7 +112,7 @@
         <p>Volplane checks its public GitHub releases feed about 30 seconds after launch and then once an hour, sending nothing about you or your mail. You can also run <strong>Check for Updates…</strong> from the Mac app menu, the command palette or Settings › Account.</p>
         <ul>
           <li>When a new version is available, an update indicator appears in the navigation footer (with a dot on the toggle when collapsed) and in Settings › Account, showing up to 8 lines of release notes.</li>
-          <li>Nothing downloads until you click <strong>Download Volplane</strong>. Updates download only changed blocks and install only when signed with Volplane’s own key.</li>
+          <li>Nothing downloads until you click <strong>Download Volplane</strong>. Updates download only changed blocks and verify Volplane’s Apple Developer ID signature on Mac and Volplane’s signing key on Windows before installing.</li>
           <li>Click <strong>Restart to update</strong> when ready. Volplane waits for any active 10-second Undo send countdowns and open windows to save before restarting.</li>
           <li>New versions ship on Mac first and follow on Windows once verified there. When Windows is briefly on an earlier release, the GitHub release notes state which version Windows uses.</li>
         </ul>

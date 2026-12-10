@@ -25,7 +25,7 @@ A real finding crosses one of these lines:
 
 ## Not vulnerabilities
 
-- **Malware already running as the user.** It can read what the user can. One known limit: until releases carry a Developer ID signature, a modified copy of the app on macOS can load its own code. That needs code on the machine already.
+- **Malware already running as the user.** It can read what the user can. Official macOS releases are signed with an Apple Developer ID Application certificate, Hardened Runtime, Library Validation enabled, and Apple notarization.
 - **The Google client inside an official build.** A desktop app's OAuth client can always be read out of it; Google treats it as not confidential. The repository contains none.
 - **An API key the user pasted.** It is the user's key on the user's computer; anyone with their login session can use it.
 - **Anything that needs a self-built or modified copy** that the user chose to run.

@@ -26,8 +26,8 @@ export function windowsUserData(env: NodeJS.ProcessEnv, name = 'Volplane') {
 }
 
 // A build that isn't an official release (one built from source, a development run, a test build)
-// keeps its data in a folder of its own: it can't read a release's credentials on macOS, where only
-// the release's keychain helper can, and must never write over them or move them.
+// keeps its data in a folder of its own: it uses a different Keychain item and Google client from
+// a Developer ID–signed release, and must never write over or move an installed release's data.
 export const userDataName = (release: boolean) => (release ? 'Volplane' : 'Volplane Self-Built')
 
 // Moving 1.0's folder, built so that an interruption at any point loses nothing: nothing is ever

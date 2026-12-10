@@ -54,7 +54,6 @@ Rebase on `main` when it conflicts. Every PR lands with Squash and merge, so its
 | `src/preload/` | The narrow bridge between the windows and main |
 | `src/renderer/` | The React UI |
 | `src/shared/` | Types, schemas and commands used on both sides |
-| `native/keychain/` | The macOS Keychain helper |
 | `tests/` | Unit and UI tests (Vitest), native checks and desktop checks (Playwright); `tests/live/` drives a real mailbox |
 | `scripts/` | Release, performance and Windows helpers |
 | `site/` | volplane.me |

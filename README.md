@@ -92,7 +92,7 @@ Don't change Volplane's code, don't create accounts or spend money for me, and d
 ## Fork it or contribute
 
 - **Contribute:** read [CONTRIBUTING.md](CONTRIBUTING.md). Bug fixes are welcome any time; features start as a discussion. Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
-- **Fork:** you're free to under the GPL. Give your fork its own name and icon (the Volplane name and logo aren't part of the licence), use your own Google Cloud project, and, if you publish builds with updates, point `build.publish` in `package.json` and `REPO` in `scripts/release.mjs` at your repository, use your own signing identity (`IDENTITY` in `scripts/release.mjs`), and make your own update signing key (its public half replaces `PRODUCTION_KEY` in `src/main/update-signature.ts`). Agents working in this repository follow [AGENTS.md](AGENTS.md).
+- **Fork:** you're free to under the GPL. Give your fork its own name and icon (the Volplane name and logo aren't part of the licence), use your own Google Cloud project, and, if you publish builds with updates, point `build.publish` in `package.json` and `REPO` in `scripts/release.mjs` at your repository, use your own Apple Developer ID signing identity (`VOLPLANE_SIGN_IDENTITY`) and notarization profile (`VOLPLANE_NOTARY_PROFILE`), and make your own Windows update signing key (its public half replaces `PRODUCTION_KEY` in `src/main/update-signature.ts`). Agents working in this repository follow [AGENTS.md](AGENTS.md).
 
 ## Development
 
@@ -106,7 +106,7 @@ npm run test:native
 npm run test:desktop
 ```
 
-A development run uses the `Volplane Self-Built` folder unless `VOLPLANE_USER_DATA` names another (it must be outside the checkout). Without a Google client the app runs but says it has none. `npm run test:desktop` drives the unhardened build; `VOLPLANE_EXECUTABLE=/abs/path/Volplane.app/Contents/MacOS/Volplane npm run test:desktop` runs it against a packaged app. The macOS Keychain helper in `build/keychain/` is a prebuilt binary, built from `native/keychain/main.swift` by `native/keychain/build.sh`; only official releases use it. `npm run release` publishes official builds and needs the maintainer's signing identity, Google client and update key.
+A development run uses the `Volplane Self-Built` folder unless `VOLPLANE_USER_DATA` names another (it must be outside the checkout). Without a Google client the app runs but says it has none. `npm run test:desktop` drives the unhardened build; `VOLPLANE_EXECUTABLE=/abs/path/Volplane.app/Contents/MacOS/Volplane npm run test:desktop` runs it against a packaged app. `npm run release` publishes official builds and needs the maintainer's Apple Developer ID Application certificate and `notarytool` credentials (macOS), Google client, and Windows update signing key.
 
 ## Using it
 

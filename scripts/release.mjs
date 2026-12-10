@@ -12,19 +12,26 @@
 //   npm run release       both at once.
 //
 // VOLPLANE_GOOGLE_CLIENT=/abs/path/outside/repo/client.json VOLPLANE_UPDATE_KEY=/abs/path/outside/repo/key.pem \
-//   node scripts/release.mjs [--mac | --win | --both] [--no-windows] [--dry-run]
+//   node scripts/release.mjs [--mac | --win | --both] [--no-windows] [--dry-run] [--skip-notarize]
 //                           [--windows-source=<full commit SHA>]
 // Windows normally uses the Mac source tag. A reviewed Windows fix may name its exact descendant
 // commit explicitly; the Windows feed and release notes record it without moving the Mac tag.
 // (VOLPLANE_UPDATE_KEY is only needed where a Windows installer is built.) --dry-run builds and
 // checks, then stops before anything is published and leaves the files in release/.
+// --skip-notarize is allowed only with --dry-run (never for a published release).
+//
+// Mac signing & notarization: auto-discovers the valid "Developer ID Application" certificate in
+// the login Keychain (override with VOLPLANE_SIGN_IDENTITY; optionally pin VOLPLANE_APPLE_TEAM_ID).
+// Notarizes with `xcrun notarytool` using the Keychain profile in VOLPLANE_NOTARY_PROFILE (default
+// "volplane-notary", created once via `xcrun notarytool store-credentials`), or App Store Connect
+// API key env vars (APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER).
 //
 // Builds the packaged app as a release build (VOLPLANE_RELEASE=1), which embeds the production
 // Google Desktop client from VOLPLANE_GOOGLE_CLIENT and offers no client import. The Mac app is
-// hardened and signed with the self-signed "Volplane" identity (the one every earlier release
-// carries: Squirrel.Mac installs an update only when its signature satisfies the installed app's
-// designated requirement), zipped, put as the same signed app in Volplane.dmg for downloads from
-// the site, and described by latest-mac.yml for electron-updater. The zip's block map
+// hardened and signed inside-out with the Developer ID Application certificate (Hardened Runtime,
+// secure timestamps, Library Validation enabled), notarized with Apple and stapled, zipped (for
+// electron-updater / Squirrel.Mac), packed into Volplane.dmg which is also signed, notarized and
+// stapled, and described by latest-mac.yml for electron-updater. The zip's block map
 // (Volplane-<version>-arm64-mac.zip.blockmap) goes with it: electron-updater compares it with the
 // installed version's (read from that version's release, or kept from the last update) and
 // downloads only the blocks that changed. Before anything is signed the built app is checked to
@@ -59,8 +66,7 @@ const LEGACY = 'edgetr/volplane-releases'
 export const BRIDGE = '1.3.0'
 // Every repository this version is published to: the bridge also goes where older installs look.
 export const repos = (v = version) => (v === BRIDGE ? [REPO, LEGACY] : [REPO])
-// SHA-1 of the "Volplane" certificate in the login Keychain; its root hash pins every release.
-const IDENTITY = '4533D4B61EDD43272F9985CF4223429F18A8D189'
+export const DEFAULT_NOTARY_PROFILE = 'volplane-notary'
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const tag = `v${version}`
 const app = 'release/mac-arm64/Volplane.app'
@@ -193,43 +199,149 @@ export function writeBlockmap(file, out) {
   checkBlockmap(readFileSync(out), statSync(file).size)
 }
 
+// ---- macOS Developer ID signing & Apple notarization ---------------------------------------------
+
+// Parses valid "Developer ID Application" identities from `security find-identity -v -p codesigning`.
+export function parseDeveloperIdIdentities(output) {
+  const identities = []
+  for (const line of output.split('\n')) {
+    const match = /^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"(Developer ID Application:[^"]+\(([A-Z0-9]{10})\))"/.exec(line)
+    if (match) identities.push({ hash: match[1].toUpperCase(), name: match[2], teamId: match[3] })
+  }
+  return identities
+}
+
+export function resolveMacSigningIdentity(output, envVars = process.env) {
+  const identities = parseDeveloperIdIdentities(output)
+  const wanted = envVars.VOLPLANE_SIGN_IDENTITY?.trim()
+  let chosen
+  if (wanted) {
+    const lower = wanted.toLowerCase()
+    const matches = identities.filter(
+      (id) => id.hash.toLowerCase() === lower || id.name.toLowerCase() === lower || id.name.toLowerCase().includes(lower)
+    )
+    if (matches.length === 0)
+      fail(
+        `VOLPLANE_SIGN_IDENTITY (${wanted}) did not match a valid "Developer ID Application" certificate in the Keychain.`
+      )
+    if (matches.length > 1)
+      fail(`VOLPLANE_SIGN_IDENTITY (${wanted}) matched multiple Developer ID Application certificates; pass its SHA-1 hash.`)
+    chosen = matches[0]
+  } else {
+    if (identities.length === 0)
+      fail(
+        'no valid "Developer ID Application" certificate found in the Keychain. Create and install one via Xcode (Settings -> Accounts -> Manage Certificates) or developer.apple.com, or set VOLPLANE_SIGN_IDENTITY.'
+      )
+    if (identities.length > 1)
+      fail(
+        `multiple "Developer ID Application" certificates found (${identities.map((id) => id.name).join(', ')}); set VOLPLANE_SIGN_IDENTITY to choose one.`
+      )
+    chosen = identities[0]
+  }
+  const expectedTeam = envVars.VOLPLANE_APPLE_TEAM_ID?.trim()
+  if (expectedTeam && chosen.teamId !== expectedTeam)
+    fail(`the selected Developer ID certificate belongs to team ${chosen.teamId}, not VOLPLANE_APPLE_TEAM_ID (${expectedTeam}).`)
+  return chosen
+}
+
+export function resolveNotaryAuth(envVars = process.env, checkSecret = secretFile) {
+  if (envVars.APPLE_API_KEY || envVars.APPLE_API_KEY_ID || envVars.APPLE_API_ISSUER) {
+    const keyFile = checkSecret('APPLE_API_KEY', 'the App Store Connect API private key (.p8)')
+    const keyId = envVars.APPLE_API_KEY_ID?.trim()
+    const issuer = envVars.APPLE_API_ISSUER?.trim()
+    if (!keyId || !issuer) fail('set APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER together.')
+    return { kind: 'api-key', label: `App Store Connect API key ${keyId}`, args: ['--key', keyFile, '--key-id', keyId, '--issuer', issuer] }
+  }
+  const profile = envVars.VOLPLANE_NOTARY_PROFILE?.trim() || DEFAULT_NOTARY_PROFILE
+  return { kind: 'profile', profile, label: `notarytool profile "${profile}"`, args: ['--keychain-profile', profile] }
+}
+
+export function parseNotaryResult(stdout) {
+  const start = stdout.indexOf('{')
+  const end = stdout.lastIndexOf('}')
+  if (start === -1 || end === -1 || end < start) fail('xcrun notarytool returned unreadable output.')
+  let parsed
+  try {
+    parsed = JSON.parse(stdout.slice(start, end + 1))
+  } catch {
+    fail('xcrun notarytool returned invalid JSON.')
+  }
+  return { id: typeof parsed?.id === 'string' ? parsed.id : null, status: typeof parsed?.status === 'string' ? parsed.status : null }
+}
+
+export function checkMacSignatureInfo(stderr, entitlementsXml, expectedEntitlementsXml, teamId) {
+  if (!/^Authority=Developer ID Application:/m.test(stderr))
+    fail('the app is not signed with a Developer ID Application certificate.')
+  if (!new RegExp(`^TeamIdentifier=${teamId}$`, 'm').test(stderr))
+    fail(`the app signature does not match TeamIdentifier=${teamId}.`)
+  if (!/^Timestamp=/m.test(stderr))
+    fail('the app signature does not include a secure Apple timestamp.')
+  if (!/^CodeDirectory .*flags=0x10000\(runtime\)/m.test(stderr))
+    fail('the app is not signed with the hardened runtime.')
+  // Exactly the entitlements in build/entitlements/volplane.plist, so none that disables library
+  // validation or lets another program in (a debugger, DYLD variables) arrives unnoticed.
+  const entitlements = (plist) =>
+    [...plist.matchAll(/<key>([^<]+)<\/key>\s*<([a-z]+)/g)].map((m) => `${m[1]}=${m[2]}`).sort().join()
+  if (entitlements(entitlementsXml) !== entitlements(expectedEntitlementsXml))
+    fail('the app is signed with other entitlements than build/entitlements/volplane.plist.')
+}
+
+function checkNotaryCredentials(auth) {
+  const result = spawnSync('xcrun', ['notarytool', 'history', ...auth.args], { env, encoding: 'utf8' })
+  if (result.status !== 0) {
+    const detail = (result.stderr || result.stdout || '').trim().split('\n')[0] || 'notarytool check failed'
+    const hint =
+      auth.kind === 'profile'
+        ? ` Create it once with: xcrun notarytool store-credentials "${auth.profile}" --apple-id <your-apple-id> --team-id <TEAM_ID> --password <app-specific-password>`
+        : ''
+    fail(`${auth.label} is not ready (${detail}).${hint}`)
+  }
+}
+
+function notarizeArtifact(file, auth) {
+  console.log(`release: submitting ${basename(file)} to Apple notarization (${auth.label})…`)
+  const result = spawnSync('xcrun', ['notarytool', 'submit', file, ...auth.args, '--wait', '--output-format', 'json'], {
+    env,
+    encoding: 'utf8'
+  })
+  const parsed = result.stdout ? parseNotaryResult(result.stdout) : { id: null, status: null }
+  if (result.status !== 0 || parsed.status !== 'Accepted') {
+    if (parsed.id) {
+      const log = spawnSync('xcrun', ['notarytool', 'log', parsed.id, ...auth.args], { env, encoding: 'utf8' })
+      if (log.stdout) console.error(log.stdout.trim())
+    }
+    const detail = (result.stderr || '').trim().split('\n')[0]
+    fail(`Apple notarization of ${basename(file)} failed (status: ${parsed.status ?? 'unknown'}${detail ? `; ${detail}` : ''}).`)
+  }
+  console.log(`release: Apple notarized ${basename(file)} (submission ${parsed.id}).`)
+}
+
 // ---- Options -------------------------------------------------------------------------------------
 
-// The keychain helper answers no Volplane older than its floor (versionFloor in
-// native/keychain/main.swift), compared by number as it does, so a Mac release below it could
-// never read its own credentials.
-export function keychainFloor(source = readFileSync('native/keychain/main.swift', 'utf8')) {
-  const match = /^let versionFloor = \[(\d+), (\d+), (\d+)\]$/m.exec(source)
-  if (!match) fail('native/keychain/main.swift names no versionFloor.')
-  return match.slice(1).map(Number)
-}
-export function belowKeychainFloor(text, floor = keychainFloor()) {
-  const parts = text.split('.').map((part) => (/^\d+/.test(part) ? Number(/^\d+/.exec(part)[0]) : NaN))
-  if (parts.length > 4 || parts.some((part) => !Number.isSafeInteger(part))) return true
-  while (parts.length < floor.length) parts.push(0)
-  const differs = floor.findIndex((value, index) => parts[index] !== value)
-  return differs !== -1 && parts[differs] < floor[differs]
-}
-
 const MODES = { '--mac': 'mac', '--win': 'win', '--both': 'both' }
-const FLAGS = ['--dry-run', '--no-windows']
+const FLAGS = ['--dry-run', '--no-windows', '--skip-notarize']
 
 // mac: macOS only, Windows files carried. win: Windows installer into the existing release.
 // both: one new release with both (the default).
 export function parseArgs(argv) {
   const unknown = argv.find((arg) => !Object.hasOwn(MODES, arg) && !FLAGS.includes(arg) && !arg.startsWith('--windows-source='))
-  if (unknown) fail(`unknown option ${unknown} (use --mac, --win, --both, --no-windows, --dry-run, --windows-source=<SHA>).`)
+  if (unknown)
+    fail(`unknown option ${unknown} (use --mac, --win, --both, --no-windows, --dry-run, --skip-notarize, --windows-source=<SHA>).`)
   const modes = [...new Set(argv.filter((arg) => Object.hasOwn(MODES, arg)))]
   if (modes.length > 1) fail(`choose one of ${Object.keys(MODES).join(', ')}.`)
   const mode = MODES[modes[0]] ?? 'both'
+  const dry = argv.includes('--dry-run')
   const noWindows = argv.includes('--no-windows')
   if (noWindows && mode !== 'mac') fail('--no-windows goes with --mac only.')
+  const skipNotarize = argv.includes('--skip-notarize')
+  if (skipNotarize && !dry) fail('--skip-notarize goes with --dry-run only; published Mac releases must be notarized.')
+  if (skipNotarize && mode === 'win') fail('--skip-notarize goes with --mac or --both only.')
   const sources = argv.filter((arg) => arg.startsWith('--windows-source='))
   if (sources.length > 1) fail('name --windows-source only once.')
   const windowsSource = sources[0]?.slice('--windows-source='.length).toLowerCase() ?? null
   if (windowsSource !== null && (mode !== 'win' || !/^[0-9a-f]{40}$/.test(windowsSource)))
     fail('--windows-source=<full 40-character commit SHA> goes with --win only.')
-  return { mode, dry: argv.includes('--dry-run'), noWindows, windowsSource }
+  return { mode, dry, noWindows, skipNotarize, windowsSource }
 }
 
 // ---- Release notes -------------------------------------------------------------------------------
@@ -406,76 +518,80 @@ export const pointsAtReleases = (yml) => {
   return new RegExp(`^owner: ${owner}$`, 'm').test(yml) && new RegExp(`^repo: ${name}$`, 'm').test(yml)
 }
 
-function buildMac(clientId) {
+function buildMac(clientId, identity, notaryAuth) {
   run('npm', ['run', 'package:mac'], { stdio: 'inherit' })
   bundleBuilt = true
   const modules = checkAsar(join(app, 'Contents/Resources/app.asar'), 'darwin-arm64.node')
   checkLoads(join(app, 'Contents/MacOS/Volplane'), resolve(app, 'Contents/Resources/app.asar'), modules)
-  // The keychain helper answers only an app whose sealed Info.plist says it is a release: a build
-  // for testing has hooks a release doesn't, and signing seals this before anything runs it.
-  run('plutil', ['-replace', 'VolplaneRelease', '-bool', 'YES', join(app, 'Contents/Info.plist')])
-  run('npm', ['run', 'harden:mac'], { stdio: 'inherit', env: { ...env, VOLPLANE_SIGN_IDENTITY: IDENTITY } })
-  // Read back from the signed app: with RunAsNode left on, any program could start Volplane as
-  // plain Node and be answered by the keychain helper.
+  run('npm', ['run', 'harden:mac'], { stdio: 'inherit', env: { ...env, VOLPLANE_SIGN_IDENTITY: identity.hash } })
+  // Read back from the signed app: fuses must stay sealed before notarization and publication.
   checkWindowsFuses(runPackageBin('@electron/fuses', 'electron-fuses', ['read', '--app', app],
     { env: { ...env, FORCE_COLOR: '0' } }), 'Mac')
 
   // The app updates only if it is the version released, carries the update config and is signed
-  // by the pinned certificate.
+  // by our Developer ID Application certificate.
   const plist = join(app, 'Contents/Info.plist')
   if (run('defaults', ['read', join(process.cwd(), plist), 'CFBundleShortVersionString']) !== version)
     fail('the built app has another version.')
-  if (run('defaults', ['read', join(process.cwd(), plist), 'VolplaneRelease']) !== '1')
-    fail('the built app is not marked a release; its keychain helper would refuse it.')
   if (!pointsAtReleases(readFileSync(join(app, 'Contents/Resources/app-update.yml'), 'utf8')))
     fail('app-update.yml does not point at the releases repository.')
   if (!readFileSync(join(app, 'Contents/Resources/app.asar')).includes(clientId))
     fail('the built app does not embed the Google client.')
   run('codesign', ['--verify', '--deep', '--strict', app])
-  const requirement = execFileSync('codesign', ['-d', '-r-', app], { env }).toString()
-  if (!requirement.toLowerCase().includes(`certificate root = h"${IDENTITY.toLowerCase()}"`))
-    fail('the app is not signed by the Volplane certificate.')
   // codesign -d writes what it finds to stderr; the CDHash line needs -vvv.
   const cdhash = (path) =>
     spawnSync('codesign', ['-d', '-vvv', path], { env, encoding: 'utf8' }).stderr.match(
       /^CDHash=([0-9a-f]+)$/m
     )?.[1]
-  // The helper gives the keychain password only to a Volplane no other program can run code in:
-  // hardened, without an entitlement for debuggers or DYLD variables.
   const signature = spawnSync('codesign', ['-d', '-vvv', '--entitlements', '-', '--xml', app], { env, encoding: 'utf8' })
-  if (!/^CodeDirectory .*flags=0x10000\(runtime\)/m.test(signature.stderr))
-    fail('the app is not signed with the hardened runtime.')
-  // Exactly the entitlements in build/entitlements/volplane.plist, so none that lets another program
-  // in (a debugger, DYLD variables) arrives unnoticed.
-  const entitlements = (plist) => [...plist.matchAll(/<key>([^<]+)<\/key>\s*<([a-z]+)/g)].map((m) => `${m[1]}=${m[2]}`).sort().join()
-  if (entitlements(signature.stdout) !== entitlements(readFileSync('build/entitlements/volplane.plist', 'utf8')))
-    fail('the app is signed with other entitlements than build/entitlements/volplane.plist.')
-  // macOS remembers keychain access by the keychain helper's code hash (native/keychain/main.swift),
-  // so it must be the committed helper. It runs, and answers no one but Volplane: this script is not
-  // Volplane, and the shipped helper takes no options.
-  const helper = join(app, 'Contents/MacOS/volplane-keychain')
-  if (cdhash(helper) !== readFileSync('build/keychain/cdhash', 'utf8').trim())
-    fail('the keychain helper changed; every Mac would ask for keychain access again.')
-  // Its identifier is what its item's access list records (with the certificate): the helper of
-  // 1.2.0 and earlier was com.edgetr.volplane.keychain and must not match it.
-  if (!/^Identifier=com\.edgetr\.volplane\.keychain2$/m.test(spawnSync('codesign', ['-d', '-vvv', helper], { env, encoding: 'utf8' }).stderr))
-    fail('the keychain helper is not signed as com.edgetr.volplane.keychain2.')
-  if (spawnSync(helper, ['read'], { env }).status !== 3 || spawnSync(helper, ['read', '--no-ui'], { env }).status !== 64)
-    fail('the keychain helper does not refuse other callers.')
-  // And it answers a hardened Volplane: the same caller checks against parents signed with the
-  // Volplane certificate, one as a release is and others not, older, started with an option or
-  // holding a channel that isn't theirs alone, and the call from Electron's own Node
-  // (tests/keychain.test.ts).
-  run('npx', ['vitest', 'run', 'tests/keychain.test.ts'], { stdio: 'inherit', env: { ...env, VOLPLANE_SIGNING_TESTS: '1' } })
+  checkMacSignatureInfo(
+    signature.stderr,
+    signature.stdout,
+    readFileSync('build/entitlements/volplane.plist', 'utf8'),
+    identity.teamId
+  )
+  // Native SQLite binary must carry the same Developer ID Team ID and secure timestamp so Library
+  // Validation allows it and Apple notarization accepts it.
+  const nativeBinary = join(app, 'Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-arm64.node')
+  run('codesign', ['--verify', '--strict', nativeBinary])
+  const nativeInfo = spawnSync('codesign', ['-d', '-vvv', nativeBinary], { env, encoding: 'utf8' }).stderr
+  if (!new RegExp(`^TeamIdentifier=${identity.teamId}$`, 'm').test(nativeInfo) || !/^Timestamp=/m.test(nativeInfo))
+    fail('the unpacked native SQLite binary is not properly signed with the Developer ID certificate and timestamp.')
+
+  // Notarize and staple Volplane.app BEFORE creating the release zip and DMG so both Squirrel.Mac
+  // updates and offline DMG installs carry a stapled Apple notarization ticket.
+  if (notaryAuth) {
+    const submission = 'release/Volplane-notarize.zip'
+    rmSync(submission, { force: true })
+    try {
+      run('ditto', ['-c', '-k', '--keepParent', app, submission])
+      notarizeArtifact(submission, notaryAuth)
+    } finally {
+      rmSync(submission, { force: true })
+    }
+    run('xcrun', ['stapler', 'staple', app], { stdio: 'inherit' })
+    run('xcrun', ['stapler', 'validate', app], { stdio: 'inherit' })
+    run('spctl', ['--assess', '--type', 'execute', '--verbose=4', app], { stdio: 'inherit' })
+  }
 
   run('rm', ['-f', zip, zipMap, dmg, `${dmg}.blockmap`, feed])
   run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
   writeBlockmap(zip, zipMap)
 
-  // The disk image holds the app signed above, untouched (build.dmg in package.json lays it out and
-  // keeps electron-builder from writing update info for it).
+  // The disk image holds the signed (and stapled) app above, untouched (build.dmg in package.json
+  // lays it out and keeps electron-builder from writing update info for it).
   const image = ['--prepackaged', app, '--mac', 'dmg', '--arm64', '--publish', 'never']
   run('npx', ['electron-builder', ...image], { stdio: 'inherit' })
+  run('codesign', ['--force', '--sign', identity.hash, '--timestamp', dmg], { stdio: 'inherit' })
+  run('codesign', ['--verify', '--strict', dmg])
+  if (notaryAuth) {
+    notarizeArtifact(dmg, notaryAuth)
+    run('xcrun', ['stapler', 'staple', dmg], { stdio: 'inherit' })
+    run('xcrun', ['stapler', 'validate', dmg], { stdio: 'inherit' })
+    run('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose=4', dmg], {
+      stdio: 'inherit'
+    })
+  }
   // A volume something still holds is detached by force after a few tries, and never left mounted.
   const detach = (mount) => {
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -493,6 +609,7 @@ function buildMac(clientId) {
     attached = true
     const inside = join(mount, 'Volplane.app')
     run('codesign', ['--verify', '--deep', '--strict', inside])
+    if (notaryAuth) run('xcrun', ['stapler', 'validate', inside])
     same = !!cdhash(app) && cdhash(inside) === cdhash(app)
   } finally {
     if (attached) detach(mount)
@@ -515,7 +632,10 @@ function buildMac(clientId) {
     ''
   ].join('\n')
   writeFileSync(feed, manifest)
-  console.log(`release: ${zip} (${megabytes(zip)}), ${zipMap}, ${dmg} and ${feed} are ready.`)
+  console.log(
+    `release: ${zip} (${megabytes(zip)}), ${zipMap}, ${dmg} and ${feed} are ready` +
+      `${notaryAuth ? ' (Developer ID signed, notarized and stapled)' : ' (Developer ID signed; notarization skipped for dry run)'}.`
+  )
   return manifest
 }
 
@@ -701,20 +821,23 @@ export function removeOld(keep) {
 // ---- Modes ---------------------------------------------------------------------------------------
 
 export function main(argv) {
-  const { mode, dry, noWindows, windowsSource } = parseArgs(argv)
+  const { mode, dry, noWindows, skipNotarize, windowsSource } = parseArgs(argv)
   const mac = mode !== 'win'
   const windows = mode !== 'mac'
 
   // An explicit source always undergoes the same checks, including on a dry run.
   const source = !dry || windowsSource ? checkSource(mode, windowsSource) : null
+  let macIdentity = null
+  let notaryAuth = null
   if (mac) {
-    if (belowKeychainFloor(version))
-      fail(`${version} is below ${keychainFloor().join('.')}, the first version the keychain helper answers.`)
     if (!existsSync(notes)) fail(`write ${notes} first.`)
     if (version !== BRIDGE) checkBridgeWindows()
     for (const repo of repos()) if (released(tag, repo)) fail(`${tag} is already released in ${repo}.`)
-    if (!run('security', ['find-identity', '-p', 'codesigning']).includes(IDENTITY))
-      fail('the Volplane signing identity is not in the Keychain.')
+    macIdentity = resolveMacSigningIdentity(run('security', ['find-identity', '-v', '-p', 'codesigning']))
+    if (!skipNotarize) {
+      notaryAuth = resolveNotaryAuth()
+      checkNotaryCredentials(notaryAuth)
+    }
   } else {
     // Windows follows a release: its files replace the carried ones in the version's own release,
     // which must also be the latest, since that is the one the site and the Windows updater read.
@@ -731,7 +854,7 @@ export function main(argv) {
   // Fetched before the long build, so a missing Windows version stops the release early.
   const carried = mac && !windows && !noWindows ? carryWindows() : null
 
-  const manifest = mac ? buildMac(clientId) : null
+  const manifest = mac ? buildMac(clientId, macIdentity, notaryAuth) : null
   const winManifest = windows ? buildWindows(clientId, signing, source) : null
 
   const files = [

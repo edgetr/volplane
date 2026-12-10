@@ -1,92 +1,99 @@
-import { app, safeStorage } from 'electron'
-import { spawnSync } from 'node:child_process'
-import { createCipheriv, createDecipheriv, pbkdf2Sync } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { safeStorage } from 'electron'
+import { lstat, readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
-import { RELEASE } from './google-client'
 
-// The one way Volplane encrypts what it keeps on disk with the Keychain: Electron's safeStorage
-// format (Chromium's "v10": AES-128-CBC under a key derived from the "Volplane Safe Storage"
-// password), so every file either path wrote reads with the other.
+// The one way Volplane encrypts credentials on disk: Electron's safeStorage (Chromium's "v10":
+// AES-128-CBC).
 //
-// A release reads that password through its keychain helper (native/keychain/main.swift), never
-// itself. Volplane has no Apple Team ID yet, so macOS ties keychain access to a program's exact
-// code hash; Volplane's changes with each release and macOS would ask for the password after every
-// update, while the helper's stays the same. A development run or a test with the mock keychain
-// uses Electron's safeStorage as before, a packaged test build too; a release ignores the mock
-// keychain. A packaged build has only the helper: if it refuses (a build re-signed or not hardened,
-// one started with any option, the switch for the mock keychain included), or a release has none,
-// safeStorage would make a second, unrelated password, since the item it reads moved to the
-// helper's, so the keychain is unavailable instead.
+// On macOS, official releases are signed with an Apple Developer ID Application certificate, so
+// macOS ties Keychain access ("Volplane Safe Storage") to the Team ID and bundle identifier and
+// keeps it approved across updates without a separate helper binary. Self-built and development
+// copies run as "Volplane Self-Built" ("Volplane Self-Built Safe Storage"), apart from installed
+// releases. Releases refuse `--use-mock-keychain` at startup (startup.ts).
 //
-// On Windows there is no helper: safeStorage protects its key with DPAPI under the user's Windows
-// account. No other platform stores credentials yet.
-const PREFIX = Buffer.from('v10')
-const IV = Buffer.alloc(16, 0x20)
-export const keyFrom = (password: Buffer | string) => pbkdf2Sync(password, 'saltysalt', 1003, 16, 'sha1')
-export function seal(key: Buffer, text: string) {
-  const cipher = createCipheriv('aes-128-cbc', key, IV)
-  return Buffer.concat([PREFIX, cipher.update(text, 'utf8'), cipher.final()])
-}
-export function unseal(key: Buffer, value: Buffer) {
-  if (!value.subarray(0, 3).equals(PREFIX)) throw new Error('Unknown protected format.')
-  const decipher = createDecipheriv('aes-128-cbc', key, IV)
-  return Buffer.concat([decipher.update(value.subarray(3)), decipher.final()]).toString('utf8')
-}
-
-// undefined: not asked yet; null: Electron's safeStorage; false: the helper gave no password (it
-// refused, or the keychain did or was locked), which holds until Volplane restarts, as Electron's
-// own keychain access does, so a refusal is not asked again for every file.
-let key: Buffer | null | false | undefined
-function helperKey() {
-  if (key !== undefined) return key
-  if (process.platform !== 'darwin' || !app.isPackaged) return (key = null)
-  // A release never takes the mock keychain, whose password is public: whoever starts it with the
-  // switch still gets the helper's password or none.
-  if (app.commandLine.hasSwitch('use-mock-keychain') && !RELEASE) return (key = null)
-  // The helper answers only a release signed with the Volplane certificate, so any other packaged
-  // build (one built from source, or a test build) keeps safeStorage, whose keychain item macOS asks
-  // about again after each rebuild. It keeps its data apart from a release's (index.ts).
-  if (!RELEASE) return (key = null)
-  const helper = join(process.resourcesPath, '..', 'MacOS', 'volplane-keychain')
-  if (!existsSync(helper)) return (key = false)
-  // Waits, like safeStorage, while macOS asks the user the one time it does. The helper writes the
-  // password only down its standard output, and only when the other end is held by this process
-  // alone: a 'pipe' here is one end of a socket pair Node made for this call, close-on-exec, which
-  // is what it checks (tests/keychain.test.ts runs this call from Electron's Node).
-  // It stays in this process's session (no `detached`), which it also checks; every other program
-  // Volplane starts runs in one of its own (own-session.ts).
-  const ask = () => {
-    const result = spawnSync(helper, ['read'], { stdio: ['ignore', 'pipe', 'pipe'] })
-    // The helper writes only its own fixed messages there, never the password.
-    const note = result.stderr?.toString().trim()
-    if (note) console.warn(`Volplane keychain: ${note.slice(0, 300)}`)
-    return result
-  }
-  // Exit 3 can be a channel that looked shared for longer than the helper waits, while Chromium
-  // starts its processes at launch: asked once more before the keychain counts as unavailable.
-  let result = ask()
-  if (result.status === 3) result = ask()
-  if (result.status === 0 && result.stdout?.length) return (key = keyFrom(result.stdout))
-  return (key = false)
-}
-
+// On Windows, safeStorage protects its key with DPAPI under the user's Windows account. No other
+// platform stores credentials.
 export const keychain = {
   // Names the store in what the user reads when it is unavailable.
   label: process.platform === 'win32' ? 'Windows data protection' : 'macOS Keychain',
   available() {
     if (process.platform !== 'darwin' && process.platform !== 'win32') return false
-    const value = helperKey()
-    return value === false ? false : value ? true : safeStorage.isEncryptionAvailable()
+    return safeStorage.isEncryptionAvailable()
   },
   encrypt(text: string) {
-    const value = helperKey()
-    if (value === false) throw new Error('Keychain unavailable.')
-    return value ? seal(value, text) : safeStorage.encryptString(text)
+    if (!this.available()) throw new Error(`${this.label} unavailable.`)
+    return safeStorage.encryptString(text)
   },
   decrypt(data: Buffer) {
-    const value = helperKey()
-    if (value === false) throw new Error('Keychain unavailable.')
-    return value ? unseal(value, data) : safeStorage.decryptString(data)
+    if (!this.available()) throw new Error(`${this.label} unavailable.`)
+    return safeStorage.decryptString(data)
   }
+}
+
+const V10_PREFIX = Buffer.from('v10')
+const PRE_DEVELOPER_ID_VAULTS = ['ai-keys.encrypted', 'chatgpt.encrypted'] as const
+
+function looksLikeV10Ciphertext(bytes: Buffer) {
+  return bytes.length >= 19 && bytes.subarray(0, 3).equals(V10_PREFIX) && (bytes.length - 3) % 16 === 0
+}
+
+// One-time macOS upgrade from pre–Developer ID releases (<= 1.3.1), which sealed files with the
+// old `volplane-keychain` helper's "Volplane Credentials Key" item instead of Electron's
+// "Volplane Safe Storage". Accounts recover via Reconnect in Accounts.load(); AI/ChatGPT vaults
+// would otherwise lock out Settings > AI permanently. Once safeStorage is verified working, set
+// aside any undecryptable v10 AI/ChatGPT vault as `*.pre-developer-id` (never deleting it) and
+// mark the profile migrated so subsequent genuine corruption is never masked.
+export async function migratePreDeveloperIdVaults(
+  directory: string,
+  migrated: boolean,
+  markMigrated: () => void,
+  options: {
+    platform?: NodeJS.Platform
+    release?: boolean
+    now?: () => number
+  } = {}
+) {
+  const platform = options.platform ?? process.platform
+  const release = options.release ?? false
+  if (migrated || platform !== 'darwin' || !release) return false
+  if (!keychain.available()) return false
+  try {
+    if (keychain.decrypt(keychain.encrypt('volplane-keychain-probe')) !== 'volplane-keychain-probe') return false
+  } catch {
+    return false
+  }
+  const now = options.now ?? Date.now
+  for (const name of PRE_DEVELOPER_ID_VAULTS) {
+    const file = join(directory, name)
+    let info
+    try {
+      info = await lstat(file)
+    } catch {
+      continue
+    }
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 1024 * 1024) continue
+    let bytes: Buffer
+    try {
+      bytes = await readFile(file)
+    } catch {
+      continue
+    }
+    try {
+      keychain.decrypt(bytes)
+      continue
+    } catch {
+      // Fall through only for plausible v10 ciphertexts from the old keychain helper.
+    }
+    if (!looksLikeV10Ciphertext(bytes)) continue
+    let backup = join(directory, `${name}.pre-developer-id`)
+    try {
+      await lstat(backup)
+      backup = join(directory, `${name}.pre-developer-id-${now()}`)
+    } catch {
+      // Backup name is free.
+    }
+    await rename(file, backup)
+  }
+  markMigrated()
+  return true
 }

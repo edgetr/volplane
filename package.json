@@ -1,6 +1,6 @@
 {
   "name": "volplane",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "private": true,
   "description": "A personal keyboard-first Gmail client for macOS and Windows",
   "author": {
@@ -28,7 +28,7 @@
     "release:mac": "node scripts/release.mjs --mac",
     "release:win": "node scripts/release.mjs --win",
     "harden:win": "npx @electron/fuses write --app release/win-unpacked/Volplane.exe RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off EnableEmbeddedAsarIntegrityValidation=on OnlyLoadAppFromAsar=on EnableCookieEncryption=off",
-    "harden:mac": "npx @electron/fuses write --app release/mac-arm64/Volplane.app RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off EnableEmbeddedAsarIntegrityValidation=on OnlyLoadAppFromAsar=on EnableCookieEncryption=off && codesign --force --deep --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --options runtime --entitlements build/entitlements/volplane.plist --identifier com.edgetr.volplane release/mac-arm64/Volplane.app && codesign --force --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --identifier com.edgetr.volplane.keychain2 --options runtime release/mac-arm64/Volplane.app/Contents/MacOS/volplane-keychain && codesign --force --sign \"${VOLPLANE_SIGN_IDENTITY:--}\" --options runtime --entitlements build/entitlements/volplane.plist --identifier com.edgetr.volplane release/mac-arm64/Volplane.app",
+    "harden:mac": "node scripts/harden-mac.mjs",
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
@@ -102,12 +102,6 @@
       "extendInfo": {
         "ElectronSquirrelPreventDowngrades": true
       },
-      "extraFiles": [
-        {
-          "from": "build/keychain/volplane-keychain",
-          "to": "MacOS/volplane-keychain"
-        }
-      ],
       "files": [
         "out/main/**",
         "out/preload/**",

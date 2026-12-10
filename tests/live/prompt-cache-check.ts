@@ -9,7 +9,7 @@
 // Run through tests/live/prompt-cache-check.mjs. The key is ANTHROPIC_API_KEY when set (pass it
 // straight from where it is kept, never through a file); otherwise the Anthropic key saved in
 // Settings > AI (shared or an account's own), read from Volplane's store in this process: macOS
-// asks once to let `security` read "Volplane Credentials"; click Allow. The key and the password
+// asks once to let `security` read "Volplane Safe Storage"; click Allow. The key and the password
 // never leave memory; only token counts are printed. The prompts are fictional and carry no mail. On Claude
 // Haiku 5.5 the run costs well under a cent. Exits non-zero if the cache is not read.
 import { spawnSync } from 'node:child_process'
@@ -31,7 +31,7 @@ function unseal(password: string, value: Buffer) {
 }
 type Keys = { anthropic: { key: string } | null }
 function anthropicKey() {
-  const read = spawnSync('security', ['find-generic-password', '-s', 'Volplane Credentials', '-a', 'Volplane Key', '-w'], {
+  const read = spawnSync('security', ['find-generic-password', '-s', 'Volplane Safe Storage', '-a', 'Volplane Key', '-w'], {
     timeout: 120000,
     stdio: ['ignore', 'pipe', 'ignore']
   })

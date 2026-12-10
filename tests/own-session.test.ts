@@ -13,9 +13,9 @@ const files = (dir: string): string[] =>
   })
 
 // Every program main starts, by where it is started. A new one fails this until it is placed: on
-// macOS in a session of its own (runFile, or spawn with detached), the keychain helper alone in
-// Volplane's, Windows-only programs as they were (own-session.ts says why).
-it('every program Volplane starts runs in a session of its own, but the keychain helper', () => {
+// macOS in a session of its own (runFile, or spawn with detached), Windows-only programs as they
+// were (own-session.ts says why).
+it('every program Volplane starts on macOS runs in a session of its own', () => {
   const calls = files('src/main').flatMap((file) =>
     readFileSync(file, 'utf8')
       .split('\n')
@@ -28,12 +28,11 @@ it('every program Volplane starts runs in a session of its own, but the keychain
     'agents/orphans.ts: execFile(powershell()',
     'agents/orphans.ts: execFile(powershell()',
     'agents/runner.ts: spawn(start.command)',
-    'auth/keychain.ts: spawnSync(helper)',
     'desktop.ts: execFile(reg)',
     'own-session.ts: execFile(command)',
     'own-session.ts: spawn(command)'
   ])
-  // Those that run on macOS other than the helper ask for a session of their own.
+  // Those that run on macOS ask for a session of their own.
   for (const file of ['agents/detect.ts', 'agents/runner.ts', 'own-session.ts'])
     expect(readFileSync(join('src/main', file), 'utf8')).toMatch(/detached: (true|!windows)/)
 })
