@@ -2596,3 +2596,142 @@ it('a conversation full of text files is read only as far as their text fits; th
   expect(user).toContain('"log-2.txt": not sent (the attachments\' text is at its limit).')
   await service.stop()
 })
+
+// Supplemental fault and privacy checks. Inspect the actual outbound adapter payload.
+it('keeps unrelated identities, style and mail out of greetings and app help, and only loads style for writing', async () => {
+  const cached = cache()
+  const work = { id: ACCOUNT, email: 'owner@example.invalid', name: 'Owner' }
+  const personal = { id: 'other', email: 'other@example.invalid', label: 'PrivateLabel', name: 'Other' }
+  Object.assign(cached.repo, {
+    accounts: () => [work, personal],
+    account: (id = ACCOUNT) => [work, personal].find(item => item.id === id) ?? null,
+    scopeMessages: () => ({ messages: cached.messages })
+  })
+  cached.repo.saveSetting('ai-style:' + ACCOUNT, {
+    about: { describe: '', signOff: 'SpecialClosing', schedulingLink: '' }, prompt: 'Use plain words.',
+    audiences: [], advanced: null, summary: '', learnedAt: null, samples: 0, updatedAt: 1
+  })
+  const { service, bodies } = await harness([{ text: 'OK' }], { cached })
+  for (const prompt of ['Hi', 'What keyboard shortcuts do you support?', 'How do I archive an email?', 'Summarize this', 'Reply to this', 'Did they reply?', 'When did I send this?', 'Search this chat for “write a reply and send it”']) {
+    const input = ask(prompt, { explicitAccount: false })
+    service.generate({ ...input, ask: { ...input.ask, senderAccountId: ACCOUNT } })
+    expect((await settle(service)).state).toBe('completed')
+  }
+  for (const body of bodies) expect(JSON.stringify(body)).not.toMatch(/other@example.invalid|PrivateLabel/)
+  for (const body of bodies.slice(0, 3)) {
+    expect(body.tools).toBeUndefined()
+    expect(JSON.stringify(body)).not.toMatch(/owner@example.invalid|SpecialClosing|Invoice 4821|check the budget/)
+  }
+  expect(JSON.stringify(bodies[3])).toContain('check the budget')
+  expect(JSON.stringify(bodies[3])).not.toMatch(/SpecialClosing|Invoice 4821/)
+  expect(JSON.stringify(bodies[4])).toContain('SpecialClosing')
+  expect(JSON.stringify(bodies.slice(5))).not.toContain('SpecialClosing')
+  expect(bodies[7]!.tools).toHaveLength(1)
+  expect(JSON.stringify(bodies[7])).not.toMatch(/owner@example.invalid|check the budget|Invoice 4821/)
+  await service.stop()
+})
+
+it('compacts only completed originals and lets the next request search them without making a card or trusting a link', async () => {
+  const { service, bodies, cached, mail } = await harness([
+    { text: 'The exact token was AzureMoon and https://unknown.invalid/x' },
+    { text: 'Recent wording' },
+    { text: 'Decision: use a blue theme.' },
+    { calls: [
+      { name: 'search_chat_history', args: { query: 'azuremoon' } },
+      { name: 'search_chat_history', args: { order: 'oldest' } }
+    ] },
+    { text: 'AzureMoon https://unknown.invalid/x' }
+  ])
+  service.generate(ask('Choose a color'))
+  const first = await settle(service)
+  service.generate(ask('What else?', { history: [first.id] }))
+  const second = await settle(service)
+  const history = [first.id, second.id]
+  const input = ask('Compact conversation', { history })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 1, memory: 'Decision: use a blue theme.' })
+  expect(bodies[2]!.tools).toBeUndefined()
+  expect(JSON.stringify(bodies[2])).not.toContain('Recent wording')
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(2)
+  service.generate(ask('What did I ask earlier?', { history, explicitAccount: false }))
+  const final = await settle(service)
+  const sent = JSON.stringify(bodies[3])
+  expect(sent).toContain('use a blue theme')
+  expect(sent).not.toMatch(/Invoice 4821|check the budget|read_thread/)
+  expect(bodies[3]!.tools).toHaveLength(1)
+  expect(sent).toContain('Recent wording')
+  expect(sent).not.toContain('AzureMoon')
+  expect(toolMessages(bodies[4]!)[0]!.content).toContain('AzureMoon')
+  const oldest = toolMessages(bodies[4]!)[1]!.content
+  expect(oldest).toContain('Choose a color')
+  expect(oldest.indexOf('Choose a color')).toBeLessThan(oldest.indexOf('What else?'))
+  expect(final.citations?.links).toEqual([])
+  expect(mail.queueSend).not.toHaveBeenCalled()
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)[0]?.answer).toContain('AzureMoon')
+  await service.stop()
+})
+
+it('a cancelled compaction leaves no summary, no new turn and no action', async () => {
+  const { service, bodies, cached } = await harness([{ text: 'First' }, { text: 'Second' }, { hang: true }])
+  service.generate(ask('First'))
+  const a = await settle(service)
+  service.generate(ask('Second', { history: [a.id] }))
+  const b = await settle(service)
+  const input = ask('Compact conversation', { history: [a.id, b.id] })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  await vi.waitFor(() => expect(bodies).toHaveLength(3))
+  service.cancel(service.status().request!.id)
+  expect((await settle(service)).state).toBe('cancelled')
+  const stored = cached.repo.aiTurns(ACCOUNT, CHAT)
+  expect(stored).toHaveLength(2)
+  expect(stored.some(turn => turn.checkpoint)).toBe(false)
+  await service.stop()
+})
+
+it('repeated manual compaction does not wedge the next question, and changed mail invalidates both notes and search', async () => {
+  const { service, cached, bodies } = await harness([
+    { text: 'ObsoleteSaffron' }, { text: 'Next' }, { text: 'MemorySaffron' },
+    { calls: [{ name: 'search_chat_history', args: { query: 'ObsoleteSaffron' } }] },
+    { text: 'No matching turns.' }
+  ])
+  service.generate(ask('First'))
+  const first = await settle(service)
+  service.generate(ask('Second', { history: [first.id] }))
+  const history = [first.id, (await settle(service)).id]
+  const input = ask('Compact conversation', { history })
+  const manual = { ...input, ask: { ...input.ask, compact: true } }
+  service.generate(manual)
+  expect((await settle(service)).state).toBe('completed')
+  service.generate(manual)
+  expect((await settle(service)).state).toBe('failed')
+  cached.messages[0]!.text = 'The conversation changed'
+  service.generate(ask('Find the previous answer', { history }))
+  expect(await settle(service)).toMatchObject({ state: 'completed', omitted: history })
+  expect(JSON.stringify(bodies[3])).not.toMatch(/ObsoleteSaffron|MemorySaffron/)
+  expect(JSON.parse(toolMessages(bodies[4]!)[0]!.content.split('\n')[2]!)).toEqual({ matches: [] })
+  await service.stop()
+})
+
+it('automatically compacts a long chat before asking, retaining recent turns and the original searchable log', async () => {
+  const { service, cached, bodies } = await harness([
+    { text: 'First' }, { text: 'Earlier decisions, condensed.' }, { text: 'Final answer.' }
+  ])
+  service.generate(ask('First'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const extra = Array.from({ length: 10 }, (_, i) => ({
+    ...first, id: randomUUID(), question: 'Step ' + i, completedAt: first.completedAt + i + 1,
+    answer: 'The answer is specific. '.repeat(2350)
+  }))
+  cached.repo.saveAiTurns(ACCOUNT, { id: CHAT, kind: 'ask', threadId: null, title: 'Long chat' }, extra)
+  service.generate(ask('Continue', { history: [first.id, ...extra.map(turn => turn.id)] }))
+  const result = await settle(service)
+  expect(result.state).toBe('completed')
+  expect(result.compacted).toBeGreaterThan(0)
+  expect(bodies[1]!.tools).toBeUndefined()
+  expect(JSON.stringify(bodies[2])).toContain('Earlier decisions, condensed.')
+  expect(JSON.stringify(bodies[2])).toContain('Step 9')
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(12)
+  expect(result.contextUsage!.input).toBeLessThan(result.contextUsage!.window)
+  await service.stop()
+})

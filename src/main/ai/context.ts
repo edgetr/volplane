@@ -1,3 +1,4 @@
+import { clipped, tokens } from './budget'
 import sanitizeHtml from 'sanitize-html'
 import { heavyForParser, htmlText } from '../mail/html-tags'
 import { createHash } from 'node:crypto'
@@ -197,18 +198,15 @@ export function dependenciesCurrent(
 
 // Ask AI reads downloaded mail only, most relevant first, within a total budget. Each group has
 // its own share, so a long open conversation still leaves room for related mail.
-const TOTAL = { messages: 40, characters: 60000 }
-// Why the context chose a message; tool results are added by the tool loop, not chosen here.
+const TOTAL = { messages: 40, tokens: 23040 }
 export type MailReason = Exclude<AiReason, 'tool'>
-const GROUPS: Record<MailReason, { messages: number; characters: number }> = {
-  conversation: { messages: 20, characters: 32000 },
-  search: { messages: 8, characters: 12000 },
-  correspondent: { messages: 8, characters: 12000 },
-  topic: { messages: 10, characters: 14000 },
-  recent: { messages: 12, characters: 14000 }
+const GROUPS = {
+  conversation: { messages: 20, share: .56 },
+  search: { messages: 8, share: .25 },
+  correspondent: { messages: 8, share: .25 },
+  topic: { messages: 10, share: .3 },
+  recent: { messages: 12, share: .3 }
 }
-// Characters of plain body text per message, after quoted history is removed.
-const BODY = { conversation: 4000, other: 1500 }
 // Related mail from one other conversation, so a long thread cannot fill a group.
 const PER_THREAD = 3
 // A topic match must score at least this share of the best match's bm25 relevance.
@@ -310,9 +308,11 @@ export type AskScope = {
   open?: string | null
   search: string[]
   history: { question: string; cited: string[] }[]
-  // Characters of the total budget kept free for the open conversation's summary.
+  // Tokens of the total budget kept free for the open conversation's summary.
   reserve?: number
   // The budgets' multiple for the model's context window (`contextScale`), 1 by default.
+  tokenLimit?: number
+  threadOnly?: boolean
   scale?: number
 }
 
@@ -336,18 +336,21 @@ export function askContext(
   zone: string
 ) {
   const included = new Map<string, AskMail>()
-  const used = { messages: 0, characters: input.reserve ?? 0 }
+  const used = { messages: 0, tokens: input.reserve ?? 0 }
   const scale = input.scale ?? 1
-  const total = { messages: Math.round(TOTAL.messages * scale), characters: Math.round(TOTAL.characters * scale) }
-  const share = (reason: MailReason) => ({ messages: Math.round(GROUPS[reason].messages * scale), characters: Math.round(GROUPS[reason].characters * scale) })
+  const total = { messages: Math.round(TOTAL.messages * scale), tokens: input.tokenLimit ?? TOTAL.tokens }
+  const share = (reason: MailReason) => ({
+    messages: Math.round(GROUPS[reason].messages * scale),
+    tokens: Math.floor(total.tokens * (input.threadOnly ? 1 : GROUPS[reason].share))
+  })
   const groups = new Map<
     MailReason,
-    { messages: number; characters: number; threads: Map<string, number> }
+    { messages: number; tokens: number; threads: Map<string, number> }
   >()
   const add = (message: Message, reason: MailReason, limit = share(reason)) => {
     const group = groups.get(reason) ?? {
       messages: 0,
-      characters: 0,
+      tokens: 0,
       threads: new Map<string, number>()
     }
     groups.set(reason, group)
@@ -367,17 +370,17 @@ export function askContext(
       ...(message.cc ? { cc: message.cc.slice(0, 2000) } : {}),
       date: localStamp(message.date, zone),
       subject: message.subject.slice(0, 1000),
-      text: body(message, Math.round((reason === 'conversation' ? BODY.conversation : BODY.other) * scale)),
+      text: clipped(body(message, 50000), Math.floor(Math.min(limit.tokens * .65, total.tokens * (reason === 'conversation' ? .1 : .04)))),
       ...(files(message).length ? { attachments: files(message) } : {})
     }
-    const size = JSON.stringify(item).length + 1
-    if (used.characters + size > total.characters || group.characters + size > limit.characters)
+    const size = tokens(JSON.stringify(item)) + 1
+    if (used.tokens + size > total.tokens || group.tokens + size > limit.tokens)
       return false
     included.set(message.id, { message, reason, item })
     used.messages++
-    used.characters += size
+    used.tokens += size
     group.messages++
-    group.characters += size
+    group.tokens += size
     group.threads.set(message.threadId, (group.threads.get(message.threadId) ?? 0) + 1)
     return true
   }
@@ -394,7 +397,7 @@ export function askContext(
     : []
   for (const message of [...shown].reverse()) add(message, 'conversation')
 
-  for (const message of repo.messagesById(account.id, input.search))
+  for (const message of input.threadOnly ? [] : repo.messagesById(account.id, input.search))
     if (!junk(message)) add(message, 'search')
 
   // People of the open conversation other than the account's own sending addresses, the most
@@ -418,7 +421,7 @@ export function askContext(
       }
   const people = [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)!).slice(0, PEOPLE)
   const counted = new Map<string, number>()
-  for (const message of repo.mentioning(account.id, people, input.threadId, period, 120)) {
+  for (const message of input.threadOnly ? [] : repo.mentioning(account.id, people, input.threadId, period, 120)) {
     const mentioned = [message.from, message.to, message.cc]
       .flatMap(addresses)
       .map((value) => value.address)
@@ -431,7 +434,7 @@ export function askContext(
   // question, the chat's recent questions and the open conversation's subject.
   const cited = input.history.flatMap((turn) => turn.cited).reverse()
   for (const message of repo.messagesById(account.id, [...new Set(cited)].slice(0, 20)))
-    if (!junk(message)) add(message, 'topic')
+    if (!input.threadOnly && !junk(message)) add(message, 'topic')
   const terms = [
     ...new Set([
       ...salientTerms(question).slice(0, 8),
@@ -443,7 +446,7 @@ export function askContext(
     ])
   ].slice(0, TERMS)
   let matched = 0
-  if (terms.length) {
+  if (!input.threadOnly && terms.length) {
     const matches = repo.ranked(account.id, terms.map(ftsTerm).join(' OR '), period, 80)
     const best = matches[0]?.score ?? 0
     for (const { message, score } of matches)
@@ -453,7 +456,7 @@ export function askContext(
 
   // A question without a matching topic ("what came in yesterday?") reads the period's mail, or
   // the newest mail when nothing else applies; alone, it may use the whole budget.
-  if (!matched && (period || !included.size)) {
+  if (!input.threadOnly && !matched && (period || (!included.size && /\b(inbox|recent|latest|newest|unread|catch me up|anything new|what.s new|today|this week|updates)\b|gelen kutu|son (?:postalar|mesajlar)|bugün/iu.test(question)))) {
     const room = included.size ? share('recent') : total
     for (const message of repo.scopeMessages(
       account.id,
@@ -475,15 +478,15 @@ export function askContext(
       .sort((a, b) => counted.get(b)! - counted.get(a)!)
       .map((address) => (names.get(address) || address).slice(0, 200)),
     period,
-    // Characters of the total budget still free once the mail and the reserve are counted.
-    remaining: Math.max(0, total.characters - used.characters)
+    // Tokens of the total budget still free once the mail and the reserve are counted.
+    remaining: Math.max(0, total.tokens - used.tokens)
   }
 }
 
 // Summaries Volplane AI wrote earlier, sent with Ask AI's mail as their own group: the open
 // conversation's always when it fits the reserve, then those of other conversations already
 // included, within this share of what the mail left.
-export const SUMMARIES = { count: 6, characters: 8000, each: 3000 }
+export const SUMMARIES = { count: 6, tokens: 3000, each: 1000 }
 export type AskSummary = {
   record: AiTurnRecord
   item: { threadId: string; subject: string; onScreen: boolean; outdated: boolean; summary: string }
@@ -512,8 +515,8 @@ export function summaryItem(
       subject: record.source.subject.slice(0, 300),
       onScreen,
       outdated: current !== record.source.revision,
-      summary: text.length > SUMMARIES.each ? `${text.slice(0, SUMMARIES.each).trimEnd()} …` : text
+      summary: clipped(text, SUMMARIES.each)
     }
   }
 }
-export const summarySize = (summary: AskSummary) => JSON.stringify(summary.item).length + 1
+export const summarySize = (summary: AskSummary) => tokens(JSON.stringify(summary.item)) + 1

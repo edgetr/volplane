@@ -603,8 +603,10 @@ it('an Ask AI answer goes stale when any message it used changes', async () => {
   await service.stop()
 })
 
-it('a follow-up sends earlier turns as a multi-turn conversation in each provider shape, oldest dropped past the cap', async () => {
+it('a follow-up sends earlier turns as a multi-turn conversation in each provider shape, retaining compressible turns beyond the old character cap', async () => {
   const expected = [
+    { role: 'user', content: 'An old question' },
+    { role: 'assistant', content: 'x'.repeat(30000) },
     { role: 'user', content: 'Who sent the invoice?' },
     { role: 'assistant', content: 'Ali did [m:m3]' }
   ]
@@ -631,18 +633,17 @@ it('a follow-up sends earlier turns as a multi-turn conversation in each provide
     // Claude gets text as text blocks, and the end of the earlier turns as a cache breakpoint, the
     // next question's read point.
     if (provider === 'anthropic')
-      expect(sent.map((turn) => (turn.content as { cache_control?: unknown }[]).map((block) => !!block.cache_control))).toEqual([[false], [true], [false]])
+      expect(sent.map((turn) => (turn.content as { cache_control?: unknown }[]).map((block) => !!block.cache_control))).toEqual([[false], [false], [false], [true], [false]])
     const turns = sent.map((turn) => ({
       role: turn.role,
       content: typeof turn.content === 'string' ? turn.content : turn.content.map((block) => block.text).join('')
     }))
     // OpenRouter sends the instructions as its first, system message; the others send them apart.
     if (provider === 'openrouter') expect(turns.shift()).toMatchObject({ role: 'system' })
-    expect(turns.slice(0, 2)).toEqual(expected)
-    expect(turns).toHaveLength(3)
-    expect(turns[2]).toMatchObject({ role: 'user' })
-    expect(turns[2]!.content).toContain('When is the invoice due?')
-    expect(JSON.stringify(turns)).not.toContain('An old question')
+    expect(turns.slice(0, 4)).toEqual(expected)
+    expect(turns).toHaveLength(5)
+    expect(turns[4]).toMatchObject({ role: 'user' })
+    expect(turns[4]!.content).toContain('When is the invoice due?')
     await service.stop()
   }
 })

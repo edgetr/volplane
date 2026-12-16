@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { answerLinks, askHistory, citations, input, instructions } from '../src/main/ai/tasks'
+import { answerLinks, askHistory, chatRecall, citations, input, instructions } from '../src/main/ai/tasks'
 import { mailText, salientTerms } from '../src/main/ai/context'
 
 describe('AI task text', () => {
@@ -63,7 +63,13 @@ describe('AI task text', () => {
     expect(salientTerms('Geçen hafta Ayşe ile toplantı hakkında ne konuştuk?')).toEqual(['ayşe', 'toplantı', 'konuştuk'])
     expect(salientTerms('Re: Q3 budget, v2 (final)')).toEqual(['q3', 'budget', 'v2', 'final'])
   })
-  it('keeps the newest earlier turns within the cap and leaves out unanswered ones', () => {
+  it('distinguishes chat recall from a request to act on mail', () => {
+    expect(chatRecall('What was my first question?')).toBe(true)
+    expect(chatRecall('Search this chat for invoices and receipts')).toBe(true)
+    expect(chatRecall('Search this chat for “write a reply and send it”')).toBe(true)
+    expect(chatRecall('Search this chat for the invoice and forward it')).toBe(false)
+  })
+  it('keeps earlier turns in order and leaves out unanswered ones', () => {
     const turns = [
       { question: 'First', answer: 'a'.repeat(20), cited: [] },
       { question: 'Second', answer: '', cited: [] },
@@ -75,6 +81,5 @@ describe('AI task text', () => {
       { role: 'user', content: 'Third' },
       { role: 'assistant', content: 'b'.repeat(20) }
     ])
-    expect(askHistory(turns, 30).map((turn) => turn.content)).toEqual(['Third', 'b'.repeat(20)])
   })
 })

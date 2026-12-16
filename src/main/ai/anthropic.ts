@@ -242,6 +242,7 @@ export async function streamAnthropic(
         return false
     }
   }, paced)
+  const inputTokens = usage.input + usage.cacheWrite + usage.cacheRead
   traceAi({ provider: 'anthropic', operation: 'usage', responseId, usage })
   if (ended !== 'terminal') return { state: 'interrupted', responseId }
   if (stopReason === 'refusal') throw fault('Anthropic declined to answer this request.', 'refusal')
@@ -251,12 +252,13 @@ export async function streamAnthropic(
   if (stopReason === 'tool_use' && calls.list().length)
     return {
       state: 'completed',
+      ...(inputTokens ? { inputTokens } : {}),
       responseId,
       calls: calls.list(),
       // Claude refuses empty text blocks sent back.
       native: blocks.filter((block) => block && !(block.type === 'text' && !block.text))
     }
-  if (stopReason === 'end_turn' || stopReason === 'stop_sequence') return { state: 'completed', responseId }
+  if (stopReason === 'end_turn' || stopReason === 'stop_sequence') return { state: 'completed', ...(inputTokens ? { inputTokens } : {}), responseId }
   throw new Error('Conflicting stop reason')
 }
 // A tool call's input as the object Claude wrote; arguments that are not a JSON object go back as

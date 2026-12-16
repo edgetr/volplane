@@ -40,6 +40,13 @@ export function aiStore() {
     },
     aiTurns: (accountId: string, chatId: string, limit = 400) =>
       [...(find(accountId, chatId)?.turns ?? [])].sort((a, b) => a.completedAt - b.completedAt).slice(-limit),
+    saveAiMemory: (accountId: string, chatId: string, id: string, checkpoint: AiTurnRecord['checkpoint']) => {
+      const chat = find(accountId, chatId)
+      const turn = chat?.turns.find(value => value.id === id)
+      if (!turn || chat?.deleted) return false
+      turn.checkpoint = checkpoint
+      return true
+    },
     aiTurnsById: (accountId: string, chatId: string, ids: string[]) =>
       [...(find(accountId, chatId)?.turns ?? [])]
         .filter((turn) => ids.includes(turn.id))

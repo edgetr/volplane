@@ -3,9 +3,10 @@ import type { AiRequest } from '../shared/ai'
 
 // What a streaming request is doing, from main's progress fields: waiting for the provider,
 // thinking (the provider reported reasoning), writing (answer text arrived), or done.
-export type AiPhase = 'waiting' | 'thinking' | 'writing' | 'done'
+export type AiPhase = 'compacting' | 'waiting' | 'thinking' | 'writing' | 'done'
 export function aiPhase(request: AiRequest): AiPhase {
   if (request.state !== 'streaming') return 'done'
+  if (request.compacting) return 'compacting'
   if (request.text) return 'writing'
   if (request.thinkingStartedAt === undefined) return 'waiting'
   return request.thinkingEndedAt === undefined ? 'thinking' : 'writing'
@@ -33,11 +34,20 @@ export function Elapsed({ since, after = 0 }: { since: number; after?: number })
   return ms < after ? null : <span className="ai-elapsed">{elapsedLabel(ms)}</span>
 }
 
-function Spinner() {
+// shadcn AI Elements Trace composition. The icon and title are the only
+// moving parts. They use the real stream phase, never an elapsed-time guess.
+function TraceIcon({ phase }: { phase: AiPhase }) {
   return (
-    <svg className="ai-spinner" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-      <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.6" />
-      <path d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    <svg className="ai-trace-icon" data-phase={phase} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      {phase === 'compacting' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M3 3h10" /><path d="M2 8h12" /><path d="M3 13h10" />
+        </g>
+      ) : (
+        <g fill="currentColor">
+          <circle cx="3" cy="8" r="1.65" /><circle cx="8" cy="8" r="1.65" /><circle cx="13" cy="8" r="1.65" />
+        </g>
+      )}
     </svg>
   )
 }
@@ -109,7 +119,7 @@ export function AiActivity({
     started === undefined ? 0 : Math.max(1, Math.round(((request.thinkingEndedAt ?? started) - started) / 1000))
   const trace = started !== undefined && (
     <>
-      {thinking && <Spinner />}
+      {thinking && <TraceIcon phase={phase} />}
       {thinking ? <span className="ai-shimmer">Thinking</span> : <span>Thought for</span>}
       {thinking ? (
         <Elapsed since={started} after={1000} />
@@ -137,13 +147,20 @@ export function AiActivity({
             {trace}
           </span>
         ))}
+      {phase === 'compacting' && (
+        <span className="ai-activity" role="status">
+          <TraceIcon phase={phase} />
+          <span className="ai-shimmer">Compacting conversation…</span>
+          <Elapsed since={request.startedAt} after={1000} />
+        </span>
+      )}
       {(phase === 'waiting' || phase === 'writing') && (
         <span
           className="ai-activity"
           role="status"
           title={phase === 'waiting' && retrying ? (notice ?? undefined) : undefined}
         >
-          <Spinner />
+          <TraceIcon phase={phase} />
           <span className="ai-shimmer">
             {phase === 'writing' ? 'Writing…' : retrying ? 'Trying another free model' : <>Waiting for {model}</>}
           </span>

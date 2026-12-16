@@ -44,6 +44,7 @@ export const isImage = (file: AiFile) => file.mimeType.startsWith('image/')
 export const dataUrl = (file: AiFile) => `data:${file.mimeType};base64,${file.data}`
 // How a stream ended. `calls` holds the tool calls of a completed round that asked for tools.
 export type StreamOutcome = {
+  inputTokens?: number
   state: 'completed' | 'incomplete' | 'interrupted'
   responseId: string | null
   calls?: ToolCall[]

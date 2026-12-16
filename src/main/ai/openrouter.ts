@@ -207,6 +207,7 @@ export async function streamOpenRouter(
       throw fault('This model cannot use tools.', 'tools_unsupported')
     throw providerError('openrouter', response.status, body, null)
   }
+  let inputTokens: number | undefined
   let written = 0,
     responseId: string | null = null,
     finish: string | null = null,
@@ -218,6 +219,8 @@ export async function streamOpenRouter(
   const ended = await readEventStream(response, signal, (data) => {
     if (data === '[DONE]') return finish !== null
     const body = parseEvent(data)
+    const used = (body.usage as { prompt_tokens?: number } | undefined)?.prompt_tokens
+    if (typeof used === 'number' && Number.isSafeInteger(used) && used > 0) inputTokens = used
     if (body.error && typeof body.error === 'object') {
       const error = body.error as Record<string, unknown>
       throw providerError('openrouter', typeof error.code === 'number' ? error.code : 200, { error }, null)
@@ -284,12 +287,13 @@ export async function streamOpenRouter(
   if (['tool_calls', 'tool_use', 'stop', 'end_turn'].includes(finish) && calls.list().length)
     return {
       state: 'completed',
+      ...(inputTokens ? { inputTokens } : {}),
       responseId,
       routed,
       calls: calls.list(),
       ...(details.length ? { native: details } : {})
     }
-  if (finish === 'stop' || finish === 'end_turn') return { state: 'completed', responseId, routed }
+  if (finish === 'stop' || finish === 'end_turn') return { state: 'completed', ...(inputTokens ? { inputTokens } : {}), responseId, routed }
   if (finish === 'length') return { state: 'incomplete', responseId, routed }
   if (finish === 'error') throw fault('OpenRouter reported an error while streaming.', 'stream_error', 'retry')
   throw fault('OpenRouter stopped the response before it finished.', `finish_${finish}`.slice(0, 100))

@@ -1,3 +1,4 @@
+import { tokens } from '../src/main/ai/budget'
 import { sharedKeys } from './ai-bridge-stub'
 import { asEarlierBuild } from './earlier-build'
 import assert from 'node:assert/strict'
@@ -205,14 +206,14 @@ function askRetrieval() {
   const kept = planning.mail.filter((value) => value.reason === 'conversation')
   assert.equal(kept.length <= 20 && kept.length >= 4, true)
   assert.equal(kept.at(-1)!.message.id, long.at(-1)!.id)
-  assert.ok(kept.every((value) => value.item.text.length <= 4002))
-  assert.ok(kept[0]!.item.text.endsWith(' …'))
+  assert.ok(kept.every((value) => tokens(value.item.text) <= 2305))
+  assert.ok(kept.some(value => value.item.text.length > 4002))
   const perThread = new Map<string, number>()
   for (const value of planning.mail.filter((value) => value.reason === 'topic'))
     perThread.set(value.message.threadId, (perThread.get(value.message.threadId) ?? 0) + 1)
   assert.ok([...perThread.values()].every((count) => count <= 3))
   assert.ok(planning.mail.length <= 40)
-  assert.ok(planning.mail.reduce((sum, value) => sum + JSON.stringify(value.item).length + 1, 0) <= 60000)
+  assert.ok(planning.mail.reduce((sum, value) => sum + tokens(JSON.stringify(value.item)) + 1, 0) <= 23040)
 
   // The active search comes before related mail; an earlier answer's source is kept for a
   // follow-up and appears once, under its first reason.
@@ -541,6 +542,11 @@ function storedChats() {
     cache.aiTurnsById(owner.id, long, [turns.at(-1)!.id, turns[0]!.id, summary.id]).map((value) => value.id),
     [summary.id, turns.at(-1)!.id]
   )
+  const memory = { count: 3, hash: 'a'.repeat(64), text: 'A compacted decision' }
+  assert.equal(cache.saveAiMemory(owner.id, long, kept.at(-1)!.id, memory), true)
+  assert.equal(cache.saveAiMemory(owner.id, randomUUID(), kept.at(-1)!.id, memory), false)
+  assert.equal(cache.saveAiMemory(randomUUID(), long, kept.at(-1)!.id, memory), false)
+  assert.deepEqual(cache.aiTurns(owner.id, long, 1)[0], { ...kept.at(-1), checkpoint: memory })
   // A conversation removed from the cache takes its summary along.
   cache.commit(owner.id, [], ['c1'], state)
   assert.equal(cache.aiSummary(owner.id, 'c1'), null)

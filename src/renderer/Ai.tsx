@@ -1,4 +1,5 @@
 import {
+  useId,
   useEffect,
   useRef,
   useState,
@@ -483,26 +484,26 @@ export function useAskChat({
   useEffect(() => end, [])
   // Asks with the earlier turns' completed answers as the conversation so far, a summary the chat
   // starts with always first; Retry asks the last question again in place.
-  const ask = async (text: string, earlier: number, senderAccountId = sender.selected) => {
+  const ask = async (text: string, earlier: number, senderAccountId = sender.selected, compact = false) => {
     if (!accountId || pending || live) return false
     const asked = session.current
     setError(null)
     setPending(true)
-    if (earlier >= turns.length) setAsking(text)
+    if (!compact && earlier >= turns.length) setAsking(text)
     try {
       const done = turns
         .slice(0, earlier)
-        .filter((turn) => turn.request.state === 'completed' && turn.request.text.trim())
+        .filter((turn) => !turn.manual && turn.request.state === 'completed' && (turn.request.text.trim() || turn.request.events?.some(event => event.type === 'proposal')))
       const first = [...new Set([...(lead ? [lead] : []), ...done.filter((turn) => turn.summary).map((turn) => turn.request.id)])]
       const answers = done.filter((turn) => !turn.summary)
       const history = [
         ...first,
-        ...answers.slice(Math.max(0, answers.length - (10 - first.length))).map((turn) => turn.request.id)
+        ...answers.slice(Math.max(0, answers.length - (400 - first.length))).map((turn) => turn.request.id)
       ]
       const request = await generate(ai, {
         task: 'ask',
         prompt: text,
-        ask: { accountId, senderAccountId, threadId, search, chat: chat.current.id, history, ...(view ? { view } : {}) }
+        ask: { accountId, senderAccountId, threadId, search, chat: chat.current.id, history, ...(compact ? { compact: true } : {}), ...(view ? { view } : {}) }
       })
       if (!request) return false
       if (asked !== session.current) {
@@ -513,7 +514,7 @@ export function useAskChat({
             .catch(() => {})
         return false
       }
-      setTurns((previous) => [...previous.slice(0, earlier), { question: text, request }])
+      setTurns((previous) => [...previous.slice(0, earlier), { question: text, request, manual: compact }])
       return true
     } catch (e) {
       if (asked === session.current) setError(errorMessage(e))
@@ -586,6 +587,7 @@ export function useAskChat({
     ask,
     submit,
     askNext,
+    compact: () => ask('Compact conversation', turns.length, null, true),
     reset,
     end,
     unqueue,
@@ -614,7 +616,13 @@ export function AskTurns({
   return (
     <>
       {chat.turns.map((turn, index) =>
-        !summaries && turn.summary ? null : (
+        !summaries && turn.summary ? null : turn.manual ? (
+          <div key={turn.request.id} className="ask-turn">
+            {turn.request.state === 'completed'
+              ? <p className="ask-coverage" role="status">Compacted {turn.request.compacted} earlier {turn.request.compacted === 1 ? 'turn' : 'turns'}</p>
+              : <AiMeta ai={ai} request={turn.request} />}
+          </div>
+        ) : (
           <AskAnswer
             key={turn.request.id}
             ai={ai}
@@ -646,6 +654,45 @@ export function AskTurns({
   )
 }
 
+// Adapted from shadcn AI Elements Context. The last measured prompt is
+// distinct from a local estimate, especially after a model switch.
+function ChatContext({ chat }: { chat: AskChat }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const usage = chat.turns.findLast(turn => turn.request.contextUsage)?.request.contextUsage
+  const notes = [...new Set(chat.turns.flatMap(turn => turn.request.memory ? [turn.request.memory] : []))]
+  const ready = chat.turns.filter(turn => !turn.manual && turn.request.state === 'completed').length > 1
+  if (!usage && !notes.length && !ready) return null
+  const percent = usage ? Math.min(100, Math.ceil(100 * usage.input / usage.window)) : null
+  return (
+    <div className="chat-context" onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        event.stopPropagation()
+        event.preventDefault()
+        event.currentTarget.querySelector('button')?.focus()
+        setOpen(false)
+      }
+    }}>
+      <button type="button" className="context-trigger" aria-expanded={open} aria-controls={id}
+        onClick={() => setOpen(value => !value)}>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" opacity=".22" strokeWidth="2" />
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" pathLength="100"
+            strokeDasharray={String(percent ?? 0) + ' 100'} transform="rotate(-90 8 8)" />
+        </svg>
+        {percent !== null ? (usage?.measured ? '' : '≈') + percent + '% context' : 'Conversation memory'}
+      </button>
+      {open && <div id={id} className="context-details">
+        {usage && <div>{usage.measured ? 'Last input' : 'Estimated input'} {usage.input.toLocaleString()} of {usage.window.toLocaleString()} tokens</div>}
+        {!!usage?.outside && <div>{usage.outside} earlier turns outside this prompt</div>}
+        {!!notes.length && <details><summary>View memory</summary>{notes.map((text, i) => <p key={i}>{text}</p>)}</details>}
+        <button type="button" className="context-compact" disabled={!ready || !chat.idle}
+          onClick={() => { setOpen(false); void chat.compact() }}>Compact conversation</button>
+      </div>}
+    </div>
+  )
+}
+
 // The question field: Enter asks, or queues behind the answer being written.
 export function AskForm({
   chat,
@@ -672,6 +719,7 @@ export function AskForm({
 }) {
   return (
     <div className="ask-compose">
+    <ChatContext key={chat.chat.current.id} chat={chat} />
     {chat.sender.accounts.length > 1 && <div className="ai-sender-row"><span>From</span><SenderPicker above accounts={chat.sender.accounts} value={chat.sender.selected} onChange={chat.sender.choose} disabled={disabled || chat.queued !== null} /></div>}
     <form
       className={`ask-form ${className}`}
@@ -1082,7 +1130,7 @@ export function coverage(source: AiSource | null) {
 }
 
 // A turn of a chat; a summary that starts one shows as the summary instead of a question.
-type AskTurn = { question: string; request: AiRequest; summary?: boolean }
+type AskTurn = { manual?: boolean; question: string; request: AiRequest; summary?: boolean }
 // The answer as it streams, without the <next> block it may end with (or the start of its tag).
 const streamingText = (text: string) => splitNext(text).text.replace(/<(?:n(?:e(?:x(?:t)?)?)?)?$/i, '')
 
@@ -1135,6 +1183,7 @@ function AskAnswer({
         <p className="ask-question">{turn.question}</p>
       )}
       <div className="ask-answer" aria-busy={streaming}>
+        {request.compacted && <p className="ask-coverage">Compacted {request.compacted} earlier {request.compacted === 1 ? 'turn' : 'turns'}</p>}
         {line && <p className="ask-coverage">{line}</p>}
         {omitted > 0 && (
           <p className="ask-coverage">
@@ -1145,7 +1194,7 @@ function AskAnswer({
         <ToolLines events={request.events} streaming={streaming} />
         {/* As in the summary card, the skeleton stands in only until the first reasoning or text. */}
         {streaming && !text.trim() ? (
-          request.thinkingStartedAt === undefined && <AiSkeleton />
+          !request.compacting && request.thinkingStartedAt === undefined && <AiSkeleton />
         ) : text.trim() ? (
           <div
             className={

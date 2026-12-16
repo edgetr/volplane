@@ -1218,6 +1218,13 @@ export class MailRepository {
         .all(accountId, chatId, ...ids) as { data: string }[]
     )
   }
+  // Patch only the checkpoint so concurrent approval edits survive.
+  saveAiMemory(accountId: string, chatId: string, id: string, checkpoint: NonNullable<AiTurnRecord['checkpoint']>) {
+    if (this.aiChat(accountId, chatId)?.deleted !== false) return false
+    return this.db.prepare(
+      "UPDATE ai_turns SET data=json_set(data,'$.checkpoint',json(?)) WHERE account_id=? AND chat_id=? AND id=?"
+    ).run(JSON.stringify(checkpoint), accountId, chatId, id).changes === 1
+  }
   private turnRows(rows: { data: string }[]) {
     return rows.flatMap((row) => {
       const parsed = AiTurnRecord.safeParse(JSON.parse(row.data))

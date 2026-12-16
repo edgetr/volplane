@@ -106,7 +106,8 @@ export async function chatGptModels(token: string, request: AiFetch, signal: Abo
           z.object({
             slug: z.string().min(1).max(200),
             display_name: z.string().max(200).nullish(),
-            visibility: z.string().max(40).nullish()
+            visibility: z.string().max(40).nullish(),
+            context_window: z.number().int().positive().nullish()
           })
         )
         .max(2000)
@@ -118,7 +119,7 @@ export async function chatGptModels(token: string, request: AiFetch, signal: Abo
     .slice(0, 500)
     .map((model) => {
       const reasoning = openAiReasoning(model.slug)
-      return { slug: model.slug, name: model.display_name?.trim() || model.slug, ...(reasoning ? { reasoning } : {}) }
+      return { slug: model.slug, name: model.display_name?.trim() || model.slug, ...(model.context_window ? { context: model.context_window } : {}), ...(reasoning ? { reasoning } : {}) }
     })
 }
 // ChatGPT takes function tools grouped in a namespace; its calls name the function and, apart, the
@@ -276,7 +277,9 @@ export async function streamResponse(
       if (body.type === 'response.completed' && result.status !== 'completed')
         throw new Error('Conflicting response status')
       const listed = calls.list()
+      const inputTokens = (result.usage as {input_tokens?: number} | undefined)?.input_tokens
       outcome = {
+        ...(typeof inputTokens === 'number' && Number.isSafeInteger(inputTokens) && inputTokens > 0 ? { inputTokens } : {}),
         state: body.type === 'response.completed' ? 'completed' : 'incomplete',
         responseId: result.id,
         calls: listed,

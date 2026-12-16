@@ -223,7 +223,8 @@ export const AskInput = z
     chat: z.string().uuid(),
     // Earlier answered turns of this chat, by request ID. A chat that continues a summary starts
     // with the summary's request ID.
-    history: z.array(z.string().uuid()).max(20),
+    history: z.array(z.string().uuid()).max(400),
+    compact: z.boolean().optional(),
     view: AskView.optional()
   })
   .strict()
@@ -503,6 +504,13 @@ export function splitNext(text: string): { text: string; next: string[] } {
     .filter((line) => line && line.length <= 80 && !/[@<>]|https?:|www\./i.test(line) && !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(line))
   return { text: text.slice(0, start).trimEnd(), next: [...new Set(next)].slice(0, NEXT_STEPS) }
 }
+const ContextUsage = z.object({
+  input: z.number().int().nonnegative(), window: z.number().int().positive(),
+  measured: z.boolean(), outside: z.number().int().nonnegative()
+}).strict()
+const Checkpoint = z.object({
+  count: z.number().int().min(1).max(400), hash: z.string().length(64), text: z.string().min(1).max(12000)
+}).strict()
 export const AiRequest = z
   .object({
     accountId: Id.optional(),
@@ -542,12 +550,16 @@ export const AiRequest = z
     attempt: z.number().int().min(1).max(10).optional(),
     // Earlier Ask AI turns left out of this request because their mail changed, is gone or
     // moved to Trash or Spam.
-    omitted: z.array(z.string().uuid()).max(20).optional(),
+    omitted: z.array(z.string().uuid()).max(400).optional(),
     // Ask AI's tool calls and proposals so far, in order.
     events: z.array(AiEvent).max(80).optional(),
     // Whether Volplane AI could use tools on this request; unavailable when the model takes none.
     tools: z.enum(['on', 'unavailable']).optional(),
+    contextUsage: ContextUsage.optional(),
     senderClarification: z.boolean().optional(),
+    compacting: z.boolean().optional(),
+    compacted: z.number().int().positive().optional(),
+    memory: z.string().max(12000).optional(),
     // Follow-ups the answer suggests, offered under the newest answer; asked only on a click.
     next: NextSteps.optional()
   })
@@ -575,10 +587,13 @@ export const AiTurnRecord = z
     // result stated about it, and the drafts and timers results showed (`Dependencies` in
     // src/main/ai/context.ts).
     depends: z.array(z.tuple([Id, z.string().min(1).max(2000)])).max(800),
-    omitted: z.array(z.string().uuid()).max(20),
+    checkpoint: Checkpoint.optional(),
+    compacted: z.number().int().positive().optional(),
+    omitted: z.array(z.string().uuid()).max(400),
     // The tool calls made while answering and the proposals among them, in order, with each
     // proposal's state and outcome.
     events: z.array(AiEvent).max(80).optional(),
+    contextUsage: ContextUsage.optional(),
     senderClarification: z.boolean().optional(),
     next: NextSteps.optional()
   })
