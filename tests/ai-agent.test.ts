@@ -175,6 +175,7 @@ function cache() {
 
 type Step = {
   text?: string
+  inputTokens?: number
   calls?: { name: string; args: unknown }[]
   status?: number
   error?: string
@@ -238,6 +239,7 @@ function router(steps: Step[]) {
         })
       ),
       chunk({}, step.calls?.length ? 'tool_calls' : 'stop'),
+      ...(step.inputTokens ? [JSON.stringify({ choices: [], usage: { prompt_tokens: step.inputTokens } })] : []),
       '[DONE]'
     ])
   }) as unknown as AiFetch
@@ -791,6 +793,30 @@ it('every round and the next question send the same tools and instructions, byte
   expect(JSON.stringify((bodies[0]!.messages as unknown[])[1])).toMatch(/20\d\d-\d\d-\d\d/)
   // The second round repeats the first round's question as it was sent.
   expect(JSON.stringify((bodies[1]!.messages as unknown[]).slice(0, 2))).toBe(JSON.stringify(bodies[0]!.messages))
+  await service.stop()
+})
+
+it.each([
+  { measured: 111000, text: '', state: 'completed' },
+  { measured: 108500, text: 'Checking the conversation. '.repeat(110), state: 'completed' },
+  { measured: 127995, text: '', state: 'failed' }
+])('reserves a final answer after provider usage of $measured tokens', async ({ measured, text, state }) => {
+  const { service, bodies } = await harness([
+    { inputTokens: measured, text, calls: [{ name: 'read_thread', args: { thread_id: 't1' } }] },
+    { text: 'The budget needs checking.' }
+  ])
+  service.generate(ask('Check the open thread'))
+  const result = await settle(service)
+  expect(result.state).toBe(state)
+  if (state === 'completed') {
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]!.tool_choice).toBe('none')
+    expect(toolMessages(bodies[1]!)[0]!.content).toContain('Can you check the budget?')
+    expect(result.text).toContain('The budget needs checking.')
+  } else {
+    expect(result.error?.code).toBe('context_full')
+    expect(bodies).toHaveLength(1)
+  }
   await service.stop()
 })
 
@@ -2687,6 +2713,11 @@ it('compacts only completed originals and lets the next request search them with
   expect(final.citations?.links).toEqual([])
   expect(mail.queueSend).not.toHaveBeenCalled()
   expect(cached.repo.aiTurns(ACCOUNT, CHAT)[0]?.answer).toContain('AzureMoon')
+  // One new answer makes the previously newest, verbatim turn eligible.
+  service.generate({ ...input, ask: { ...input.ask, compact: true, history: [...history, final.id] } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 1, moreToCompact: false })
+  expect(JSON.stringify(bodies[5])).toContain('Recent wording')
+  expect(JSON.stringify(bodies[5])).not.toContain('AzureMoon')
   await service.stop()
 })
 

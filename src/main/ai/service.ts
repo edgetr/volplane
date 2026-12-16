@@ -2473,7 +2473,8 @@ export class AiService {
               const prompt = promptFor()
               if (asked) {
                 const size = tools === initialTools ? initialSize : estimated()
-                if (size > limits.input) throw fault('This request exceeds the model’s context. Try a narrower request or a larger model.', 'context_full')
+                const ceiling = round > 0 && last ? limits.finalInput : limits.input
+                if (size > ceiling) throw fault('This request exceeds the model’s context. Try a narrower request or a larger model.', 'context_full')
                 current.contextUsage = { input: size, window: limits.window, measured: false, outside }
               }
               const secret = await this.secret(provider, profile, record, run)
@@ -2584,20 +2585,27 @@ export class AiService {
           const results: { id: string; name: string; content: string; files?: AiFile[] }[] = []
           // Binary inputs have their own byte caps. They also share the
           // remaining prompt space with text results and later tool calls.
-          let inputLeft = limits.input - estimated() - 8
-          let roomLeft = available
+          const withCalls = estimated() + 8
+          // The provider's count and the assistant's tool calls are known only
+          // now. If they consumed the regular budget, let this set of results
+          // use the final-answer allowance. The next round then forbids tools.
+          const remaining = limits.input - withCalls
+          let inputLeft = remaining < RESULT_ROOM.reserve + RESULT_ROOM.least
+            ? limits.finalInput - withCalls : remaining
+          let roomLeft = limits.tool - resultSize
           for (const [index, call] of calls.entries()) {
             if (run.aborted || !stillLive()) throw fault('The request was cancelled.', 'cancelled')
             // What this result may use: its own limit, within what all results may still use once
             // the calls after it have room for a note each. Notes and cut markers count too. Files a
             // tool read go along whole, within what the request may send of them (`reads`).
-            const room = Math.min(Math.floor(limits.tool / 3), Math.min(roomLeft, inputLeft) - (calls.length - index - 1) * RESULT_ROOM.note)
+            const reserved = (calls.length - index - 1) * RESULT_ROOM.note
+            const room = Math.min(Math.floor(limits.tool / 3), Math.min(roomLeft, inputLeft) - reserved - 16)
             let content: string
             let files: AiFile[] | undefined
             if (index >= AGENT.calls) content = RESULT_NOTES.calls
             else if (room < RESULT_ROOM.least) content = RESULT_NOTES.full
             else {
-              const fileRoom = inputLeft - (calls.length - index - 1) * RESULT_ROOM.note
+              const fileRoom = inputLeft - reserved
               const answered = await this.callTool(call, scope, current, fileRoom)
               content = fitResult(answered.content, room)
               files = answered.files

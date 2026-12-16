@@ -19,13 +19,16 @@ export function clipped(text: string, limit: number) {
 
 export function budget(provider: AiProvider, model?: AiModel) {
   const window = model?.context ?? (provider === 'anthropic' ? 200000 : 128000)
-  // Leave at least 15% for output, provider overhead and reasoning. Start
+  // Normally reserve 15% for output, provider overhead and reasoning. Start
   // compaction earlier so tool calls have space even in a small window.
   // A very large advertised window shouldn't turn each follow-up into a
   // million-token request. Keep the actual window for the meter and input check.
   const working = Math.min(window, 256000)
   return {
     window, input: Math.floor(window * .85), compact: Math.floor(working * .75),
+    // A provider count or a large assistant turn can use part of the reserve.
+    // A final answer with tools disabled still needs room for output.
+    finalInput: window - Math.min(8192, Math.ceil(window * .1)),
     batch: Math.floor(working * .6), mail: Math.floor(working * .18), tool: Math.floor(working * .15)
   }
 }
