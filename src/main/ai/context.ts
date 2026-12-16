@@ -4,7 +4,7 @@ import { heavyForParser, htmlText } from '../mail/html-tags'
 import { createHash } from 'node:crypto'
 import type { MailRepository } from '../../data/repository'
 import type { Message } from '../../shared/contracts'
-import type { AiReason, AiTurnRecord } from '../../shared/ai'
+import { MAX_TURN_DEPENDENCIES, type AiReason, type AiTurnRecord } from '../../shared/ai'
 import { askPeriod, type Period } from '../../shared/calendar'
 import { parseDraftAddresses, type DraftView } from '../../shared/drafts'
 import { wallTime, type Schedule } from '../../shared/schedules'
@@ -143,6 +143,7 @@ export function addDependencies(
     merged.set(key, factText(joined))
   }
   const added = [...merged.keys()].filter((key) => !depends.has(key))
+  if (depends.size + added.length > MAX_TURN_DEPENDENCIES) return false
   if (counted(depends.keys()) + counted(added) > cap) return false
   for (const [key, value] of merged) depends.set(key, value)
   return true
@@ -354,7 +355,9 @@ export function askContext(
       threads: new Map<string, number>()
     }
     groups.set(reason, group)
+    const remaining = Math.min(total.tokens - used.tokens, limit.tokens - group.tokens)
     if (
+      remaining <= 0 ||
       included.has(message.id) ||
       used.messages >= total.messages ||
       group.messages >= limit.messages
@@ -362,6 +365,7 @@ export function askContext(
       return false
     if (reason !== 'conversation' && (group.threads.get(message.threadId) ?? 0) >= PER_THREAD)
       return false
+    const bodyLimit = Math.floor(Math.min(remaining, limit.tokens * .65, total.tokens * (reason === 'conversation' ? .1 : .04)))
     const item = {
       id: message.id,
       threadId: message.threadId,
@@ -370,7 +374,7 @@ export function askContext(
       ...(message.cc ? { cc: message.cc.slice(0, 2000) } : {}),
       date: localStamp(message.date, zone),
       subject: message.subject.slice(0, 1000),
-      text: clipped(body(message, 50000), Math.floor(Math.min(limit.tokens * .65, total.tokens * (reason === 'conversation' ? .1 : .04)))),
+      text: clipped(body(message, Math.min(50000, Math.max(1000, bodyLimit * 6))), bodyLimit),
       ...(files(message).length ? { attachments: files(message) } : {})
     }
     const size = tokens(JSON.stringify(item)) + 1

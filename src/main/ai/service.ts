@@ -1,5 +1,5 @@
-import { budget, clipped, fileTokens, promptTokens, tokens } from './budget'
-import { COMPACT_INSTRUCTIONS, compactInput, fingerprint, planHistory, searchHistory } from './memory'
+import { budget, clipped, fileTokens, promptTokens, tokens, turnTokens } from './budget'
+import { COMPACT_INSTRUCTIONS, checkpointGroup, compactInput, fingerprint, planHistory, searchHistory } from './memory'
 import { settleNamed } from '../shutdown'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -142,7 +142,7 @@ function meta(message: ReturnType<typeof mailText>) {
   }
 }
 // A stored turn as the renderer shows it: a completed request.
-function turnRequest(turn: AiTurnRecord): AiRequest {
+function turnRequest(turn: AiTurnRecord, showNote: boolean): AiRequest {
   return {
     accountId: turn.source.accountId,
     id: turn.id,
@@ -163,7 +163,7 @@ function turnRequest(turn: AiTurnRecord): AiRequest {
     startedAt: turn.startedAt,
     completedAt: turn.completedAt,
     ...(turn.contextUsage ? { contextUsage: turn.contextUsage } : {}),
-    ...(turn.checkpoint ? { memory: turn.checkpoint.text } : {}),
+    ...(showNote && turn.checkpoint ? { memory: turn.checkpoint.text, memoryCount: turn.checkpoint.count } : {}),
     ...(turn.compacted ? { compacted: turn.compacted } : {}),
     ...(turn.omitted.length ? { omitted: turn.omitted } : {}),
     ...(turn.events?.length ? { events: turn.events } : {}),
@@ -1734,7 +1734,7 @@ export class AiService {
     if (account?.id !== input.accountId)
       throw new AppError('unauthorized', 'Select mail from a connected account.')
     const { turns, omitted, chat } = this.askTurns(input)
-    const chatOnly = !input.compact && chatRecall(question)
+    const chatOnly = !input.compact && chatRecall(question, turns.length > 0)
     if (greetingOnly(question) || appHelp(question) || input.compact || chatOnly) {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
       return {
@@ -1821,7 +1821,6 @@ export class AiService {
       known.threads.add(message.threadId)
     }
     if (input.threadId && this.repo.hasThread(input.accountId, input.threadId)) known.threads.add(input.threadId)
-    for (const turn of turns) remember(known, turn)
     return {
       social: false, chatOnly, turns,
       known,
@@ -1853,7 +1852,7 @@ export class AiService {
       // Earlier AI text sent inside the mail (the summaries' lines), whose addresses are not the
       // mail's, and the links those summaries and the chat's earlier answers were allowed to open.
       earlier: summaries.map((value) => JSON.stringify(value.item)),
-      links: [...summaries.map((value) => value.record), ...turns].flatMap((turn) => turn.citations.links ?? [])
+      links: summaries.flatMap(value => value.record.citations.links ?? [])
     }
   }
   // A follow-up's earlier turns, from the stored chat. An ID that is not a completed turn of this
@@ -1880,21 +1879,27 @@ export class AiService {
     const missing = input.history.filter((id) => !turns.some((turn) => turn.id === id))
     const kind = stored?.kind ?? (lead ? 'summary' : 'ask')
     const threadId = kind === 'summary' ? (stored ? stored.threadId : input.threadId) : null
-    const eligible = askEligible(this.repo, input.accountId, input.threadId)
-    const kept: AiTurnRecord[] = [],
-      omitted: string[] = [...missing]
-    const current = this.records(input.accountId)
-    // Only reuse checks across this synchronous snapshot. Each async boundary
-    // revalidates all dependencies, including the ones inherited from memory.
-    const verified: Dependencies = new Map()
+    const current = this.turnValidator(input.accountId, input.threadId)
+    const kept: AiTurnRecord[] = []
+    const omitted = [...missing]
     for (const turn of turns) {
-      const unchecked = new Map(turn.depends.filter(([id, revision]) => verified.get(id) !== revision))
-      if (!unchecked.size || dependenciesCurrent(this.repo, input.accountId, unchecked, eligible, current)) {
-        kept.push(turn)
-        for (const [id, revision] of unchecked) verified.set(id, revision)
-      } else omitted.push(turn.id)
+      if (current(turn)) kept.push(turn)
+      else omitted.push(turn.id)
     }
     return { turns: kept, omitted, chat: { id: input.chat, kind, threadId, lead, stored: !!stored } }
+  }
+  // Reuse checks within one synchronous snapshot only. Create a new validator
+  // after an await, including when a tool recovers an omitted history block.
+  private turnValidator(accountId: string, open: string | null) {
+    const eligible = askEligible(this.repo, accountId, open)
+    const records = this.records(accountId)
+    const verified: Dependencies = new Map()
+    return (turn: AiTurnRecord) => {
+      const unchecked = new Map(turn.depends.filter(([id, revision]) => verified.get(id) !== revision))
+      if (unchecked.size && !dependenciesCurrent(this.repo, accountId, unchecked, eligible, records)) return false
+      for (const [id, revision] of unchecked) verified.set(id, revision)
+      return true
+    }
   }
   // The drafts and timers a dependency set may hold, as the mail service has them now; without it
   // none is current.
@@ -1971,6 +1976,8 @@ export class AiService {
     }
   }
   private chatView(accountId: string, item: AiChatItem): AiChatView {
+    const turns = this.repo.aiTurns(accountId, item.id)
+    const valid = this.turnValidator(accountId, null)
     return {
       id: item.id,
       kind: item.kind,
@@ -1978,9 +1985,10 @@ export class AiService {
       title: item.title,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
-      turns: this.repo
-        .aiTurns(accountId, item.id)
-        .map((turn) => ({ question: turn.question, summary: turn.kind === 'summary', request: turnRequest(turn) }))
+      turns: turns.map((turn, index) => ({
+        question: turn.question, summary: turn.kind === 'summary',
+        request: turnRequest(turn, !!checkpointGroup(turns, index + 1)?.every(valid))
+      }))
     }
   }
   private connected(accountId: string) {
@@ -2320,11 +2328,14 @@ export class AiService {
                 chatOnly: asked.chatOnly,
                 guide: writing ? undefined : guideForSender,
                 history: args => {
-                  if (this.repo.aiChat(accountId, asked.chat.id)?.deleted !== false) return []
-                  const matches = searchHistory(asked.turns, args)
+                  if (asked.chat.stored && this.repo.aiChat(accountId, asked.chat.id)?.deleted !== false) return []
+                  const currentTurn = this.turnValidator(accountId, input.ask!.threadId)
+                  const matches = searchHistory(asked.turns, asked.zone, args)
                   return matches.filter(match => {
                     const turn = asked.turns.find(value => value.id === match.id)!
-                    return addDependencies(asked.depends, turn.depends, AiService.DEPENDENCIES)
+                    if (!currentTurn(turn) || !addDependencies(asked.depends, turn.depends, AiService.DEPENDENCIES)) return false
+                    remember(asked.known, turn)
+                    return true
                   })
                 },
                 pages: new Map(),
@@ -2369,15 +2380,14 @@ export class AiService {
             ? '\nVolplane has pinned the sending account locally. Do not ask for a sender address.' + (writing ? ' Sender: ' + JSON.stringify({ label: sender.label || sender.email, address: sender.email }) : '')
             : '\nNo sending account selected. For outbound mail ask exactly: ' + SENDER_QUESTION : '') +
           (scope?.agents && tools ? '\n' + CODING : '')
-        const estimated = () => promptTokens(promptFor(), conversation, tools ? toolSpecs(scope) : undefined)
+        let measured: { input: number; length: number } | undefined
+        const estimated = () => measured
+          ? measured.input + turnTokens(conversation.slice(measured.length))
+          : promptTokens(promptFor(), conversation, tools ? toolSpecs(scope) : undefined)
         let outside = 0
         if (asked && (!asked.social || manual)) {
           const room = Math.max(0, limits.compact - estimated())
-          const admitted: AiTurnRecord[] = []
-          for (const turn of [...asked.turns].reverse()) {
-            if (addDependencies(asked.depends, turn.depends, AiService.DEPENDENCIES)) admitted.unshift(turn)
-          }
-          const plan = planHistory(admitted, asked.zone, room, manual, limits.batch)
+          const plan = planHistory(asked.turns, asked.zone, room, manual, limits.batch)
           let summary: string | undefined
           if (plan.group.length && asked.chat.stored) {
             const batch = compactInput(plan.group, asked.zone)
@@ -2385,9 +2395,12 @@ export class AiService {
               current.compacting = true
               this.emit()
               const hash = fingerprint(plan.group)
+              const groupCurrent = () => valid() &&
+                plan.group.every(this.turnValidator(accountId, input.ask!.threadId)) &&
+                fingerprint(this.repo.aiTurnsById(accountId, asked.chat.id, plan.group.map(t => t.id))) === hash
               const secret = await this.secret(provider, profile, record, run)
               run.throwIfAborted()
-              if (!valid()) { current.state = 'stale'; return }
+              if (!groupCurrent()) { current.state = 'stale'; return }
               try {
                 let note = ''
                 const compacted = await adapter.stream(secret, model, models, 'default', COMPACT_INSTRUCTIONS,
@@ -2400,7 +2413,7 @@ export class AiService {
                   }, this.request)
                 if (compacted.responseId) generations.push(compacted.responseId)
                 run.throwIfAborted()
-                if (!valid() || fingerprint(this.repo.aiTurnsById(accountId, asked.chat.id, plan.group.map(t => t.id))) !== hash) {
+                if (!groupCurrent()) {
                   current.state = 'stale'
                   return
                 }
@@ -2411,6 +2424,7 @@ export class AiService {
                 summary = note.trim()
                 current.compacted = plan.group.length
                 current.memory = summary
+                if (manual) current.moreToCompact = plan.more
               } catch (error) {
                 // A failed automatic handover must not lock the chat. Continue
                 // with the originals that fit, after checking the source again.
@@ -2424,8 +2438,18 @@ export class AiService {
               }
             }
           }
-          const assembled = plan.assemble(summary)
-          outside = assembled.outside + asked.turns.length - admitted.length
+          // Only blocks actually sent may grant identifiers or links. Admit a
+          // checkpoint atomically and leave room for the current round's tools.
+          const assembled = plan.assemble(summary, group => {
+            if (!addDependencies(asked.depends, group.flatMap(turn => turn.depends),
+              AiService.DEPENDENCIES - (tools ? 40 : 0))) return false
+            for (const turn of group) {
+              remember(asked.known, turn)
+              asked.links.push(...(turn.citations.links ?? []))
+            }
+            return true
+          })
+          outside = assembled.outside
           conversation.unshift(...assembled.messages)
           if (manual) {
             if (!summary) throw fault('No earlier turns are ready to compact.', 'nothing_to_compact')
@@ -2500,8 +2524,10 @@ export class AiService {
                 this.request,
                 tools ? { specs: toolSpecs(scope), choice: last ? 'none' : 'auto' } : undefined
               )
-              if (current.contextUsage && result.inputTokens)
+              if (current.contextUsage && result.inputTokens) {
+                measured = { input: result.inputTokens, length: conversation.length }
                 current.contextUsage = { ...current.contextUsage, input: result.inputTokens, measured: true }
+              }
               break
             } catch (error) {
               // A model with no tool-capable endpoint answers without tools, said so on the request.

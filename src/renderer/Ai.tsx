@@ -619,7 +619,10 @@ export function AskTurns({
         !summaries && turn.summary ? null : turn.manual ? (
           <div key={turn.request.id} className="ask-turn">
             {turn.request.state === 'completed'
-              ? <p className="ask-coverage" role="status">Compacted {turn.request.compacted} earlier {turn.request.compacted === 1 ? 'turn' : 'turns'}</p>
+              ? <div className="ai-meta">
+                  <span role="status">Compacted {turn.request.compacted} earlier {turn.request.compacted === 1 ? 'turn' : 'turns'}</span>
+                  {turn.request.cost != null && <span className="ai-cost">Cost {costLabel(turn.request.cost)}</span>}
+                </div>
               : <AiMeta ai={ai} request={turn.request} />}
           </div>
         ) : (
@@ -661,7 +664,11 @@ function ChatContext({ chat }: { chat: AskChat }) {
   const id = useId()
   const usage = chat.turns.findLast(turn => turn.request.contextUsage)?.request.contextUsage
   const notes = [...new Set(chat.turns.flatMap(turn => turn.request.memory ? [turn.request.memory] : []))]
-  const ready = chat.turns.filter(turn => !turn.manual && turn.request.state === 'completed').length > 1
+  const completed = chat.turns.filter(turn => turn.request.state === 'completed')
+  const latest = completed.at(-1)
+  const originals = completed.filter(turn => !turn.manual)
+  const covered = originals.reduce((count, turn) => count + (turn.request.memoryCount ?? 0), 0)
+  const ready = latest?.manual ? !!latest.request.moreToCompact : originals.length > covered + 1
   if (!usage && !notes.length && !ready) return null
   const percent = usage ? Math.min(100, Math.ceil(100 * usage.input / usage.window)) : null
   return (

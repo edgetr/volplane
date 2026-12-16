@@ -3,6 +3,8 @@ import { defaultWorkflow } from '../src/shared/workflow'
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import { addDependencies, splitKey } from '../src/main/ai/context'
+import { planHistory, searchHistory } from '../src/main/ai/memory'
 import { AGENT, AiService, proposalToken } from '../src/main/ai/service'
 import type { AiKeyStore, AiVault } from '../src/main/ai/keys'
 import type { AiFetch } from '../src/main/ai/errors'
@@ -2669,6 +2671,7 @@ it('compacts only completed originals and lets the next request search them with
   expect(bodies[2]!.tools).toBeUndefined()
   expect(JSON.stringify(bodies[2])).not.toContain('Recent wording')
   expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(2)
+  expect(service.chat({ accountId: ACCOUNT, id: CHAT })?.turns[0]?.request.memory).toBe('Decision: use a blue theme.')
   service.generate(ask('What did I ask earlier?', { history, explicitAccount: false }))
   const final = await settle(service)
   const sent = JSON.stringify(bodies[3])
@@ -2685,6 +2688,33 @@ it('compacts only completed originals and lets the next request search them with
   expect(mail.queueSend).not.toHaveBeenCalled()
   expect(cached.repo.aiTurns(ACCOUNT, CHAT)[0]?.answer).toContain('AzureMoon')
   await service.stop()
+})
+
+it('compacts the oldest eligible block and never skips over a missing exchange in the prompt', async () => {
+  const { service, cached } = await harness([{ text: 'OK' }])
+  service.generate(ask('Test'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const turns = ['First', 'Second', 'Third', 'Long answer. '.repeat(100)].map((answer, i) => ({
+    ...first, id: randomUUID(), completedAt: i, question: 'Question ' + i, answer
+  }))
+  const plan = planHistory(turns, 'UTC', 500, true, 48)
+  expect(plan.group).toEqual([turns[0]])
+  expect(plan.more).toBe(true)
+  expect(plan.assemble('Summary').messages.at(-1)).toMatchObject({ content: turns[3]!.answer })
+  const withoutMiddle = planHistory([turns[0]!, turns[3]!, turns[2]!], 'UTC', 80, false, 48)
+  expect(withoutMiddle.assemble().outside).toBe(2)
+  expect(withoutMiddle.assemble().messages).toHaveLength(2)
+  const summary = { ...first, kind: 'summary' as const, question: '', completedAt: 0 }
+  expect(searchHistory([summary], 'Europe/Istanbul', { query: 'Summarize' })[0]?.date).toMatch(/[+-]\d\d:\d\d$/)
+  await service.stop()
+})
+
+it('respects the stored tuple limit even for split facts and leaves the dependency set intact on overflow', () => {
+  const deps = new Map(Array.from({ length: 799 }, (_, i) => [splitKey('t' + i), 'default'] as const))
+  expect(addDependencies(deps, [['m1', 'r'], ['m2', 'r']], 400)).toBe(false)
+  expect(deps.size).toBe(799)
+  expect(addDependencies(deps, [['m1', 'r']], 400)).toBe(true)
 })
 
 it('a cancelled compaction leaves no summary, no new turn and no action', async () => {
@@ -2721,6 +2751,7 @@ it('repeated manual compaction does not wedge the next question, and changed mai
   service.generate(manual)
   expect((await settle(service)).state).toBe('failed')
   cached.messages[0]!.text = 'The conversation changed'
+  expect(service.chat({ accountId: ACCOUNT, id: CHAT })?.turns[0]?.request.memory).toBeUndefined()
   service.generate(ask('Find the previous answer', { history }))
   expect(await settle(service)).toMatchObject({ state: 'completed', omitted: history })
   expect(JSON.stringify(bodies[3])).not.toMatch(/ObsoleteSaffron|MemorySaffron/)

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { budget } from '../src/main/ai/budget'
+import { budget, turnTokens } from '../src/main/ai/budget'
 import { answerLinks, appHelp, askHistory, chatRecall, writesMail, citations, input, instructions } from '../src/main/ai/tasks'
 import { mailText, salientTerms } from '../src/main/ai/context'
 
@@ -79,7 +79,20 @@ describe('AI task text', () => {
     expect(wide).toMatchObject({ window: 1000000, input: 850000, compact: 192000, mail: 46080, tool: 38400 })
     expect(budget('anthropic').compact).toBe(150000)
   })
+  it('counts visible assistant output once and excludes opaque reasoning transport data', () => {
+    const text = 'A visible explanation.'
+    const opaque = 'a6Xy8b'.repeat(20000)
+    const native = [{ type: 'text', text }, { type: 'reasoning', item: { encrypted_content: opaque } },
+      { type: 'thinking', thinking: 'Look up', signature: opaque }]
+    const count = turnTokens([{ role: 'assistant', content: text, native }])
+    expect(count).toBeGreaterThan(turnTokens([{ role: 'assistant', content: text }]))
+    expect(count).toBeLessThan(22)
+  })
   it('distinguishes chat recall from a request to act on mail', () => {
+    for (const text of ['What did we decide?', 'What did we discuss?', 'What did I say?', 'What was my last message?', 'Ne konuştuk?'])
+      expect(chatRecall(text), text).toBe(false)
+    expect(chatRecall('What was my first question?', false)).toBe(false)
+    expect(chatRecall('What did we decide in this chat?')).toBe(true)
     expect(chatRecall('What was my first question?')).toBe(true)
     expect(chatRecall('Search this chat for invoices and receipts')).toBe(true)
     expect(chatRecall('Search this chat for “write a reply and send it”')).toBe(true)

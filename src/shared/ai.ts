@@ -560,6 +560,8 @@ export const AiRequest = z
     compacting: z.boolean().optional(),
     compacted: z.number().int().positive().optional(),
     memory: z.string().max(12000).optional(),
+    memoryCount: z.number().int().positive().optional(),
+    moreToCompact: z.boolean().optional(),
     // Follow-ups the answer suggests, offered under the newest answer; asked only on a click.
     next: NextSteps.optional()
   })
@@ -569,6 +571,7 @@ export type AiRequest = z.infer<typeof AiRequest>
 // answered, the mail it was given and every message it depends on (with that message's revision
 // then). A summary is a turn too (kind `summary`, no question): it is the conversation's summary
 // card and the first turn of the chat that continues it.
+export const MAX_TURN_DEPENDENCIES = 800
 export const AiTurnRecord = z
   .object({
     id: z.string().uuid(),
@@ -586,7 +589,7 @@ export const AiTurnRecord = z
     // Message IDs with their content revision, `labels:<message ID>` with the label facts a tool
     // result stated about it, and the drafts and timers results showed (`Dependencies` in
     // src/main/ai/context.ts).
-    depends: z.array(z.tuple([Id, z.string().min(1).max(2000)])).max(800),
+    depends: z.array(z.tuple([Id, z.string().min(1).max(2000)])).max(MAX_TURN_DEPENDENCIES),
     checkpoint: Checkpoint.optional(),
     compacted: z.number().int().positive().optional(),
     omitted: z.array(z.string().uuid()).max(400),

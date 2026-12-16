@@ -216,8 +216,8 @@ export async function streamOpenRouter(
   // Reasoning details to send back with this turn's tool calls, merged as they stream.
   const details: Record<string, unknown>[] = []
   let detailSize = 0
-  const ended = await readEventStream(response, signal, (data) => {
-    if (data === '[DONE]') return finish !== null
+  await readEventStream(response, signal, (data) => {
+    if (data === '[DONE]') return true
     const body = parseEvent(data)
     const used = (body.usage as { prompt_tokens?: number } | undefined)?.prompt_tokens
     if (typeof used === 'number' && Number.isSafeInteger(used) && used > 0) inputTokens = used
@@ -225,6 +225,7 @@ export async function streamOpenRouter(
       const error = body.error as Record<string, unknown>
       throw providerError('openrouter', typeof error.code === 'number' ? error.code : 200, { error }, null)
     }
+    if (finish !== null) return inputTokens !== undefined
     if (typeof body.id === 'string' && body.id.length <= 200) responseId = body.id
     if (typeof body.model === 'string' && body.model.length <= 200) routed = body.model
     const choice = Array.isArray(body.choices) && body.choices[0] && typeof body.choices[0] === 'object'
@@ -277,11 +278,11 @@ export async function streamOpenRouter(
     }
     if (typeof choice.finish_reason === 'string') {
       finish = choice.finish_reason
-      return true
+      return inputTokens === undefined ? 'usage' : true
     }
     return false
   }, paced)
-  if (ended !== 'terminal' || finish === null) return { state: 'interrupted', responseId, routed }
+  if (finish === null) return { state: 'interrupted', responseId, routed }
   // Some providers end a round of tool calls with "stop", or Anthropic's own "tool_use"; the
   // calls decide.
   if (['tool_calls', 'tool_use', 'stop', 'end_turn'].includes(finish) && calls.list().length)

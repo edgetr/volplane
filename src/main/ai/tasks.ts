@@ -31,12 +31,16 @@ export function appHelp(question: string) {
     /^how (?:(?:do|can) I|to) (?:archive|snooze|star|forward|delete|send|schedule|mark|move|label|reply to) (?:(?:an? )?(?:email|message|conversation|thread)(?: as (?:un)?read)?(?: in Volplane)?|the (?:email|message|conversation|thread) in Volplane)$/iu.test(text) ||
     /^(?:(?:keyboard )?shortcuts?|(?:volplane |klavye )?kısayollar[ıi]?|(?:volplane.de )?(?:bir )?(?:e-?posta|mesaj) nasıl (?:arşivlenir|gönderilir))$/iu.test(text)
 }
-export function chatRecall(question: string) {
+export function chatRecall(question: string, hasHistory = true) {
   // A quoted action is a search term. Leave mail tools available for a
   // separate request such as “search this chat for the invoice and forward it”.
   const outsideQuotes = question.replace(/"[^"]*"|“[^”]*”|‘[^’]*’|'[^']*'/gu, '')
   if (/(?:\b(?:and|then|also|ve|sonra)\b|[,;\n])\s*(?:(?:then|please|can you|could you) )*(?:send|reply|forward|draft|write|compose|archive|star|delete|snooze|move|label|mark|schedule|remind|gönder|ilet|yanıtla)\b/iu.test(outsideQuotes)) return false
-  return /^(?:(?:what did (?:I|we|you) (?:say|ask|decide|discuss)|what (?:was|were) (?:my|our|your) (?:first|last|previous) (?:question|answer|decision|message))(?: earlier| before| (?:in|from) this chat)?|(?:search|recap|summari[sz]e) (?:this chat|our chat history)(?: for .+)?|(?:bu sohbette )?(?:ne (?:konuştuk|sordum|dedim)|son sorum neydi))[?.!\s]*$/iu.test(question.trim())
+  const text = question.trim().replace(/[?.!\s]+$/u, '')
+  // Explicit searches never need mail, even in an empty chat. Ambiguous
+  // questions about decisions or the last message usually mean the email.
+  if (/^(?:(?:search|recap|summari[sz]e) (?:this chat|our chat history)(?: for .+)?|what (?:did (?:I|we|you) (?:say|ask|decide|discuss)|(?:was|were) (?:my|our|your) (?:first|last|previous) (?:question|answer|decision|message)) (?:in|from) this chat|bu sohbette (?:ne (?:konuştuk|sordum|dedim)|son sorum neydi))$/iu.test(text)) return true
+  return hasHistory && /^(?:what did I ask (?:earlier|before)|what was (?:my|your) (?:first|last|previous) (?:question|answer)|son sorum neydi)$/iu.test(text)
 }
 
 export const writesMail = (question: string) =>
@@ -241,7 +245,7 @@ const answerText = (turn: AskTurn, zone: string) => {
   const notes = cardNotes(turn.events, zone)
   return notes ? `${turn.answer}\n\n${notes}` : turn.answer
 }
-const SUMMARY_REQUEST = 'Summarize this conversation.'
+export const SUMMARY_REQUEST = 'Summarize this conversation.'
 // Earlier Ask AI turns as alternating provider messages, each answer followed by what became of
 // its cards.
 export function askHistory(

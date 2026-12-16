@@ -130,7 +130,7 @@ export async function startStream(name: string, pacing: AbortController, request
 export async function readEventStream(
   response: Response,
   signal: AbortSignal,
-  onEvent: (data: string, event: string | null) => boolean,
+  onEvent: (data: string, event: string | null) => boolean | 'usage',
   paced?: Pacing
 ): Promise<'terminal' | 'eof'> {
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
@@ -141,6 +141,9 @@ export async function readEventStream(
     total = 0,
     terminal = false,
     started = false
+  // Some providers send usage just after the final choice. A missing
+  // accounting packet must never stall a completed answer.
+  let usageBy: number | undefined
   const block = (text: string) => {
     let event: string | null = null
     const data: string[] = []
@@ -151,10 +154,22 @@ export async function readEventStream(
     }
     if (!data.length) return
     started = true
-    if (onEvent(data.join('\n'), event)) terminal = true
+    const result = onEvent(data.join('\n'), event)
+    if (result === 'usage') usageBy ??= Date.now() + 250
+    else if (result) terminal = true
   }
   const startBy = Date.now() + STREAM_PACING.start
   const next = () => {
+    if (usageBy !== undefined) {
+      const left = usageBy - Date.now()
+      const end = { done: true as const, value: undefined }
+      if (left <= 0) return Promise.resolve(end)
+      let timer: ReturnType<typeof setTimeout>
+      return Promise.race([
+        reader.read().catch(() => end),
+        new Promise<typeof end>(resolve => { timer = setTimeout(() => resolve(end), left) })
+      ]).finally(() => clearTimeout(timer))
+    }
     if (!paced) return reader.read()
     if (!started)
       return withDeadline(reader.read(), Math.max(0, startBy - Date.now()), noResponse(paced.name), paced.pacing)

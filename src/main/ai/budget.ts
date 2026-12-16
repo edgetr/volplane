@@ -45,7 +45,14 @@ export function turnTokens(turns: AiTurn[]) {
     size += 8
     if (turn.role === 'assistant') {
       size += tokens(turn.content) + (turn.calls ? tokens(JSON.stringify(turn.calls)) : 0)
-      if (turn.native) size += tokens(JSON.stringify(turn.native))
+      // Native blocks replay text and tool calls already counted above.
+      // Signatures and encrypted reasoning are transport data, not model text.
+      if (Array.isArray(turn.native)) {
+        for (const block of turn.native) {
+          if (block?.type === 'thinking' && typeof block.thinking === 'string') size += tokens(block.thinking)
+          if (block?.type === 'reasoning.text' && typeof block.text === 'string') size += tokens(block.text)
+        }
+      }
       continue
     }
     for (const part of turn.role === 'user' ? [turn] : turn.results) {

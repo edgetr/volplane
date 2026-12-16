@@ -704,9 +704,11 @@ it('shows the context meter, original history beyond ten turns, manual compactio
   expect(generate).toHaveBeenCalledWith(expect.objectContaining({
     ask: expect.objectContaining({ compact: true, history: turns.map(turn => turn.request.id) })
   }))
-  rerender(view(true, { ...readyAi, request: { ...live, state: 'completed', compacting: false, compacted: 12, memory: 'Keep the dates', contextUsage: usage } }))
+  rerender(view(true, { ...readyAi, request: { ...live, state: 'completed', compacting: false, compacted: 12, cost: 0.03, memory: 'Keep the dates', contextUsage: usage } }))
   expect(await screen.findByText('Compacted 12 earlier turns')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: /25% context/ }))
+  expect(screen.getByText('Cost $0.03')).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Compact conversation' }) as HTMLButtonElement).disabled).toBe(true)
   await userEvent.click(screen.getByText('View memory'))
   expect(screen.getByText('Keep the dates')).toBeTruthy()
   expect(screen.getByText('Question 0')).toBeTruthy()

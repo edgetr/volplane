@@ -198,6 +198,7 @@ it('OpenRouter joins streamed tool_calls by index, keeps reasoning details for t
       chunk({ tool_calls: [{ index: 0, function: { arguments: '{"query":' } }] }),
       chunk({ tool_calls: [{ index: 0, function: { arguments: '"invoice"}' } }] }),
       chunk({}, 'tool_calls'),
+      JSON.stringify({ choices: [], usage: { prompt_tokens: 735 } }),
       '[DONE]'
     ])
   )
@@ -217,6 +218,7 @@ it('OpenRouter joins streamed tool_calls by index, keeps reasoning details for t
   expect(outcome).toMatchObject({
     state: 'completed',
     routed: 'free/model:free',
+    inputTokens: 735,
     calls: [{ id: 'call_a', name: 'search_mail', arguments: '{"query":"invoice"}' }],
     native: [
       { type: 'reasoning.text', text: 'Search first.', index: 0, format: 'x', signature: 's1' }
