@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { answerLinks, askHistory, citations, input, instructions } from '../src/main/ai/tasks'
+import { budget, turnTokens } from '../src/main/ai/budget'
+import { answerLinks, appHelp, askHistory, chatRecall, writesMail, citations, input, instructions } from '../src/main/ai/tasks'
 import { mailText, salientTerms } from '../src/main/ai/context'
 
 describe('AI task text', () => {
@@ -63,7 +64,41 @@ describe('AI task text', () => {
     expect(salientTerms('Geçen hafta Ayşe ile toplantı hakkında ne konuştuk?')).toEqual(['ayşe', 'toplantı', 'konuştuk'])
     expect(salientTerms('Re: Q3 budget, v2 (final)')).toEqual(['q3', 'budget', 'v2', 'final'])
   })
-  it('keeps the newest earlier turns within the cap and leaves out unanswered ones', () => {
+  it('keeps mail questions out of the app help shortcut', () => {
+    for (const text of ['Explain this email about the new security settings', 'What are the recommended settings?',
+      'List emails about notification settings', 'Show me the latest invoice from Volplane', 'How do I reply to the message'])
+      expect(appHelp(text), text).toBe(false)
+    for (const text of ['How do I archive an email?', 'Where are settings in Volplane?', 'What keyboard shortcuts do you support?'])
+      expect(appHelp(text), text).toBe(true)
+    for (const text of ['Tell Ali I will be late', 'Let Ayşe know about it', 'Ask John for the invoice', 'Decline politely'])
+      expect(writesMail(text), text).toBe(true)
+    expect(writesMail('Tell me who replied')).toBe(false)
+  })
+  it('bounds recurring work on large windows without shrinking the reported window', () => {
+    const wide = budget('openrouter', { name: 'Large', slug: 'large', context: 1000000 })
+    expect(wide).toMatchObject({ window: 1000000, input: 850000, compact: 192000, mail: 46080, tool: 38400 })
+    expect(budget('anthropic').compact).toBe(150000)
+  })
+  it('counts visible assistant output once and excludes opaque reasoning transport data', () => {
+    const text = 'A visible explanation.'
+    const opaque = 'a6Xy8b'.repeat(20000)
+    const native = [{ type: 'text', text }, { type: 'reasoning', item: { encrypted_content: opaque } },
+      { type: 'thinking', thinking: 'Look up', signature: opaque }]
+    const count = turnTokens([{ role: 'assistant', content: text, native }])
+    expect(count).toBeGreaterThan(turnTokens([{ role: 'assistant', content: text }]))
+    expect(count).toBeLessThan(22)
+  })
+  it('distinguishes chat recall from a request to act on mail', () => {
+    for (const text of ['What did we decide?', 'What did we discuss?', 'What did I say?', 'What was my last message?', 'Ne konuştuk?'])
+      expect(chatRecall(text), text).toBe(false)
+    expect(chatRecall('What was my first question?', false)).toBe(false)
+    expect(chatRecall('What did we decide in this chat?')).toBe(true)
+    expect(chatRecall('What was my first question?')).toBe(true)
+    expect(chatRecall('Search this chat for invoices and receipts')).toBe(true)
+    expect(chatRecall('Search this chat for “write a reply and send it”')).toBe(true)
+    expect(chatRecall('Search this chat for the invoice and forward it')).toBe(false)
+  })
+  it('keeps earlier turns in order and leaves out unanswered ones', () => {
     const turns = [
       { question: 'First', answer: 'a'.repeat(20), cited: [] },
       { question: 'Second', answer: '', cited: [] },
@@ -75,6 +110,5 @@ describe('AI task text', () => {
       { role: 'user', content: 'Third' },
       { role: 'assistant', content: 'b'.repeat(20) }
     ])
-    expect(askHistory(turns, 30).map((turn) => turn.content)).toEqual(['Third', 'b'.repeat(20)])
   })
 })

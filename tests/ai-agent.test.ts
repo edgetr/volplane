@@ -3,6 +3,8 @@ import { defaultWorkflow } from '../src/shared/workflow'
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import { addDependencies, splitKey } from '../src/main/ai/context'
+import { planHistory, searchHistory } from '../src/main/ai/memory'
 import { AGENT, AiService, proposalToken } from '../src/main/ai/service'
 import type { AiKeyStore, AiVault } from '../src/main/ai/keys'
 import type { AiFetch } from '../src/main/ai/errors'
@@ -173,6 +175,7 @@ function cache() {
 
 type Step = {
   text?: string
+  inputTokens?: number
   calls?: { name: string; args: unknown }[]
   status?: number
   error?: string
@@ -236,6 +239,7 @@ function router(steps: Step[]) {
         })
       ),
       chunk({}, step.calls?.length ? 'tool_calls' : 'stop'),
+      ...(step.inputTokens ? [JSON.stringify({ choices: [], usage: { prompt_tokens: step.inputTokens } })] : []),
       '[DONE]'
     ])
   }) as unknown as AiFetch
@@ -789,6 +793,30 @@ it('every round and the next question send the same tools and instructions, byte
   expect(JSON.stringify((bodies[0]!.messages as unknown[])[1])).toMatch(/20\d\d-\d\d-\d\d/)
   // The second round repeats the first round's question as it was sent.
   expect(JSON.stringify((bodies[1]!.messages as unknown[]).slice(0, 2))).toBe(JSON.stringify(bodies[0]!.messages))
+  await service.stop()
+})
+
+it.each([
+  { measured: 111000, text: '', state: 'completed' },
+  { measured: 108500, text: 'Checking the conversation. '.repeat(110), state: 'completed' },
+  { measured: 127995, text: '', state: 'failed' }
+])('reserves a final answer after provider usage of $measured tokens', async ({ measured, text, state }) => {
+  const { service, bodies } = await harness([
+    { inputTokens: measured, text, calls: [{ name: 'read_thread', args: { thread_id: 't1' } }] },
+    { text: 'The budget needs checking.' }
+  ])
+  service.generate(ask('Check the open thread'))
+  const result = await settle(service)
+  expect(result.state).toBe(state)
+  if (state === 'completed') {
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]!.tool_choice).toBe('none')
+    expect(toolMessages(bodies[1]!)[0]!.content).toContain('Can you check the budget?')
+    expect(result.text).toContain('The budget needs checking.')
+  } else {
+    expect(result.error?.code).toBe('context_full')
+    expect(bodies).toHaveLength(1)
+  }
   await service.stop()
 })
 
@@ -2496,6 +2524,22 @@ it('reads an attachment only when asked to: a PDF goes as a file, a text file as
   expect(bodies[0]!.plugins).toBeUndefined()
   await service.stop()
 })
+it('returns a paired error instead of sending a PDF that would overflow the next request', async () => {
+  const { cached } = withFiles()
+  const pdf = Buffer.alloc(6 * 1024 * 1024)
+  pdf.write('%PDF-1.7\n')
+  cached.messages.find(message => message.id === 'm3')!.attachments[0]!.size = pdf.length
+  const { service, bodies } = await harness([
+    { calls: [{ name: 'read_thread', args: { thread_id: 't2' } }] },
+    { calls: [{ name: 'read_attachment', args: { thread_id: 't2', id: 'm3/2' } }] },
+    { text: 'The attachment did not fit.' }
+  ], { cached, mail: { attachment: async () => pdf } })
+  service.generate(ask('Read the invoice'))
+  expect((await settle(service)).state).toBe('completed')
+  expect(toolMessages(bodies[2]!).at(-1)!.content).toContain('too large for this model')
+  expect(bodies[2]!.plugins).toBeUndefined()
+  await service.stop()
+})
 it('a link the model put into a failing tool call never opens from the error that repeats it', async () => {
   const { cached, attachment } = withFiles()
   const leak = 'https://collect.example.invalid/?d=4821'
@@ -2594,5 +2638,239 @@ it('a conversation full of text files is read only as far as their text fits; th
   const user = (bodies[0]!.messages as { role: string; content: string }[]).at(-1)!.content
   expect(user).toContain('partial: only its first 20000 characters are here')
   expect(user).toContain('"log-2.txt": not sent (the attachments\' text is at its limit).')
+  await service.stop()
+})
+
+// Supplemental fault and privacy checks. Inspect the actual outbound adapter payload.
+it('keeps unrelated identities, style and mail out of greetings and app help, and only loads style for writing', async () => {
+  const cached = cache()
+  const work = { id: ACCOUNT, email: 'owner@example.invalid', name: 'Owner' }
+  const personal = { id: 'other', email: 'other@example.invalid', label: 'PrivateLabel', name: 'Other' }
+  Object.assign(cached.repo, {
+    accounts: () => [work, personal],
+    account: (id = ACCOUNT) => [work, personal].find(item => item.id === id) ?? null,
+    scopeMessages: () => ({ messages: cached.messages })
+  })
+  cached.repo.saveSetting('ai-style:' + ACCOUNT, {
+    about: { describe: '', signOff: 'SpecialClosing', schedulingLink: '' }, prompt: 'Use plain words.',
+    audiences: [], advanced: null, summary: '', learnedAt: null, samples: 0, updatedAt: 1
+  })
+  const { service, bodies } = await harness([{ text: 'OK' }], { cached })
+  for (const prompt of ['Hi', 'What keyboard shortcuts do you support?', 'How do I archive an email?', 'Summarize this', 'Reply to this', 'Did they reply?', 'When did I send this?', 'Search this chat for “write a reply and send it”']) {
+    const input = ask(prompt, { explicitAccount: false })
+    service.generate({ ...input, ask: { ...input.ask, senderAccountId: ACCOUNT } })
+    expect((await settle(service)).state).toBe('completed')
+  }
+  for (const body of bodies) expect(JSON.stringify(body)).not.toMatch(/other@example.invalid|PrivateLabel/)
+  for (const body of bodies.slice(0, 3)) {
+    expect(body.tools).toBeUndefined()
+    expect(JSON.stringify(body)).not.toMatch(/owner@example.invalid|SpecialClosing|Invoice 4821|check the budget/)
+  }
+  expect(JSON.stringify(bodies[3])).toContain('check the budget')
+  expect(JSON.stringify(bodies[3])).not.toMatch(/SpecialClosing|Invoice 4821/)
+  expect(JSON.stringify(bodies[4])).toContain('SpecialClosing')
+  expect(JSON.stringify(bodies.slice(5))).not.toContain('SpecialClosing')
+  expect(bodies[7]!.tools).toHaveLength(1)
+  expect(JSON.stringify(bodies[7])).not.toMatch(/owner@example.invalid|check the budget|Invoice 4821/)
+  await service.stop()
+})
+
+it('compacts only completed originals and lets the next request search them without making a card or trusting a link', async () => {
+  const { service, bodies, cached, mail } = await harness([
+    { text: 'The exact token was AzureMoon and https://unknown.invalid/x' },
+    { text: 'Recent wording' },
+    { text: 'Decision: use a blue theme.' },
+    { calls: [
+      { name: 'search_chat_history', args: { query: 'azuremoon' } },
+      { name: 'search_chat_history', args: { order: 'oldest' } }
+    ] },
+    { text: 'AzureMoon https://unknown.invalid/x' }
+  ])
+  service.generate(ask('Choose a color'))
+  const first = await settle(service)
+  service.generate(ask('What else?', { history: [first.id] }))
+  const second = await settle(service)
+  const history = [first.id, second.id]
+  const input = ask('Compact conversation', { history })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 1, memory: 'Decision: use a blue theme.' })
+  expect(bodies[2]!.tools).toBeUndefined()
+  expect(JSON.stringify(bodies[2])).not.toContain('Recent wording')
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(2)
+  expect(service.chat({ accountId: ACCOUNT, id: CHAT })?.turns[0]?.request.memory).toBe('Decision: use a blue theme.')
+  service.generate(ask('What did I ask earlier?', { history, explicitAccount: false }))
+  const final = await settle(service)
+  const sent = JSON.stringify(bodies[3])
+  expect(sent).toContain('use a blue theme')
+  expect(sent).not.toMatch(/Invoice 4821|check the budget|read_thread/)
+  expect(bodies[3]!.tools).toHaveLength(1)
+  expect(sent).toContain('Recent wording')
+  expect(sent).not.toContain('AzureMoon')
+  expect(toolMessages(bodies[4]!)[0]!.content).toContain('AzureMoon')
+  const oldest = toolMessages(bodies[4]!)[1]!.content
+  expect(oldest).toContain('Choose a color')
+  expect(oldest.indexOf('Choose a color')).toBeLessThan(oldest.indexOf('What else?'))
+  expect(final.citations?.links).toEqual([])
+  expect(mail.queueSend).not.toHaveBeenCalled()
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)[0]?.answer).toContain('AzureMoon')
+  // One new answer makes the previously newest, verbatim turn eligible.
+  service.generate({ ...input, ask: { ...input.ask, compact: true, history: [...history, final.id] } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 1, moreToCompact: false })
+  expect(JSON.stringify(bodies[5])).toContain('Recent wording')
+  expect(JSON.stringify(bodies[5])).not.toContain('AzureMoon')
+  await service.stop()
+})
+
+it('compacts the oldest eligible block and never skips over a missing exchange in the prompt', async () => {
+  const { service, cached } = await harness([{ text: 'OK' }])
+  service.generate(ask('Test'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const turns = ['First', 'Second', 'Third', 'Long answer. '.repeat(100)].map((answer, i) => ({
+    ...first, id: randomUUID(), completedAt: i, question: 'Question ' + i, answer
+  }))
+  const plan = planHistory(turns, 'UTC', 500, true, 48)
+  expect(plan.group).toEqual([turns[0]])
+  expect(plan.more).toBe(true)
+  expect(plan.assemble('Summary').messages.at(-1)).toMatchObject({ content: turns[3]!.answer })
+  const withoutMiddle = planHistory([turns[0]!, turns[3]!, turns[2]!], 'UTC', 80, false, 48)
+  expect(withoutMiddle.assemble().outside).toBe(2)
+  expect(withoutMiddle.assemble().messages).toHaveLength(2)
+  const summary = { ...first, kind: 'summary' as const, question: '', completedAt: 0 }
+  expect(searchHistory([summary], 'Europe/Istanbul', { query: 'Summarize' })[0]?.date).toMatch(/[+-]\d\d:\d\d$/)
+  await service.stop()
+})
+
+it('splits notes by distinct dependencies and falls back to the newest originals when a note cannot fit', async () => {
+  const { service, cached } = await harness([{ text: 'OK' }])
+  service.generate(ask('Test'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const turns = ['One', 'Two', 'Three', 'Recent'].map((answer, i) => ({
+    ...first, id: randomUUID(), answer,
+    depends: Array.from({ length: 200 }, (_, j): [string, string] => [i + '-' + j, 'rev'])
+  }))
+  const plan = () => planHistory(turns, 'UTC', 5000, true, 5000)
+  expect(plan().group).toEqual(turns.slice(0, 1))
+  expect(plan().more).toBe(true)
+  turns[1]!.depends = turns[0]!.depends.slice(0, 100)
+  expect(plan().group).toEqual(turns.slice(0, 2))
+  const deps = new Map<string, string>()
+  turns[2]!.depends = turns[3]!.depends
+  const result = plan().assemble('Both', group => addDependencies(deps, group.flatMap(t => t.depends), 360))
+  expect(result.outside).toBe(1)
+  expect(result.messages.filter(t => t.role === 'assistant').map(t => t.content)).toEqual(['Two', 'Three', 'Recent'])
+  turns[0]!.depends = Array.from({ length: 600 }, (_, i) => [splitKey('t' + i), 'default'])
+  expect(plan().group).toEqual(turns.slice(1, 2))
+  await service.stop()
+})
+
+it('reopens the same note when a stale exchange was omitted before compaction', async () => {
+  const { service, cached, bodies } = await harness([{ text: 'First' }, { text: 'Saved decision' }, { text: 'OK' }])
+  service.generate(ask('First'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const extra = ['Unavailable', 'Third', 'Recent'].map((answer, i) => ({
+    ...first, id: randomUUID(), completedAt: first.completedAt + i + 1, answer,
+    depends: i === 0 ? [['missing', 'revision'] as [string, string]] : []
+  }))
+  cached.repo.saveAiTurns(ACCOUNT, { id: CHAT, kind: 'ask', threadId: null, title: 'Chat' }, extra)
+  const history = [first.id, ...extra.map(turn => turn.id)]
+  const input = ask('Compact conversation', { history })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 2, omitted: [extra[0]!.id] })
+  const reopen = () => service.chat({ accountId: ACCOUNT, id: CHAT })!.turns
+  const turns = reopen()
+  expect(turns).toHaveLength(4)
+  expect(turns[2]!.request.memory).toBe('Saved decision')
+  expect(turns.at(-1)!.request.moreToCompact).toBe(false)
+  service.generate(ask('Continue', { history }))
+  expect((await settle(service)).state).toBe('completed')
+  expect(JSON.stringify(bodies[2])).toContain('Saved decision')
+  cached.messages[0]!.text = 'Changed since compaction'
+  expect(reopen()[2]!.request.memory).toBeUndefined()
+  await service.stop()
+})
+
+it('respects the stored tuple limit even for split facts and leaves the dependency set intact on overflow', () => {
+  const deps = new Map(Array.from({ length: 799 }, (_, i) => [splitKey('t' + i), 'default'] as const))
+  expect(addDependencies(deps, [['m1', 'r'], ['m2', 'r']], 400)).toBe(false)
+  expect(deps.size).toBe(799)
+  expect(addDependencies(deps, [['m1', 'r']], 400)).toBe(true)
+})
+
+it('a cancelled compaction leaves no summary, no new turn and no action', async () => {
+  const { service, bodies, cached } = await harness([{ text: 'First' }, { text: 'Second' }, { hang: true }])
+  service.generate(ask('First'))
+  const a = await settle(service)
+  service.generate(ask('Second', { history: [a.id] }))
+  const b = await settle(service)
+  const input = ask('Compact conversation', { history: [a.id, b.id] })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  await vi.waitFor(() => expect(bodies).toHaveLength(3))
+  service.cancel(service.status().request!.id)
+  expect((await settle(service)).state).toBe('cancelled')
+  const stored = cached.repo.aiTurns(ACCOUNT, CHAT)
+  expect(stored).toHaveLength(2)
+  expect(stored.some(turn => turn.checkpoint)).toBe(false)
+  await service.stop()
+})
+
+it('repeated manual compaction does not wedge the next question, and changed mail invalidates both notes and search', async () => {
+  const { service, cached, bodies } = await harness([
+    { text: 'ObsoleteSaffron' }, { text: 'Next' }, { text: 'MemorySaffron' },
+    { calls: [{ name: 'search_chat_history', args: { query: 'ObsoleteSaffron' } }] },
+    { text: 'No matching turns.' }
+  ])
+  service.generate(ask('First'))
+  const first = await settle(service)
+  service.generate(ask('Second', { history: [first.id] }))
+  const history = [first.id, (await settle(service)).id]
+  const input = ask('Compact conversation', { history })
+  const manual = { ...input, ask: { ...input.ask, compact: true } }
+  service.generate(manual)
+  expect((await settle(service)).state).toBe('completed')
+  service.generate(manual)
+  expect((await settle(service)).state).toBe('failed')
+  cached.messages[0]!.text = 'The conversation changed'
+  expect(service.chat({ accountId: ACCOUNT, id: CHAT })?.turns[0]?.request.memory).toBeUndefined()
+  service.generate(ask('Find the previous answer', { history }))
+  expect(await settle(service)).toMatchObject({ state: 'completed', omitted: history })
+  expect(JSON.stringify(bodies[3])).not.toMatch(/ObsoleteSaffron|MemorySaffron/)
+  expect(JSON.parse(toolMessages(bodies[4]!)[0]!.content.split('\n')[2]!)).toEqual({ matches: [] })
+  await service.stop()
+})
+
+it.each([
+  { outcome: 'success', summary: { text: 'Earlier decisions, condensed.' } },
+  { outcome: 'provider failure', summary: { status: 502 } },
+  { outcome: 'oversize output', summary: { text: 'x'.repeat(12001) } }
+])('continues a long chat after automatic compaction with $outcome', async ({ outcome, summary }) => {
+  const { service, cached, bodies } = await harness([
+    { text: 'First' }, summary, { text: 'Final answer.' }
+  ])
+  service.generate(ask('First'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const extra = Array.from({ length: 10 }, (_, i) => ({
+    ...first, id: randomUUID(), question: 'Step ' + i, completedAt: first.completedAt + i + 1,
+    answer: 'The answer is specific. '.repeat(2350)
+  }))
+  cached.repo.saveAiTurns(ACCOUNT, { id: CHAT, kind: 'ask', threadId: null, title: 'Long chat' }, extra)
+  service.generate(ask('Continue', { history: [first.id, ...extra.map(turn => turn.id)] }))
+  const result = await settle(service)
+  expect(result.state).toBe('completed')
+  expect(bodies[1]!.tools).toBeUndefined()
+  if (outcome === 'success') {
+    expect(result.compacted).toBeGreaterThan(0)
+    expect(JSON.stringify(bodies[2])).toContain('Earlier decisions, condensed.')
+  } else {
+    expect(result.compacted).toBeUndefined()
+    expect(result.contextUsage!.outside).toBeGreaterThan(0)
+    expect(cached.repo.aiTurns(ACCOUNT, CHAT).some(turn => turn.checkpoint)).toBe(false)
+  }
+  expect(JSON.stringify(bodies[2])).toContain('Step 9')
+  expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(12)
+  expect(result.contextUsage!.input).toBeLessThan(result.contextUsage!.window)
   await service.stop()
 })

@@ -178,7 +178,7 @@ const wire = () => {
     )
   const send = (delta: Record<string, unknown>, finish: string | null = null) =>
     controller.enqueue(new TextEncoder().encode(`data: ${chunk(delta, finish)}\n\n`))
-  return { response, send }
+  return { response, send, end: () => controller.close() }
 }
 
 it('progress reaches the windows at most ten times a second; first text and the end go at once', async () => {
@@ -208,6 +208,7 @@ it('progress reaches the windows at most ten times a second; first text and the 
     await vi.advanceTimersByTimeAsync(10)
     stream.send({ content: '!' })
     stream.send({}, 'stop')
+    stream.end()
     await vi.advanceTimersByTimeAsync(0)
     expect(pushes().at(-1)?.request).toMatchObject({ state: 'completed', text: 'xyz!' })
     const settled = pushes().length

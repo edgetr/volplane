@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
 export default defineConfig({
+  // Match electron-vite's bundled ESM tokenizer. Its external CommonJS
+  // entry wraps the rank table in a default export.
+  ssr: { noExternal: ['gpt-tokenizer'] },
   build: {
     ssr: true,
     // Beside the app's out/, never in it: out/ is what packaging takes.

@@ -687,3 +687,29 @@ it('a late read for another account never clears the pending restore of the acco
   rerender(view(true, 'personal'))
   await waitFor(() => expect(aiChat).toHaveBeenCalledTimes(3))
 })
+
+it('shows the context meter, original history beyond ten turns, manual compaction and its memory without replacing the chat', async () => {
+  const turns = Array.from({ length: 13 }, (_, i) => answerTurn(crypto.randomUUID(), 'Question ' + i, 'Answer ' + i))
+  const stored: AiChatView = { ...item(CHATS[0]!, 'Long conversation'), turns }
+  const usage = { input: 4000, window: 16000, measured: false, outside: 0 }
+  turns.at(-1)!.request.contextUsage = usage
+  const live = request({ id: IDS[2], compacting: true })
+  const generate = vi.fn(async () => ({ ...readyAi, request: live }))
+  window.volplane = { aiChat: async () => stored, aiGenerate: generate, aiCancel: vi.fn(async () => readyAi) } as unknown as Bridge
+  const { view } = panel()
+  const { rerender } = render(view(true, readyAi))
+  await userEvent.click(await screen.findByRole('button', { name: /25% context/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Compact conversation' }))
+  expect(await screen.findByText('Compacting conversation…')).toBeTruthy()
+  expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+    ask: expect.objectContaining({ compact: true, history: turns.map(turn => turn.request.id) })
+  }))
+  rerender(view(true, { ...readyAi, request: { ...live, state: 'completed', compacting: false, compacted: 12, cost: 0.03, memory: 'Keep the dates', contextUsage: usage } }))
+  expect(await screen.findByText('Compacted 12 earlier turns')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /25% context/ }))
+  expect(screen.getByText('Cost $0.03')).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Compact conversation' }) as HTMLButtonElement).disabled).toBe(true)
+  await userEvent.click(screen.getByText('View memory'))
+  expect(screen.getByText('Keep the dates')).toBeTruthy()
+  expect(screen.getByText('Question 0')).toBeTruthy()
+})
