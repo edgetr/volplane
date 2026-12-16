@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { answerLinks, askHistory, chatRecall, citations, input, instructions } from '../src/main/ai/tasks'
+import { budget } from '../src/main/ai/budget'
+import { answerLinks, appHelp, askHistory, chatRecall, writesMail, citations, input, instructions } from '../src/main/ai/tasks'
 import { mailText, salientTerms } from '../src/main/ai/context'
 
 describe('AI task text', () => {
@@ -62,6 +63,21 @@ describe('AI task text', () => {
     expect(salientTerms('What did Ali say about the invoices last week?')).toEqual(['ali', 'invoices'])
     expect(salientTerms('Geçen hafta Ayşe ile toplantı hakkında ne konuştuk?')).toEqual(['ayşe', 'toplantı', 'konuştuk'])
     expect(salientTerms('Re: Q3 budget, v2 (final)')).toEqual(['q3', 'budget', 'v2', 'final'])
+  })
+  it('keeps mail questions out of the app help shortcut', () => {
+    for (const text of ['Explain this email about the new security settings', 'What are the recommended settings?',
+      'List emails about notification settings', 'Show me the latest invoice from Volplane', 'How do I reply to the message'])
+      expect(appHelp(text), text).toBe(false)
+    for (const text of ['How do I archive an email?', 'Where are settings in Volplane?', 'What keyboard shortcuts do you support?'])
+      expect(appHelp(text), text).toBe(true)
+    for (const text of ['Tell Ali I will be late', 'Let Ayşe know about it', 'Ask John for the invoice', 'Decline politely'])
+      expect(writesMail(text), text).toBe(true)
+    expect(writesMail('Tell me who replied')).toBe(false)
+  })
+  it('bounds recurring work on large windows without shrinking the reported window', () => {
+    const wide = budget('openrouter', { name: 'Large', slug: 'large', context: 1000000 })
+    expect(wide).toMatchObject({ window: 1000000, input: 850000, compact: 192000, mail: 46080, tool: 38400 })
+    expect(budget('anthropic').compact).toBe(150000)
   })
   it('distinguishes chat recall from a request to act on mail', () => {
     expect(chatRecall('What was my first question?')).toBe(true)

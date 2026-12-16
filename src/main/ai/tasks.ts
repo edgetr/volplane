@@ -26,8 +26,9 @@ export const greetingOnly = (value: string) =>
 export function appHelp(question: string) {
   const text = question.trim().replace(/[?.!\s]+$/, '')
   if (/\b(and|then|this thread|ve)\b/iu.test(text)) return false
-  return /^(?:how (?:do|can) I|how to|where (?:is|are|can I find)|what(?:'s| is| are)?|show me|list|explain) .{0,65}(?:shortcuts?|key bindings?|settings|command palette|Volplane)(?: do you support| in Volplane| for .{1,32})?$/iu.test(text) ||
-    /^how (?:(?:do|can) I|to) (?:archive|snooze|star|forward|delete|send|schedule|mark|move|label|reply to) (?:an? |the )?(?:email|message|conversation|thread)(?: as (?:un)?read| in Volplane)?$/iu.test(text) ||
+  return /^(?:how (?:do|can) I (?:open|find|use|change)|how to (?:open|find|use|change)|where (?:is|are|can I find)|what(?:'s| is| are)?|show me|list|explain) (?:the |your )?(?:Volplane(?:'s)? )?(?:(?:keyboard )?shortcuts?|key bindings?|settings|command palette)(?: do you support| in Volplane| for (?:archiving|archive|reply|sending|send|snooze|search))?$/iu.test(text) ||
+    /^(?:what is|how do I use) Volplane$/iu.test(text) ||
+    /^how (?:(?:do|can) I|to) (?:archive|snooze|star|forward|delete|send|schedule|mark|move|label|reply to) (?:(?:an? )?(?:email|message|conversation|thread)(?: as (?:un)?read)?(?: in Volplane)?|the (?:email|message|conversation|thread) in Volplane)$/iu.test(text) ||
     /^(?:(?:keyboard )?shortcuts?|(?:volplane |klavye )?kısayollar[ıi]?|(?:volplane.de )?(?:bir )?(?:e-?posta|mesaj) nasıl (?:arşivlenir|gönderilir))$/iu.test(text)
 }
 export function chatRecall(question: string) {
@@ -39,7 +40,7 @@ export function chatRecall(question: string) {
 }
 
 export const writesMail = (question: string) =>
-  /^(?:(?:please|can you|could you|would you|help me|let.s|I (?:want|need) to) )*(?:reply|respond|forward|send|draft|write|compose|rewrite|email|tell (?:him|her|them))\b|\b(?:draft|write|compose|rewrite) (?:a |an |the |my )?(?:reply|response|email|message)\b|(?:yanıtla|cevap ver|gönder|taslak hazırla|yaz)[?.!\s]*$/iu.test(question.trim())
+  /^(?:(?:please|can you|could you|would you|help me|let.s|I (?:want|need) to) )*(?:reply|respond|forward|send|draft|write|compose|rewrite|email|tell (?!me\b)|let (?=.{1,50} know\b)|ask (?!me\b)|decline politely)\b|\b(?:draft|write|compose|rewrite) (?:a |an |the |my )?(?:reply|response|email|message)\b|(?:yanıtla|cevap ver|gönder|taslak hazırla|yaz)[?.!\s]*$/iu.test(question.trim())
 export const threadOnly = (question: string) =>
   /^(?:(?:please |can you )?(?:summari[sz]e|recap|translate|explain|reply to) (?:this|it)(?: (?:email|message|thread|conversation))?|(?:bunu |bu (?:mesajı|postayı) )?özetle)[?.!\s]*$/iu.test(question.trim())
 

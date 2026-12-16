@@ -1,13 +1,18 @@
 // The text tokenizer is local. Provider templates, attachment rendering and other
 // tokenizers vary, so leave room for them and replace estimates with reported usage.
-import { countTokens, decode, encode } from 'gpt-tokenizer/encoding/o200k_base'
+import { GptEncoding } from 'gpt-tokenizer/GptEncoding'
+import ranks from 'gpt-tokenizer/bpeRanks/o200k_base'
 import type { AiModel, AiProvider } from '../../shared/ai'
-import type { AiTurn, ToolSpec } from './sse'
+import type { AiFile, AiTurn, ToolSpec } from './sse'
 
+// Build the lookup tables only when a request needs token counts.
+let encoding: GptEncoding | undefined
+const tokenizer = () => encoding ??= GptEncoding.getEncodingApi('o200k_base', () => ranks)
 const literal = { disallowedSpecial: new Set<string>() }
-export const tokens = (text: string) => countTokens(text, literal)
+export const tokens = (text: string) => tokenizer().countTokens(text, literal)
 export function clipped(text: string, limit: number) {
   if (limit <= 0) return ''
+  const { encode, decode } = tokenizer()
   const ids = encode(text, literal)
   return ids.length <= limit ? text : decode(ids.slice(0, limit)).replace(/\uFFFD$/, '') + '…'
 }
@@ -16,12 +21,26 @@ export function budget(provider: AiProvider, model?: AiModel) {
   const window = model?.context ?? (provider === 'anthropic' ? 200000 : 128000)
   // Leave at least 15% for output, provider overhead and reasoning. Start
   // compaction earlier so tool calls have space even in a small window.
-  return { window, input: Math.floor(window * .85), compact: Math.floor(window * .75),
-    mail: Math.floor(window * .18), tool: Math.floor(window * .15) }
+  // A very large advertised window shouldn't turn each follow-up into a
+  // million-token request. Keep the actual window for the meter and input check.
+  const working = Math.min(window, 256000)
+  return {
+    window, input: Math.floor(window * .85), compact: Math.floor(working * .75),
+    batch: Math.floor(working * .6), mail: Math.floor(working * .18), tool: Math.floor(working * .15)
+  }
 }
 
+export const fileTokens = (files: AiFile[] = []) =>
+  files.reduce((size, file) => size + (file.mimeType === 'application/pdf'
+    ? Math.max(2048, Math.ceil(file.data.length / 64)) : 2048), 0)
+
 export function promptTokens(system: string, turns: AiTurn[], tools?: ToolSpec[]) {
-  let size = tokens(system) + (tools ? tokens(JSON.stringify(tools)) : 0) + 16
+  const size = tokens(system) + (tools ? tokens(JSON.stringify(tools)) : 0) + 16
+  return size + turnTokens(turns)
+}
+
+export function turnTokens(turns: AiTurn[]) {
+  let size = 0
   for (const turn of turns) {
     size += 8
     if (turn.role === 'assistant') {
@@ -30,9 +49,7 @@ export function promptTokens(system: string, turns: AiTurn[], tools?: ToolSpec[]
       continue
     }
     for (const part of turn.role === 'user' ? [turn] : turn.results) {
-      size += tokens(part.content) + 8
-      for (const file of part.files ?? [])
-        size += file.mimeType === 'application/pdf' ? Math.max(2048, Math.ceil(file.data.length / 64)) : 2048
+      size += tokens(part.content) + 8 + fileTokens(part.files)
     }
   }
   return size

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AiTurnRecord } from '../../shared/ai'
-import { clipped, tokens } from './budget'
+import { clipped, turnTokens } from './budget'
 import { askHistory, cardNotes } from './tasks'
 import type { AiTurn } from './sse'
 
@@ -42,12 +42,12 @@ function blocks(turns: AiTurnRecord[], zone: string) {
     if (note && end >= note.count) {
       const group = turns.slice(end - note.count, end)
       if (fingerprint(group) === note.hash) {
-        result.push({ turns: group, text: note.text, cost: tokens(note.text) + 48 })
+        result.push({ turns: group, text: note.text, cost: turnTokens(memoryTurn(note.text)) })
         end -= note.count
         continue
       }
     }
-    const cost = tokens(turn.question) + tokens(turn.answer) + tokens(cardNotes(turn.events, zone)) + 16
+    const cost = turnTokens(askHistory([turn], zone))
     result.push({ turns: [turn], cost })
     end--
   }
@@ -78,13 +78,13 @@ export function planHistory(turns: AiTurnRecord[], zone: string, room: number, m
   const group = history.slice(start, end).flatMap(block => block.turns)
   const assemble = (summary?: string) => {
     const parts = summary
-      ? [...history.slice(0, start), { turns: group, text: summary, cost: tokens(summary) + 48 }, ...history.slice(end)]
+      ? [...history.slice(0, start), { turns: group, text: summary, cost: turnTokens(memoryTurn(summary)) }, ...history.slice(end)]
       : history
     const messages: AiTurn[] = []
     let left = room
     let covered = 0
-    for (const part of parts.reverse()) {
-      if (part.cost > left) continue
+    for (const part of parts.toReversed()) {
+      if (part.cost > left) break
       messages.unshift(...(part.text ? memoryTurn(part.text) : askHistory(part.turns, zone)))
       covered += part.turns.length
       left -= part.cost

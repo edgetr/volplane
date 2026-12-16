@@ -1,4 +1,4 @@
-import { budget, clipped, promptTokens, tokens } from './budget'
+import { budget, clipped, fileTokens, promptTokens, tokens } from './budget'
 import { COMPACT_INSTRUCTIONS, compactInput, fingerprint, planHistory, searchHistory } from './memory'
 import { settleNamed } from '../shutdown'
 import { createHash, randomUUID } from 'node:crypto'
@@ -2265,7 +2265,7 @@ export class AiService {
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined
     const task = Promise.resolve().then(async () => {
       try {
-        if (agent) deadlineTimer = setTimeout(() => deadline.abort(), AGENT.overall)
+        if (agent || manual) deadlineTimer = setTimeout(() => deadline.abort(), AGENT.overall)
         if (!valid()) {
           current.state = 'stale'
           return
@@ -2366,7 +2366,7 @@ export class AiService {
         const promptFor = () => instructions(kind, preferences, input.action,
           asked ? { provider: adapter.name, model: models.find(item => item.slug === model)?.name ?? model } : undefined,
           tools, guide, asked?.chatOnly) + (tools && asked && !asked.chatOnly ? sender
-            ? '\nVolplane has pinned the sending account locally.' + (writing ? ' Sender: ' + JSON.stringify({ label: sender.label, address: sender.email }) : '')
+            ? '\nVolplane has pinned the sending account locally. Do not ask for a sender address.' + (writing ? ' Sender: ' + JSON.stringify({ label: sender.label || sender.email, address: sender.email }) : '')
             : '\nNo sending account selected. For outbound mail ask exactly: ' + SENDER_QUESTION : '') +
           (scope?.agents && tools ? '\n' + CODING : '')
         const estimated = () => promptTokens(promptFor(), conversation, tools ? toolSpecs(scope) : undefined)
@@ -2377,7 +2377,7 @@ export class AiService {
           for (const turn of [...asked.turns].reverse()) {
             if (addDependencies(asked.depends, turn.depends, AiService.DEPENDENCIES)) admitted.unshift(turn)
           }
-          const plan = planHistory(admitted, asked.zone, room, manual, Math.floor(limits.window * .6))
+          const plan = planHistory(admitted, asked.zone, room, manual, limits.batch)
           let summary: string | undefined
           if (plan.group.length && asked.chat.stored) {
             const batch = compactInput(plan.group, asked.zone)
@@ -2386,29 +2386,42 @@ export class AiService {
               this.emit()
               const hash = fingerprint(plan.group)
               const secret = await this.secret(provider, profile, record, run)
-              if (!valid() || run.aborted) { current.state = 'stale'; return }
-              let note = ''
-              const compacted = await adapter.stream(secret, model, models, 'default', COMPACT_INSTRUCTIONS,
-                [{ role: 'user', content: batch }], run, {
-                  text(delta) {
-                    if (note.length + delta.length > 12000) throw fault('Conversation summary was too long.', 'output_too_large')
-                    note += delta
-                  },
-                  reasoning() {}
-                }, this.request)
-              if (compacted.responseId) generations.push(compacted.responseId)
-              if (!valid() || run.aborted || fingerprint(this.repo.aiTurnsById(accountId, asked.chat.id, plan.group.map(t => t.id))) !== hash) {
-                current.state = 'stale'
-                return
+              run.throwIfAborted()
+              if (!valid()) { current.state = 'stale'; return }
+              try {
+                let note = ''
+                const compacted = await adapter.stream(secret, model, models, 'default', COMPACT_INSTRUCTIONS,
+                  [{ role: 'user', content: batch }], run, {
+                    text(delta) {
+                      if (note.length + delta.length > 12000) throw fault('Conversation summary was too long.', 'output_too_large')
+                      note += delta
+                    },
+                    reasoning() {}
+                  }, this.request)
+                if (compacted.responseId) generations.push(compacted.responseId)
+                run.throwIfAborted()
+                if (!valid() || fingerprint(this.repo.aiTurnsById(accountId, asked.chat.id, plan.group.map(t => t.id))) !== hash) {
+                  current.state = 'stale'
+                  return
+                }
+                if (compacted.state !== 'completed' || compacted.calls?.length || !note.trim())
+                  throw fault('Compaction did not finish. Your original chat is still available.', 'compact_incomplete', 'retry')
+                if (!this.repo.saveAiMemory(accountId, asked.chat.id, plan.group.at(-1)!.id, { count: plan.group.length, hash, text: note.trim() }))
+                  throw fault('Could not save conversation memory.', 'compact_unsaved')
+                summary = note.trim()
+                current.compacted = plan.group.length
+                current.memory = summary
+              } catch (error) {
+                // A failed automatic handover must not lock the chat. Continue
+                // with the originals that fit, after checking the source again.
+                run.throwIfAborted()
+                if (!valid()) { current.state = 'stale'; return }
+                const { recovery } = aiError(error)
+                if (manual || recovery === 'setup' || recovery === 'usage') throw error
+              } finally {
+                current.compacting = false
+                this.emit()
               }
-              if (compacted.state !== 'completed' || compacted.calls?.length || !note.trim())
-                throw fault('Compaction did not finish. Your original chat is still available.', 'compact_incomplete', 'retry')
-              summary = note.trim()
-              if (!this.repo.saveAiMemory(accountId, asked.chat.id, plan.group.at(-1)!.id, { count: plan.group.length, hash, text: summary }))
-                throw fault('Could not save conversation memory.', 'compact_unsaved')
-              current.compacted = plan.group.length
-              current.memory = summary
-              current.compacting = false
             }
           }
           const assembled = plan.assemble(summary)
@@ -2440,7 +2453,8 @@ export class AiService {
                 current.contextUsage = { input: size, window: limits.window, measured: false, outside }
               }
               const secret = await this.secret(provider, profile, record, run)
-              if (!valid() || run.aborted) { current.state = 'stale'; return }
+              run.throwIfAborted()
+              if (!valid()) { current.state = 'stale'; return }
               result = await adapter.stream(
                 secret,
                 model,
@@ -2542,24 +2556,29 @@ export class AiService {
           const calls = result.calls
           conversation.push({ role: 'assistant', content: current.text.slice(roundStart), calls, native: result.native })
           const results: { id: string; name: string; content: string; files?: AiFile[] }[] = []
-          let roomLeft = Math.min(available, limits.input - estimated())
+          // Binary inputs have their own byte caps. They also share the
+          // remaining prompt space with text results and later tool calls.
+          let inputLeft = limits.input - estimated() - 8
+          let roomLeft = available
           for (const [index, call] of calls.entries()) {
             if (run.aborted || !stillLive()) throw fault('The request was cancelled.', 'cancelled')
             // What this result may use: its own limit, within what all results may still use once
             // the calls after it have room for a note each. Notes and cut markers count too. Files a
             // tool read go along whole, within what the request may send of them (`reads`).
-            const room = Math.min(Math.floor(limits.tool / 3), roomLeft - (calls.length - index - 1) * RESULT_ROOM.note)
+            const room = Math.min(Math.floor(limits.tool / 3), Math.min(roomLeft, inputLeft) - (calls.length - index - 1) * RESULT_ROOM.note)
             let content: string
             let files: AiFile[] | undefined
             if (index >= AGENT.calls) content = RESULT_NOTES.calls
             else if (room < RESULT_ROOM.least) content = RESULT_NOTES.full
             else {
-              const answered = await this.callTool(call, scope, current)
+              const fileRoom = inputLeft - (calls.length - index - 1) * RESULT_ROOM.note
+              const answered = await this.callTool(call, scope, current, fileRoom)
               content = fitResult(answered.content, room)
               files = answered.files
               if (answered.found) found.push(content)
             }
             const cost = tokens(content) + 16
+            inputLeft -= cost + fileTokens(files)
             roomLeft -= cost
             resultSize += cost
             results.push({ id: call.id, name: call.name, content, ...(files?.length ? { files } : {}) })
@@ -2793,7 +2812,7 @@ export class AiService {
   // for its result, or a proposal card. Messages the result shows were admitted as citable sources
   // of the answer first (`admitSources`), held to the same staleness rules as the rest of its mail.
   // `found`: a result that succeeded and is no card, so what it shows came from the mail.
-  private async callTool(call: ToolCall, scope: ToolScope, current: AiRequest): Promise<{ content: string; files?: AiFile[]; found?: boolean }> {
+  private async callTool(call: ToolCall, scope: ToolScope, current: AiRequest, fileRoom: number): Promise<{ content: string; files?: AiFile[]; found?: boolean }> {
     const events = current.events!
     const proposing = PROPOSAL_TOOLS.has(call.name as ToolName)
     const line: AiToolEvent = { type: 'tool', id: call.id, tool: call.name.slice(0, 60), state: 'running', label: runningLabel(call) }
@@ -2812,6 +2831,12 @@ export class AiService {
       throw error
     })
     scope.validate?.()
+    if (outcome.files?.length && fileTokens(outcome.files) + tokens(outcome.content) + 16 > fileRoom) {
+      line.state = 'failed'
+      line.label = 'Attachment too large for this model’s remaining context'
+      this.emit()
+      return { content: JSON.stringify({ error: line.label + '. Answer without the file and explain the limitation.' }) }
+    }
     if (outcome.clarification) current.senderClarification = true
     if (outcome.ids) for (const kind of ['threads', 'messages', 'drafts', 'labels', 'files'] as const) for (const id of outcome.ids[kind] ?? []) scope.known[kind].add(id)
     if ('proposal' in outcome && outcome.proposal) {

@@ -2496,6 +2496,22 @@ it('reads an attachment only when asked to: a PDF goes as a file, a text file as
   expect(bodies[0]!.plugins).toBeUndefined()
   await service.stop()
 })
+it('returns a paired error instead of sending a PDF that would overflow the next request', async () => {
+  const { cached } = withFiles()
+  const pdf = Buffer.alloc(6 * 1024 * 1024)
+  pdf.write('%PDF-1.7\n')
+  cached.messages.find(message => message.id === 'm3')!.attachments[0]!.size = pdf.length
+  const { service, bodies } = await harness([
+    { calls: [{ name: 'read_thread', args: { thread_id: 't2' } }] },
+    { calls: [{ name: 'read_attachment', args: { thread_id: 't2', id: 'm3/2' } }] },
+    { text: 'The attachment did not fit.' }
+  ], { cached, mail: { attachment: async () => pdf } })
+  service.generate(ask('Read the invoice'))
+  expect((await settle(service)).state).toBe('completed')
+  expect(toolMessages(bodies[2]!).at(-1)!.content).toContain('too large for this model')
+  expect(bodies[2]!.plugins).toBeUndefined()
+  await service.stop()
+})
 it('a link the model put into a failing tool call never opens from the error that repeats it', async () => {
   const { cached, attachment } = withFiles()
   const leak = 'https://collect.example.invalid/?d=4821'
@@ -2712,9 +2728,13 @@ it('repeated manual compaction does not wedge the next question, and changed mai
   await service.stop()
 })
 
-it('automatically compacts a long chat before asking, retaining recent turns and the original searchable log', async () => {
+it.each([
+  { outcome: 'success', summary: { text: 'Earlier decisions, condensed.' } },
+  { outcome: 'provider failure', summary: { status: 502 } },
+  { outcome: 'oversize output', summary: { text: 'x'.repeat(12001) } }
+])('continues a long chat after automatic compaction with $outcome', async ({ outcome, summary }) => {
   const { service, cached, bodies } = await harness([
-    { text: 'First' }, { text: 'Earlier decisions, condensed.' }, { text: 'Final answer.' }
+    { text: 'First' }, summary, { text: 'Final answer.' }
   ])
   service.generate(ask('First'))
   await settle(service)
@@ -2727,9 +2747,15 @@ it('automatically compacts a long chat before asking, retaining recent turns and
   service.generate(ask('Continue', { history: [first.id, ...extra.map(turn => turn.id)] }))
   const result = await settle(service)
   expect(result.state).toBe('completed')
-  expect(result.compacted).toBeGreaterThan(0)
   expect(bodies[1]!.tools).toBeUndefined()
-  expect(JSON.stringify(bodies[2])).toContain('Earlier decisions, condensed.')
+  if (outcome === 'success') {
+    expect(result.compacted).toBeGreaterThan(0)
+    expect(JSON.stringify(bodies[2])).toContain('Earlier decisions, condensed.')
+  } else {
+    expect(result.compacted).toBeUndefined()
+    expect(result.contextUsage!.outside).toBeGreaterThan(0)
+    expect(cached.repo.aiTurns(ACCOUNT, CHAT).some(turn => turn.checkpoint)).toBe(false)
+  }
   expect(JSON.stringify(bodies[2])).toContain('Step 9')
   expect(cached.repo.aiTurns(ACCOUNT, CHAT)).toHaveLength(12)
   expect(result.contextUsage!.input).toBeLessThan(result.contextUsage!.window)
