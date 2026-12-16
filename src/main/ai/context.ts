@@ -125,7 +125,8 @@ const counted = (keys: Iterable<string>) =>
 export function addDependencies(
   depends: Dependencies,
   entries: Iterable<readonly [string, string]>,
-  cap: number
+  cap: number,
+  tupleCap = MAX_TURN_DEPENDENCIES
 ) {
   const merged = new Map<string, string>()
   for (const [key, value] of entries) {
@@ -143,7 +144,7 @@ export function addDependencies(
     merged.set(key, factText(joined))
   }
   const added = [...merged.keys()].filter((key) => !depends.has(key))
-  if (depends.size + added.length > MAX_TURN_DEPENDENCIES) return false
+  if (depends.size + added.length > tupleCap) return false
   if (counted(depends.keys()) + counted(added) > cap) return false
   for (const [key, value] of merged) depends.set(key, value)
   return true

@@ -560,7 +560,6 @@ export const AiRequest = z
     compacting: z.boolean().optional(),
     compacted: z.number().int().positive().optional(),
     memory: z.string().max(12000).optional(),
-    memoryCount: z.number().int().positive().optional(),
     moreToCompact: z.boolean().optional(),
     // Follow-ups the answer suggests, offered under the newest answer; asked only on a click.
     next: NextSteps.optional()

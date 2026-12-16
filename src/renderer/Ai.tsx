@@ -667,8 +667,7 @@ function ChatContext({ chat }: { chat: AskChat }) {
   const completed = chat.turns.filter(turn => turn.request.state === 'completed')
   const latest = completed.at(-1)
   const originals = completed.filter(turn => !turn.manual)
-  const covered = originals.reduce((count, turn) => count + (turn.request.memoryCount ?? 0), 0)
-  const ready = latest?.manual ? !!latest.request.moreToCompact : originals.length > covered + 1
+  const ready = latest?.request.moreToCompact ?? (!latest?.manual && originals.length > 1)
   if (!usage && !notes.length && !ready) return null
   const percent = usage ? Math.min(100, Math.ceil(100 * usage.input / usage.window)) : null
   return (

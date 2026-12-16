@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { AiTurnRecord } from '../../shared/ai'
 import { clipped, turnTokens } from './budget'
-import { localStamp } from './context'
+import { addDependencies, localStamp, type Dependencies } from './context'
 import { askHistory, cardNotes, SUMMARY_REQUEST } from './tasks'
 import type { AiTurn } from './sse'
 
@@ -14,7 +14,7 @@ export function fingerprint(turns: AiTurnRecord[]) {
   return hash.digest('hex')
 }
 
-export function checkpointGroup(turns: AiTurnRecord[], end: number) {
+function checkpointGroup(turns: AiTurnRecord[], end: number) {
   const note = turns[end - 1]?.checkpoint
   if (!note || end < note.count) return null
   const group = turns.slice(end - note.count, end)
@@ -41,20 +41,25 @@ export function memoryTurn(text: string): AiTurn[] {
   ]
 }
 
-type Block = { turns: AiTurnRecord[]; text?: string; cost: number }
-function blocks(turns: AiTurnRecord[], zone: string) {
+// Reserve 120 of the 400 sources for newer exchanges, current mail and tools.
+// Leave the same share of the stored tuple limit for label and split facts.
+export function fitsCheckpoint(turn: AiTurnRecord, depends: Dependencies = new Map()) {
+  return addDependencies(depends, turn.depends, 280, 560)
+}
+
+type Block = { turns: AiTurnRecord[]; text?: string }
+export function historyBlocks(turns: AiTurnRecord[]) {
   const result: Block[] = []
   for (let end = turns.length; end > 0;) {
     const turn = turns[end - 1]!
     const note = turn.checkpoint
     const group = checkpointGroup(turns, end)
     if (note && group) {
-      result.push({ turns: group, text: note.text, cost: turnTokens(memoryTurn(note.text)) })
+      result.push({ turns: group, text: note.text })
       end -= note.count
       continue
     }
-    const cost = turnTokens(askHistory([turn], zone))
-    result.push({ turns: [turn], cost })
+    result.push({ turns: [turn] })
     end--
   }
   return result.reverse()
@@ -63,7 +68,9 @@ function blocks(turns: AiTurnRecord[], zone: string) {
 // Keep recent turns verbatim. Each compaction consumes one bounded segment of
 // original turns. A very long imported chat can still search outside the window.
 export function planHistory(turns: AiTurnRecord[], zone: string, room: number, manual: boolean, batch: number) {
-  const history = blocks(turns, zone)
+  const history = historyBlocks(turns).map(block => ({
+    ...block, cost: turnTokens(block.text ? memoryTurn(block.text) : askHistory(block.turns, zone))
+  }))
   const total = history.reduce((size, block) => size + block.cost, 0)
   const compact = manual || total > room
   // Leave the most recent exchange alone, even when it uses more than
@@ -73,13 +80,18 @@ export function planHistory(turns: AiTurnRecord[], zone: string, room: number, m
   if (!manual) {
     while (tail > 0 && kept + history[tail - 1]!.cost <= room * .5) kept += history[--tail]!.cost
   }
-  const eligible = (part: Block) => !part.text && part.cost <= batch
+  const eligible = (part: typeof history[number]) =>
+    !part.text && part.cost <= batch && fitsCheckpoint(part.turns[0]!)
   let start = 0
   while (start < tail && !eligible(history[start]!)) start++
   let end = start
   let size = 0
-  while (end < tail && !history[end]!.text && size + history[end]!.cost <= batch) {
-    size += history[end++]!.cost
+  const depends: Dependencies = new Map()
+  while (end < tail) {
+    const part = history[end]!
+    if (part.text || size + part.cost > batch || !fitsCheckpoint(part.turns[0]!, depends)) break
+    size += part.cost
+    end++
   }
   const group = history.slice(start, end).flatMap(block => block.turns)
   const more = history.slice(end, tail).some(eligible)
@@ -90,11 +102,21 @@ export function planHistory(turns: AiTurnRecord[], zone: string, room: number, m
     const messages: AiTurn[] = []
     let left = room
     let covered = 0
-    for (const part of parts.toReversed()) {
-      if (part.cost > left || (admit && !admit(part.turns))) break
+    const include = (part: Block, cost: number) => {
+      if (cost > left || (admit && !admit(part.turns))) return false
       messages.unshift(...(part.text ? memoryTurn(part.text) : askHistory(part.turns, zone)))
       covered += part.turns.length
-      left -= part.cost
+      left -= cost
+      return true
+    }
+    // If newer mail crowds out an entire note, keep the contiguous suffix
+    // of originals that still fits, with each one's own permissions.
+    historyLoop: for (const part of parts.toReversed()) {
+      if (include(part, part.cost)) continue
+      if (!part.text) break
+      for (const turn of part.turns.toReversed()) {
+        if (!include({ turns: [turn] }, turnTokens(askHistory([turn], zone)))) break historyLoop
+      }
     }
     return { messages, outside: turns.length - covered }
   }

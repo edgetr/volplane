@@ -2741,6 +2741,57 @@ it('compacts the oldest eligible block and never skips over a missing exchange i
   await service.stop()
 })
 
+it('splits notes by distinct dependencies and falls back to the newest originals when a note cannot fit', async () => {
+  const { service, cached } = await harness([{ text: 'OK' }])
+  service.generate(ask('Test'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const turns = ['One', 'Two', 'Three', 'Recent'].map((answer, i) => ({
+    ...first, id: randomUUID(), answer,
+    depends: Array.from({ length: 200 }, (_, j): [string, string] => [i + '-' + j, 'rev'])
+  }))
+  const plan = () => planHistory(turns, 'UTC', 5000, true, 5000)
+  expect(plan().group).toEqual(turns.slice(0, 1))
+  expect(plan().more).toBe(true)
+  turns[1]!.depends = turns[0]!.depends.slice(0, 100)
+  expect(plan().group).toEqual(turns.slice(0, 2))
+  const deps = new Map<string, string>()
+  turns[2]!.depends = turns[3]!.depends
+  const result = plan().assemble('Both', group => addDependencies(deps, group.flatMap(t => t.depends), 360))
+  expect(result.outside).toBe(1)
+  expect(result.messages.filter(t => t.role === 'assistant').map(t => t.content)).toEqual(['Two', 'Three', 'Recent'])
+  turns[0]!.depends = Array.from({ length: 600 }, (_, i) => [splitKey('t' + i), 'default'])
+  expect(plan().group).toEqual(turns.slice(1, 2))
+  await service.stop()
+})
+
+it('reopens the same note when a stale exchange was omitted before compaction', async () => {
+  const { service, cached, bodies } = await harness([{ text: 'First' }, { text: 'Saved decision' }, { text: 'OK' }])
+  service.generate(ask('First'))
+  await settle(service)
+  const first = cached.repo.aiTurns(ACCOUNT, CHAT)[0]!
+  const extra = ['Unavailable', 'Third', 'Recent'].map((answer, i) => ({
+    ...first, id: randomUUID(), completedAt: first.completedAt + i + 1, answer,
+    depends: i === 0 ? [['missing', 'revision'] as [string, string]] : []
+  }))
+  cached.repo.saveAiTurns(ACCOUNT, { id: CHAT, kind: 'ask', threadId: null, title: 'Chat' }, extra)
+  const history = [first.id, ...extra.map(turn => turn.id)]
+  const input = ask('Compact conversation', { history })
+  service.generate({ ...input, ask: { ...input.ask, compact: true } })
+  expect(await settle(service)).toMatchObject({ state: 'completed', compacted: 2, omitted: [extra[0]!.id] })
+  const reopen = () => service.chat({ accountId: ACCOUNT, id: CHAT })!.turns
+  const turns = reopen()
+  expect(turns).toHaveLength(4)
+  expect(turns[2]!.request.memory).toBe('Saved decision')
+  expect(turns.at(-1)!.request.moreToCompact).toBe(false)
+  service.generate(ask('Continue', { history }))
+  expect((await settle(service)).state).toBe('completed')
+  expect(JSON.stringify(bodies[2])).toContain('Saved decision')
+  cached.messages[0]!.text = 'Changed since compaction'
+  expect(reopen()[2]!.request.memory).toBeUndefined()
+  await service.stop()
+})
+
 it('respects the stored tuple limit even for split facts and leaves the dependency set intact on overflow', () => {
   const deps = new Map(Array.from({ length: 799 }, (_, i) => [splitKey('t' + i), 'default'] as const))
   expect(addDependencies(deps, [['m1', 'r'], ['m2', 'r']], 400)).toBe(false)

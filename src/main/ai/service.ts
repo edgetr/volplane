@@ -1,5 +1,5 @@
 import { budget, clipped, fileTokens, promptTokens, tokens, turnTokens } from './budget'
-import { COMPACT_INSTRUCTIONS, checkpointGroup, compactInput, fingerprint, planHistory, searchHistory } from './memory'
+import { COMPACT_INSTRUCTIONS, compactInput, fingerprint, fitsCheckpoint, historyBlocks, planHistory, searchHistory } from './memory'
 import { settleNamed } from '../shutdown'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -163,7 +163,7 @@ function turnRequest(turn: AiTurnRecord, showNote: boolean): AiRequest {
     startedAt: turn.startedAt,
     completedAt: turn.completedAt,
     ...(turn.contextUsage ? { contextUsage: turn.contextUsage } : {}),
-    ...(showNote && turn.checkpoint ? { memory: turn.checkpoint.text, memoryCount: turn.checkpoint.count } : {}),
+    ...(showNote && turn.checkpoint ? { memory: turn.checkpoint.text } : {}),
     ...(turn.compacted ? { compacted: turn.compacted } : {}),
     ...(turn.omitted.length ? { omitted: turn.omitted } : {}),
     ...(turn.events?.length ? { events: turn.events } : {}),
@@ -1977,7 +1977,11 @@ export class AiService {
   }
   private chatView(accountId: string, item: AiChatItem): AiChatView {
     const turns = this.repo.aiTurns(accountId, item.id)
-    const valid = this.turnValidator(accountId, null)
+    // Keep the full transcript on screen, but resolve notes against the
+    // same eligible originals and in the same order as the next request.
+    const blocks = historyBlocks(turns.filter(this.turnValidator(accountId, null)))
+    const notes = new Set(blocks.filter(block => block.text).map(block => block.turns.at(-1)!))
+    const moreToCompact = blocks.slice(0, -1).some(block => !block.text && fitsCheckpoint(block.turns[0]!))
     return {
       id: item.id,
       kind: item.kind,
@@ -1987,7 +1991,10 @@ export class AiService {
       updatedAt: item.updatedAt,
       turns: turns.map((turn, index) => ({
         question: turn.question, summary: turn.kind === 'summary',
-        request: turnRequest(turn, !!checkpointGroup(turns, index + 1)?.every(valid))
+        request: {
+          ...turnRequest(turn, notes.has(turn)),
+          ...(index === turns.length - 1 ? { moreToCompact } : {})
+        }
       }))
     }
   }
