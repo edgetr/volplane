@@ -1087,9 +1087,6 @@ html.motion .reveal.shown {
   flex: 1 1 auto;
 }
 .sending b {
-  display: inline-block;
-  min-width: 1.3em;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .ring {
@@ -1329,6 +1326,10 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
 }
 
 @media (max-width: 640px) {
+  .sending {
+    gap: 8px;
+    padding-inline: 10px;
+  }
   .m-wrap {
     padding: 0 16px;
   }

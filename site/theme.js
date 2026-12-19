@@ -78,11 +78,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'))
   }
 
-  const isHomePage = () => {
-    const p = location.pathname
-    return p === '/' || p === '/index.html'
-  }
+  const isHomePage = () => !!document.querySelector('.m-hero')
 
+  const base = document.querySelector('link[href$="flight.css"]').href.replace(/flight.css$/, '')
   const getCommands = () => {
     const isDark = root.dataset.shown === 'dark'
     return [
@@ -90,10 +88,10 @@ document.addEventListener('DOMContentLoaded', () => {
         id: 'inbox',
         group: 'Sections',
         title: 'Inbox',
-        detail: 'Interactive keyboard mail desk',
+        detail: 'Try the sample inbox',
         hint: 'Section',
         keywords: 'inbox mail desk hero cockpit priority waiting shortcuts j k e z',
-        href: '/#inbox',
+        href: base + 'index.html#inbox',
         hash: '#inbox'
       },
       {
@@ -103,37 +101,27 @@ document.addEventListener('DOMContentLoaded', () => {
         detail: 'Ask AI, Splits & Noise, and 10s Undo',
         hint: 'Section',
         keywords: 'workflows ask ai splits noise undo send delay showcase tabs',
-        href: '/#workflows',
+        href: base + 'index.html#workflows',
         hash: '#workflows'
       },
       {
         id: 'privacy',
         group: 'Sections',
         title: 'Privacy',
-        detail: 'Local-first storage and GPL-3.0 source',
+        detail: 'Where your mail goes',
         hint: 'Section',
         keywords: 'privacy open source local gpl github security data servers',
-        href: '/#privacy',
+        href: base + 'index.html#privacy',
         hash: '#privacy'
-      },
-      {
-        id: 'faq',
-        group: 'Sections',
-        title: 'FAQ',
-        detail: 'Common questions, installs, and Google sign-in',
-        hint: 'Section',
-        keywords: 'faq questions free open source linux updates warning google',
-        href: '/#faq',
-        hash: '#faq'
       },
       {
         id: 'docs',
         group: 'Navigate',
         title: 'Docs',
-        detail: 'Setup guides, triage, splits, and AI configuration',
+        detail: 'Get help using Volplane',
         hint: '/docs',
         keywords: 'docs documentation guide manual setup help',
-        href: '/docs'
+        href: base + 'docs.html'
       },
       {
         id: 'shortcuts',
@@ -142,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         detail: 'Complete Mac and Windows key reference',
         hint: '/docs/shortcuts',
         keywords: 'keyboard shortcuts keys bindings mac windows reference',
-        href: '/docs/shortcuts'
+        href: base + 'docs/shortcuts.html'
       },
       {
         id: 'download',
@@ -151,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
         detail: 'Installers for Mac (Apple silicon) and Windows',
         hint: '/download',
         keywords: 'download install dmg exe mac windows release',
-        href: '/download'
+        href: base + 'download.html'
       },
       {
         id: 'github',
@@ -167,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
         id: 'theme',
         group: 'Appearance',
         title: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-        detail: isDark ? 'Change surface to cool light paper' : 'Return to obsidian dark cockpit',
+        detail: isDark ? 'Use light mode' : 'Use dark mode',
         hint: 'Theme',
         keywords: 'toggle theme dark light mode appearance switch color',
         action: toggleTheme
@@ -176,6 +164,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const trigger = document.getElementById('cmd-trigger')
+  trigger?.setAttribute('aria-label', isMac ? 'Jump ⌘K' : 'Jump Ctrl K')
+  trigger?.setAttribute('aria-keyshortcuts', isMac ? 'Meta+k' : 'Control+k')
 
   const backdrop = document.createElement('div')
   backdrop.className = 'palette-backdrop'
@@ -207,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
   input.type = 'text'
   input.className = 'palette-input'
   input.id = 'palette-input'
+  input.setAttribute('aria-label','Find a page or action')
   input.placeholder = 'Jump to a section, page, or action…'
   input.setAttribute('autocomplete', 'off')
   input.setAttribute('spellcheck', 'false')
@@ -269,6 +260,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return terms.every((term) => hay.includes(term))
     })
 
+    if (query) {
+      const rank = cmd => cmd.title.toLowerCase().includes(query) ? 0 : 1
+      filtered.sort((a,b) => rank(a) - rank(b))
+    }
     if (activeIndex >= filtered.length) activeIndex = 0
     list.textContent = ''
 
@@ -420,6 +415,13 @@ document.addEventListener('DOMContentLoaded', () => {
   })
 
   dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      if (document.activeElement === input) escChip.focus()
+      else input.focus()
+      return
+    }
+    if (event.key === 'Enter' && event.target === escChip) return
     if (event.key === 'Escape') {
       event.preventDefault()
       closePalette(true)

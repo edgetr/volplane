@@ -74,7 +74,7 @@
     const splitLabels = { priority: 'Priority', other: 'Other', waiting: 'Waiting' }
     const archivedBySplit = { priority: [], other: [], waiting: [] }
     let activeSplit = 'priority'
-    let held = false
+
     let inboxVisible = true
     let keyboardVisible = false
     let archiving = false
@@ -121,9 +121,9 @@
       updateStatus(statusText ?? splitLabels[activeSplit])
     }
 
-    const switchSplit = (name, userInitiated = false) => {
+    const switchSplit = (name) => {
       if (!splitLists[name]) return
-      if (userInitiated) held = true
+
       activeSplit = name
       closeReply()
       splitTabs.forEach((tab) => {
@@ -142,8 +142,9 @@
     const archive = async () => {
       if (archiving) return
       const list = activeList()
+      const split = activeSplit
       const all = rows()
-      if (!list || all.length <= 1) {
+      if (!list || !all.length) {
         updateStatus('All caught up — press Z to undo')
         return
       }
@@ -158,9 +159,9 @@
       row.classList.remove('leaving', 'selected')
       const sender = row.dataset.sender ?? 'Conversation'
       row.remove()
-      archivedBySplit[activeSplit].push({ row, index, sender })
+      archivedBySplit[split].push({ row, index, sender })
       updateCounts()
-      select(Math.min(index, rows().length - 1), `Marked done: ${sender}`)
+      if (split === activeSplit) select(Math.min(index, rows().length - 1), rows().length ? `Marked done: ${sender}` : 'All caught up — press Z to undo')
       archiving = false
     }
 
@@ -187,7 +188,7 @@
       if (replyTo) replyTo.textContent = `Reply to ${row.dataset.sender ?? ''}`
       if (replySubj) replySubj.textContent = `Re: ${row.dataset.subject ?? ''}`
       replyBar.hidden = false
-      updateStatus(`Drafting reply to ${row.dataset.sender ?? ''}`)
+      updateStatus(`Replying to ${row.dataset.sender ?? ''}`)
     }
 
     const step = (by) => {
@@ -196,13 +197,13 @@
     }
 
     splitTabs.forEach((tab, idx) => {
-      tab.addEventListener('click', () => switchSplit(tab.dataset.splitTab, true))
+      tab.addEventListener('click', () => switchSplit(tab.dataset.splitTab))
       tab.addEventListener('keydown', (event) => {
         if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
         event.preventDefault()
         const dir = event.key === 'ArrowRight' ? 1 : -1
         const nextTab = splitTabs[(idx + dir + splitTabs.length) % splitTabs.length]
-        switchSplit(nextTab.dataset.splitTab, true)
+        switchSplit(nextTab.dataset.splitTab)
         nextTab.focus()
       })
     })
@@ -210,14 +211,14 @@
     cockpit.addEventListener('click', (event) => {
       const row = event.target.closest?.('.mail-row')
       if (row && activeList()?.contains(row)) {
-        held = true
+
         const idx = rows().indexOf(row)
         if (idx >= 0) select(idx, splitLabels[activeSplit])
         return
       }
       const ck = event.target.closest?.('[data-ck]')
       if (!ck) return
-      held = true
+
       const action = ck.dataset.ck
       if (action === 'move') step(1)
       else if (action === 'e') archive()
@@ -226,7 +227,7 @@
     })
 
     replyClose?.addEventListener('click', () => {
-      held = true
+
       closeReply()
       updateStatus(splitLabels[activeSplit])
     })
@@ -242,30 +243,30 @@
         updateStatus(splitLabels[activeSplit])
         return
       }
-      if (isTypingTarget(event.target)) return
+      if (isTypingTarget(event.target) && !cockpit.contains(event.target)) return
       if (!isCockpitInteractive()) return
 
       const key = event.key.toLowerCase()
       const focusedInside = cockpit.contains(document.activeElement)
       if (key === 'j' || (focusedInside && event.key === 'ArrowDown')) {
         event.preventDefault()
-        held = true
+
         step(1)
       } else if (key === 'k' || (focusedInside && event.key === 'ArrowUp')) {
         event.preventDefault()
-        held = true
+
         step(-1)
       } else if (key === 'e') {
         event.preventDefault()
-        held = true
+
         archive()
       } else if (key === 'r') {
         event.preventDefault()
-        held = true
+
         openReply()
       } else if (key === 'z') {
         event.preventDefault()
-        held = true
+
         undo()
       }
     })
@@ -273,29 +274,10 @@
     updateCounts()
     updateStatus(splitLabels[activeSplit])
 
-    const play = async () => {
-      await wait(1200)
-      while (inboxVisible && !held && !still && activeSplit === 'priority') {
-        step(1)
-        await wait(950)
-        if (!inboxVisible || held || activeSplit !== 'priority') return
-        step(1)
-        await wait(950)
-        if (!inboxVisible || held || activeSplit !== 'priority') return
-        await archive()
-        await wait(1200)
-        if (!inboxVisible || held || activeSplit !== 'priority') return
-        undo()
-        await wait(1800)
-      }
-    }
-
     const kbSection = document.getElementById('keyboard')
     new IntersectionObserver(
       ([entry]) => {
-        const was = inboxVisible
         inboxVisible = entry.isIntersecting
-        if (inboxVisible && !was && !held && !still) play()
       },
       { threshold: 0.12 }
     ).observe(band)
@@ -312,7 +294,6 @@
     if (!still) {
       const rect = band.getBoundingClientRect()
       inboxVisible = rect.top < window.innerHeight && rect.bottom > 0
-      if (inboxVisible) play()
     }
   }
 
@@ -334,7 +315,7 @@
       const cites = [...panel.querySelectorAll('.cite')]
       const card = panel.querySelector('.ask-card')
       const badge = panel.querySelector('[data-ask-badge]')
-      if (badge) badge.textContent = 'Draft'
+      if (badge && !timer && !draft.isContentEditable) badge.textContent = 'Draft'
       // Populate full answer immediately so Ask AI never appears blank, then briskly accent cites + draft card.
       parts.forEach((part) => (part.textContent = part.dataset.text ?? ''))
       if (final) {
@@ -407,21 +388,18 @@
 
       reset()
       if (final) return
-      for (let s = 10; s >= 6 && live(); s--) {
+      for (let s = 10; s >= 1 && live(); s--) {
         if (bar.classList.contains('undone')) return
         const b = label.querySelector('b')
         if (b) b.textContent = String(s)
         bar.dataset.sec = String(s - 1)
-        await wait(950)
+        await wait(1000)
       }
       if (!live() || bar.classList.contains('undone')) return
-      chip.classList.add('pressed')
-      await wait(150)
-      chip.classList.remove('pressed')
       bar.classList.add('undone')
-      chip.textContent = 'Saved'
+      chip.textContent = 'Done'
       chip.disabled = true
-      label.textContent = 'Not sent. Back in Drafts.'
+      label.textContent = 'Preview complete.'
     }
 
     const runners = { ask: runAsk, splits: runSplits, undo: runUndo }
@@ -431,7 +409,7 @@
       const panel = panels[name]
       const fn = runners[name]
       if (!panel || !fn) return
-      if (still) {
+      if (still && name !== 'undo') {
         fn(panel, { live: () => false, final: true })
         return
       }
@@ -477,14 +455,60 @@
       })
     })
 
-    // Interactive controls inside each workflow specimen
-    section.querySelector('[data-ask-send]')?.addEventListener('click', () => {
-      const badge = section.querySelector('[data-ask-badge]')
-      if (badge) badge.textContent = 'Queued (10s undo)'
+    // A self-contained text editor for the fictional draft. No network access.
+    const draft = section.querySelector('[data-demo-text]')
+    const edit = section.querySelector('[data-ask-edit]')
+    const preview = section.querySelector('[data-ask-send]')
+    const badge = section.querySelector('[data-ask-badge]')
+    let timer
+    function finishEditing() {
+      draft.contentEditable = 'false'
+      edit.textContent = 'Edit draft'
+      badge.textContent = 'Draft'
+      preview.disabled = !draft.innerText.trim()
+    }
+    edit.addEventListener('click', () => {
+      if (draft.isContentEditable) return finishEditing()
+      draft.contentEditable = 'plaintext-only'
+      draft.setAttribute('aria-label', 'Edit the sample reply')
+      edit.textContent = 'Done'
+      badge.textContent = 'Editing draft'
+      preview.disabled = true
+      draft.focus()
     })
-    section.querySelector('[data-ask-edit]')?.addEventListener('click', () => {
-      const badge = section.querySelector('[data-ask-badge]')
-      if (badge) badge.textContent = 'Editing in composer'
+    preview.addEventListener('click', () => {
+      const stop = () => {
+        clearInterval(timer)
+        timer = null
+        preview.textContent = 'Preview send'
+        edit.disabled = false
+      }
+      if (timer) {
+        stop()
+        badge.textContent = 'Saved to drafts'
+        return
+      }
+      let seconds = 10
+      badge.textContent = 'Sending in 10s'
+      edit.disabled = true
+      preview.textContent = 'Undo'
+      timer = setInterval(() => {
+        seconds--
+        if (seconds > 0) badge.textContent = 'Sending in ' + seconds + 's'
+        else {
+          stop()
+          badge.textContent = 'Preview complete'
+        }
+      }, 1000)
+    })
+    addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'z') return
+      if (!inView || activeName !== 'undo' || document.documentElement.dataset.palette === 'open' || event.target.isContentEditable || event.target.matches('input, textarea')) return
+      const undo = section.querySelector('[data-undo-btn]')
+      if (!undo.disabled) {
+        event.preventDefault()
+        undo.click()
+      }
     })
     section.querySelector('[data-undo-btn]')?.addEventListener('click', (event) => {
       const bar = section.querySelector('.sending')
