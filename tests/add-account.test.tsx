@@ -22,10 +22,10 @@ it('adds an account by signing in with Google, saying first what Volplane does w
   await waitFor(() => expect(connect).toHaveBeenCalledWith({ provider: 'gmail' }))
   expect(close).toHaveBeenCalledOnce()
 })
-it('offers no sign-in when the build has no Google client, and shows a failed sign-in', async () => {
+it('offers guided import when the build has no Google client, and shows a failed sign-in', async () => {
   const { unmount } = render(<AddAccount open onClose={vi.fn()} accounts={accounts(false)} onConnect={vi.fn()} />)
-  expect((screen.getByRole('button', { name: 'Sign in with Google' }) as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.getByRole('status').textContent).toContain('no Google desktop client')
+  expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull()
+  expect(screen.getByRole('button', { name: /Choose a JSON file/ })).toBeTruthy()
   unmount()
   const connect = vi.fn(async () => {
     throw new Error('Google sign-in was cancelled.')
@@ -33,4 +33,39 @@ it('offers no sign-in when the build has no Google client, and shows a failed si
   render(<AddAccount open onClose={vi.fn()} accounts={accounts(true)} onConnect={connect} />)
   fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
   expect((await screen.findByRole('alert')).textContent).toContain('cancelled')
+})
+
+it('keeps a chosen client on failure and clears the handle on switching back to the built-in client', async () => {
+  const handle = crypto.randomUUID()
+  const forgetGoogleClient = vi.fn(async () => null)
+  const openLink = vi.fn(async () => null)
+  Object.defineProperty(window, 'volplane', { configurable: true, value: {
+    importGoogleClient: async () => ({ handle, project: 'test-project' }), forgetGoogleClient, openLink
+  } })
+  const connect = vi.fn(async () => { throw new Error('Google permission was declined.') })
+  render(<AddAccount open onClose={vi.fn()} accounts={accounts(true)} onConnect={connect} />)
+  const signIn = () => screen.getByRole('button', { name: 'Sign in with Google' })
+  await waitFor(() => expect(document.activeElement).toBe(signIn()))
+  // An import can finish between frames. The new step must be ready for the keyboard as soon as it renders.
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Use your own Google credentials' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open Google Cloud' }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose a JSON file/ }))
+    const gmail = await screen.findByRole('button', { name: 'Open Gmail API' })
+    expect(document.activeElement).toBe(gmail)
+    fireEvent.click(gmail)
+  } finally {
+    frame.mockRestore()
+  }
+  expect(openLink).toHaveBeenCalledWith({ url: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=test-project' })
+  fireEvent.click(signIn())
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(connect).toHaveBeenCalledWith({ provider: 'gmail', clientHandle: handle })
+  expect(forgetGoogleClient).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(forgetGoogleClient).toHaveBeenCalledWith({ handle })
+  fireEvent.click(signIn())
+  await screen.findByRole('alert')
+  expect(connect).toHaveBeenLastCalledWith({ provider: 'gmail' })
 })

@@ -2462,10 +2462,11 @@ export class MailRepository {
       .run(account.id, JSON.stringify(account))
     this.db.prepare('INSERT OR IGNORE INTO sync (account_id) VALUES (?)').run(account.id)
   }
-  connectAccount(account: Account, credentialLocation: string) {
+  connectAccount(account: Account, credentialLocation: string, personalClient = false) {
     this.db.transaction(() => {
       this.setAccount(account)
       this.saveSetting(`account-credentials:${account.id}`, credentialLocation)
+      this.saveSetting(`personal-client:${account.id}`, personalClient)
     })()
   }
   state(accountId: string): SyncState {

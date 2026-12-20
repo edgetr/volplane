@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { requests, results, type Method } from '../shared/contracts'
 import type { MailService } from './service'
+import { readGoogleClient } from './auth/import-google-client'
+import type { Client } from './auth/credential-store'
 import type { Accounts } from './accounts'
 import { AppError, publicError } from './errors'
 import type { AiService } from './ai/service'
@@ -126,6 +128,8 @@ export function registerIpc(
     return undefined
   }
   type DiscardPermit = { accountId: string; id: string; revision: number; due: number; expires: number }
+  // Only the window that picked the file can use it. No credentials or paths in replies.
+  const imports = new WeakMap<TrustedWindow, { handle: string; client: Client }>()
   const discardPermits = new WeakMap<TrustedWindow, Map<string, DiscardPermit>>()
   const readerBindings = new Map<number, Map<string, Binding>>()
   const readerCleanup = new Map<number, () => void>()
@@ -290,7 +294,7 @@ export function registerIpc(
         // Coding agents are the Mac's, set up and stopped from the main window.
         if (AGENT_METHODS.includes(method) && (owner.draftId !== undefined || !agents))
           throw new AppError('unauthorized', 'Manage coding agents from the main window.')
-        const accountManagement = ['accounts', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto'].includes(method)
+        const accountManagement = ['accounts', 'importGoogleClient', 'forgetGoogleClient', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto'].includes(method)
         if (accountManagement && (owner.draftId || owner.accountId))
           throw new AppError('unauthorized', 'Manage mail accounts from the main window.')
         const requested = requestAccount(request.data)
@@ -710,7 +714,38 @@ export function registerIpc(
             value = service.mailbox(requests.mailbox.parse(input))
             break
           case 'accounts': value = accounts?.view(); break
-          case 'connectAccount': value = await accounts!.connect(requests.connectAccount.parse(input)); break
+          case 'importGoogleClient': {
+            let { path } = requests.importGoogleClient.parse(input)
+            if (!path) {
+              const chosen = await dialog.showOpenDialog(activeWindow, {
+                title: 'Choose your Google Desktop client',
+                properties: ['openFile'],
+                filters: [{ name: 'Google credentials', extensions: ['json'] }]
+              })
+              if (chosen.canceled || !chosen.filePaths[0]) { value = null; break }
+              path = chosen.filePaths[0]
+            }
+            const { client, project } = await readGoogleClient(path)
+            const handle = randomUUID()
+            imports.set(owner, { handle, client })
+            value = { handle, project }
+            break
+          }
+          case 'forgetGoogleClient': {
+            if (imports.get(owner)?.handle === requests.forgetGoogleClient.parse(input).handle)
+              imports.delete(owner)
+            value = null
+            break
+          }
+          case 'connectAccount': {
+            const options = requests.connectAccount.parse(input)
+            const staged = imports.get(owner)
+            if (options.clientHandle && staged?.handle !== options.clientHandle)
+              throw new AppError('setup', 'Choose your Google JSON file again.')
+            value = await accounts!.connect(options, options.clientHandle ? staged?.client : undefined)
+            if (options.clientHandle && imports.get(owner) === staged) imports.delete(owner)
+            break
+          }
           case 'cancelAccountConnection': accounts?.cancelConnection(); value = null; break
           case 'selectAccount': {
             if (owner.input || owner.composerId || owner.mailTasks) throw new AppError('busy', 'Save the open draft and reply before switching accounts.')

@@ -473,9 +473,9 @@ export const errorMessage = (error: unknown) =>
 
 // Google's Sign in with Google branding (light theme): standard-colour G on white, fixed text.
 // https://developers.google.com/identity/branding-guidelines
-export function GoogleSignIn({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+export function GoogleSignIn({ disabled, onClick, ref }: { disabled?: boolean; onClick: () => void; ref?: React.Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" className="google-sign-in" disabled={disabled} onClick={onClick}>
+    <button ref={ref} type="button" className="google-sign-in" disabled={disabled} onClick={onClick}>
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
         <path
           fill="#EA4335"
@@ -501,6 +501,9 @@ export function GoogleSignIn({ disabled, onClick }: { disabled?: boolean; onClic
 // Said before the browser opens, per Google's in-product disclosure rule.
 export const googleAccess = () =>
   `Volplane reads, sends and organizes your Gmail directly from ${thisDevice()}.`
+
+export const googleSignInHint =
+  'If Google says Volplane is unverified, continue only if you trust it. Choose Advanced, then Go to Volplane (unsafe).'
 
 // Whether FileVault, which protects the mail Volplane keeps with the login password, is on. Read again
 // when the window regains focus, as it does on coming back from System Settings.

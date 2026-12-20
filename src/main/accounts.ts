@@ -6,7 +6,7 @@ import { MODIFY_SCOPE, type AllInboxes, type Snapshot, type Status } from '../sh
 import type { DraftView } from '../shared/drafts'
 import { mergedWindow, type ListWindow } from '../shared/lists'
 import type { MailRepository } from '../data/repository'
-import { CredentialStore } from './auth/credential-store'
+import { CredentialStore, type Client } from './auth/credential-store'
 import { GoogleAuth } from './auth/oauth'
 import { MailService } from './service'
 import { Gmail } from './mail/gmail'
@@ -53,6 +53,7 @@ export class Accounts {
   async load() {
     await this.removeOtherProviders()
     await this.finishRemovals()
+    await this.cleanCredentialFolders()
     const credential = this.legacyStore.credential()
     if (credential && !this.repo.account(credential.account.id)) this.repo.setAccount(credential.account)
     const legacyId = credential?.account.id ?? this.repo.accounts()[0]?.id
@@ -122,10 +123,13 @@ export class Accounts {
     }
   }
   private unavailable(account: Account): MailConnection {
-    const message = 'This account could not unlock its credentials. Reconnect to sign in again.'
+    const personal = this.personalClient(account.id)
+    const message = personal
+      ? 'Your Google credentials couldn’t be unlocked. Choose your JSON file again in Settings → Account → More.'
+      : 'This account could not unlock its credentials. Reconnect to sign in again.'
     return {
       accountId: account.id, issue: message,
-      configured: () => !!this.legacyStore.client(),
+      configured: () => !personal && !!this.legacyStore.client(),
       canModify: () => false, credential: () => null, stale: () => true,
       connect: async () => { throw new AppError('setup', message) },
       disconnect: async () => {}, clear: () => {},
@@ -137,6 +141,27 @@ export class Accounts {
     if (this.repo.accounts().some(a => a.id !== except &&
       [a.label || a.email, a.email].some(value => accountLabelKey(value) === key)))
       throw new AppError('invalid', 'Choose a different account label.')
+  }
+  // Remember both sides of a vault swap before writing. Only the committed location survives
+  // a crash. If Windows keeps a file locked, the next launch retries the unused folder.
+  private cleanupList() {
+    return this.repo.setting<string[]>('google-folder-cleanup', value =>
+      Array.isArray(value) ? value.filter(item => typeof item === 'string' && CREDENTIAL_LOCATION.test(item)) : [], [])
+  }
+  private async cleanCredentialFolders() {
+    const candidates = this.cleanupList()
+    if (!candidates.length) return
+    const live = new Set(this.repo.accounts().map(account => this.location(account.id)))
+    const retry: string[] = []
+    for (const location of candidates) {
+      if (live.has(location)) continue
+      try { await rm(join(this.directory, 'accounts', location), { recursive: true, force: true }) }
+      catch { retry.push(location) }
+    }
+    try { this.repo.saveSetting('google-folder-cleanup', retry) } catch { /* Retry at launch. */ }
+  }
+  private personalClient(id: string) {
+    return this.repo.setting(`personal-client:${id}`, value => value === true, false)
   }
   private location(id: string) {
     return this.repo.setting(`account-credentials:${id}`, value =>
@@ -156,14 +181,16 @@ export class Accounts {
       canModify: () => !!store.credential()?.scope.split(/\s+/).includes(MODIFY_SCOPE),
       credential: () => store.credential(), stale: () => store.stale(),
       connect: (signal, expected) => auth.connect(signal, expected),
-      disconnect: () => store.setCredential(null), clear: () => auth.clear(),
+      disconnect: forgetClient => store.setCredential(null, forgetClient ? null : store.issuer()), clear: () => auth.clear(),
       accessToken: signal => auth.token(signal), revoke: () => auth.revoke(),
       provider: (signal, lifetime, priority) => new Gmail(() => auth.token(lifetime), signal, id, priority)
     }
   }
   private async loadConnection(account: Account, directory: string): Promise<MailConnection> {
-    const store = new CredentialStore(directory)
+    const personal = this.personalClient(account.id)
+    const store = new CredentialStore(directory, personal ? 'saved' : undefined)
     await store.load()
+    if (personal && !store.client()) throw new AppError('setup', 'Choose your Google JSON file again.')
     this.assertCredential(account, store.credential()?.account)
     return this.googleConnection(account.id, store, new GoogleAuth(store, this.openBrowser))
   }
@@ -209,6 +236,7 @@ export class Accounts {
           account, connection: status?.connection ?? 'error', sync: status?.sync ?? 'error',
           notice: status?.notice ?? null, configured: status?.configured ?? false,
           canModify: status?.canModify ?? false,
+          ...(this.personalClient(account.id) ? { personalClient: true } : {}),
           ...(this.photos?.photo(account.id) ? { photo: this.photos.photo(account.id) } : {}),
           ...(this.photos?.chosen(account.id) ? { photoChosen: true } : {}),
           unread: this.repo.inboxCounts(account.id).unread,
@@ -267,9 +295,14 @@ export class Accounts {
     this.changed(this.service(id).status())
     return updated
   }
-  connect(_input: ConnectAccount): Promise<Snapshot> {
+  connect(input: ConnectAccount, client?: Client): Promise<Snapshot> {
+    if (!!input.clientHandle !== !!client)
+      return Promise.reject(new AppError('setup', 'Choose your Google JSON file again.'))
+    const expected = input.replaceAccountId ? this.repo.account(input.replaceAccountId) : undefined
+    if (input.replaceAccountId && !expected)
+      return Promise.reject(new AppError('invalid', 'This account is unavailable.'))
     if (this.pendingTask) return Promise.reject(new AppError('busy', 'An account connection is already running.'))
-    const task = this.connectNew()
+    const task = this.connectNew(expected ?? undefined, client)
     this.pendingTask = task
     return task.finally(() => { if (this.pendingTask === task) this.pendingTask = null })
   }
@@ -280,6 +313,8 @@ export class Accounts {
   // into a new credential folder, hinted at that mailbox and refused when Google returns another.
   // Its label, cached mail and everything else kept for it stay as they are.
   reconnect(id: string): Promise<Snapshot> {
+    if (this.personalClient(id))
+      return Promise.reject(new AppError('setup', 'Choose your Google JSON file again in Settings → Account → More.'))
     const expected = this.repo.account(id)
     if (!expected) return Promise.reject(new AppError('invalid', 'This account is unavailable.'))
     if (this.pendingTask) return Promise.reject(new AppError('busy', 'An account connection is already running.'))
@@ -293,60 +328,85 @@ export class Accounts {
     this.pendingTask = task
     return task.finally(() => { if (this.pendingTask === task) this.pendingTask = null })
   }
-  private async connectNew(expected?: Account) {
+  private assertCanReplace(id: string) {
+    const session = this.sessions.get(id)
+    if (session?.sending() || (!this.locked(id) && session?.status().connection === 'connecting'))
+      throw new AppError('busy', 'Wait for this account to finish sending or signing in, then try again.')
+  }
+  private async connectNew(expected?: Account, client?: Client) {
     if (this.pending || this.stopped) throw new AppError('busy', 'An account connection is already running.')
+    // Only a replacement names a mailbox before consent. Check again after Google returns,
+    // since a scheduled send can start while the browser is open.
+    if (expected) {
+      if (this.removing.has(expected.id)) throw new AppError('invalid', 'This account is unavailable.')
+      this.assertCanReplace(expected.id)
+    }
     const controller = new AbortController()
     this.pending = controller
     this.changed(null)
     const location = randomUUID()
     const directory = join(this.directory, 'accounts', location)
-    // Whether the account now uses the folder made here. Otherwise (cancelled, failed, already
-    // connected) it is removed again.
-    let kept = false
     try {
+      this.repo.saveSetting('google-folder-cleanup', [...this.cleanupList(), location])
       await mkdir(directory, { recursive: true, mode: 0o700 })
-      const store = new CredentialStore(directory)
+      const store = new CredentialStore(directory, client)
       await store.load()
       const auth = new GoogleAuth(store, this.openBrowser)
       let account: Account = await auth.connect(controller.signal, expected?.email ?? null)
       const connection = this.googleConnection(account.id, store, auth)
       if (controller.signal.aborted || this.stopped) {
-        await connection.disconnect(); connection.clear()
+        await connection.disconnect(true); connection.clear()
         throw new AppError('cancelled', 'Account connection cancelled.')
       }
       if (expected && (account.id !== expected.id || account.email.toLowerCase() !== expected.email.toLowerCase())) {
-        await connection.disconnect(); connection.clear()
+        await connection.disconnect(true); connection.clear()
         throw new AppError('unauthorized', 'The connected mail identity changed. Add the account again.')
       }
       const previous = this.repo.account(account.id)
-      if (previous && this.sessions.get(account.id)?.status().connection === 'connected') {
-        await connection.disconnect(); connection.clear()
+      const session = this.sessions.get(account.id)
+      if ((expected && !previous) || this.removing.has(account.id))
+        throw new AppError('invalid', 'This account is unavailable.')
+      if (previous && !expected && (client || this.personalClient(account.id)))
+        throw new AppError('invalid', 'This account is already in Volplane. Change its Google credentials in Settings → Account → More.')
+      if (previous && !expected && session?.status().connection === 'connected') {
+        await connection.disconnect(true); connection.clear()
         return this.snapshot(account.id)
       }
       if (!previous && this.repo.accounts().length >= 100) {
-        await connection.disconnect(); connection.clear()
+        await connection.disconnect(true); connection.clear()
         throw new AppError('invalid', 'Volplane supports up to 100 saved accounts.')
       }
-      await this.sessions.get(account.id)?.stop()
+      this.assertCanReplace(account.id)
+      const oldConnection = this.connections.get(account.id)
       account = Account.parse({ ...account, provider: 'gmail', ...(previous?.label ? { label: previous.label } : {}) })
       // An account saved before (expired, or one whose credentials no longer unlock) leaves its
       // old folder for this one. Its refresh token goes with it, so none stays on disk that a
       // later Remove would no longer find.
       const earlier = previous ? this.location(account.id) : null
+      if (earlier) this.repo.saveSetting('google-folder-cleanup', [...this.cleanupList(), earlier])
+      await session?.stop()
       // Connected again after a removal a full disk stopped: the user wants it, so no start removes it.
-      this.repo.saveSetting(removingKey(account.id), false)
-      this.repo.connectAccount(account, location)
-      kept = true
+      try {
+        if (controller.signal.aborted || this.stopped)
+          throw new AppError('cancelled', 'Account connection cancelled.')
+        this.repo.saveSetting(removingKey(account.id), false)
+        this.repo.connectAccount(account, location, !!client)
+      } catch (error) {
+        if (oldConnection && !this.stopped) { this.bind(account.id, oldConnection); this.poll() }
+        throw error
+      }
       this.bind(account.id, connection)
-      if (earlier && earlier !== location)
-        await rm(join(this.directory, 'accounts', earlier), { recursive: true, force: true }).catch(() => {})
+      // Switching changes this device only. Revoking at Google would sign other devices out
+      // and can invalidate the new grant too when both clients belong to the same project.
+      if (earlier) await oldConnection?.disconnect(true).catch(() => {})
+      oldConnection?.clear()
       await this.forgetLegacy(account.id)
       const result = this.repo.accounts().length === 1 ? this.select(account.id) : this.snapshot(account.id)
       this.poll()
       this.refreshPhoto(account.id, true)
       return result
     } finally {
-      if (!kept) await rm(directory, { recursive: true, force: true }).catch(() => {})
+      await this.cleanCredentialFolders()
       this.pending = null
       this.changed(null)
     }
@@ -374,6 +434,7 @@ export class Accounts {
   // screen, or the empty one when none is left.
   async remove(id: string, ai?: RemovalAi): Promise<Snapshot> {
     const service = this.service(id)
+    if (this.pending) throw new AppError('busy', 'Finish signing in before removing an account.')
     if (this.removing.has(id)) throw new AppError('busy', 'This account is already being removed.')
     if (service.sending()) throw new AppError('busy', 'A message is being sent. Remove the account once it has left.')
     this.removing.add(id)
@@ -394,7 +455,7 @@ export class Accounts {
       // up: a refusal or no connection leaves it listed in the Google Account.
       const revoked = (async () => { try { await connection?.revoke?.() } catch { /* Best effort. */ } })()
       try {
-        await connection?.disconnect()
+        await connection?.disconnect(true)
         connection?.clear()
         await this.forgetLegacy(id, true)
         // A record that couldn't be unlocked was never written empty: its folder must go.

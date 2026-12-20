@@ -26,7 +26,9 @@ type Vault = z.infer<typeof Vault>
 export class CredentialStore {
   private value: Vault = { client: null, credential: null }
   private file: string
-  constructor(private directory: string) {
+  // 'saved' is selected only for a mailbox explicitly set up with a personal client.
+  // Older vaults also contain an issuer, which alone must never override the build's client.
+  constructor(private directory: string, private readonly personal?: Client | 'saved') {
     this.file = join(directory, 'google.encrypted')
   }
   private requireEncryption() {
@@ -49,7 +51,7 @@ export class CredentialStore {
     }
   }
   client() {
-    return BUILT_IN_CLIENT
+    return this.personal === 'saved' ? this.value.client : this.personal ?? BUILT_IN_CLIENT
   }
   credential() {
     return this.value.credential

@@ -19,6 +19,8 @@ const launchWith = (directory: string) =>
   })
 
 test('AI keys use actual protected storage; corrupt AI storage leaves mail startup available', async () => {
+  // This test starts Electron three times on the same profile, including the runner’s first launch.
+  test.slow()
   const directory = await mkdtemp(join(tmpdir(), 'volplane-ai-protected-runtime-'))
   const launch = () => launchWith(directory)
   let app = await launch()
@@ -86,7 +88,7 @@ test('actual Electron runtime: sandbox, narrow bridge, empty real cache and rest
     expect(isolation.process).toBe('undefined')
     expect(isolation.methods).toEqual(
       [
-        'accounts', 'allInboxes', 'waiting', 'senderLogos', 'unsubscribe', 'unsubscribed', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto', 'onAccounts', 'onOpenAccountThread', 'onOpenAccountDraft',
+        'accounts', 'allInboxes', 'waiting', 'senderLogos', 'unsubscribe', 'unsubscribed', 'importGoogleClient', 'forgetGoogleClient', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto', 'onAccounts', 'onOpenAccountThread', 'onOpenAccountDraft',
         'onOpenAiChat', 'aiPeople', 'aiSavePerson', 'aiForgetPerson', 'aiFiles', 'aiSaveFiles', 'aiChooseFolder', 'aiAutoDraftStatus', 'aiSaveAutoDraft', 'aiAutoDraft',
         'agents', 'saveAgents', 'addAgentProject', 'importAgentProject', 'chooseProjectsFolder', 'cancelAgentTask', 'openAgentProject', 'onAgents',
         'aiStatus',
@@ -2104,5 +2106,59 @@ test('live cached reader routes native shortcuts through the isolated frame boun
     await expect(page.locator('.reader')).toHaveCount(1)
   } finally {
     await app.close()
+  }
+})
+
+test('personal Google setup limits file access and discards an abandoned import', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-client-boundary-'))
+  const app = await launchWith(directory)
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: /Set up Google credentials|Use your own Google credentials/ }).click()
+    const setup = page.getByRole('dialog')
+    await expect(setup.getByRole('button', { name: 'Open Google Cloud' })).toBeFocused()
+    // A renderer cannot give the bridge a path of its choosing or turn a script-created file into one.
+    await expect(page.evaluate(() => window.volplane.importGoogleClient(new File(['{}'], 'client.json')))).rejects.toThrow()
+    await expect(page.evaluate(() => window.volplane.importGoogleClient({ path: 'client.json' } as unknown as File))).rejects.toThrow()
+    // Supplemental boundary input only. Never authorize with it or open the browser.
+    const path = join(directory, 'client.json')
+    await writeFile(path, JSON.stringify({ web: { client_secret: 'isolated-invalid' } }))
+    await page.evaluate(() => {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.id = 'drop-source'
+      document.body.append(input)
+    })
+    const drop = async () => {
+      await page.locator('#drop-source').setInputFiles(path)
+      await page.evaluate(() => {
+        const transfer = new DataTransfer()
+        transfer.items.add(document.querySelector<HTMLInputElement>('#drop-source')!.files![0]!)
+        document.querySelector('.google-drop')!.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }))
+      })
+    }
+    await drop()
+    await expect(setup.getByRole('alert')).toContainText('Desktop app')
+    await expect(setup.getByRole('alert')).not.toContainText('isolated-invalid')
+    await writeFile(path, JSON.stringify({ installed: {
+      client_id: 'isolated.apps.googleusercontent.com', client_secret: 'isolated-test',
+      project_id: 'test-project', token_uri: 'https://example.invalid'
+    } }))
+    await drop()
+    await expect(setup.getByRole('button', { name: 'Open Gmail API' })).toBeFocused()
+    await expect(setup).not.toContainText('isolated-test')
+    await expect(setup).not.toContainText('example.invalid')
+    await page.keyboard.press('Escape')
+    await expect(setup).toHaveCount(0)
+    expect((await page.evaluate(() => window.volplane.accounts({}))).accounts).toEqual([])
+    const result = await page.evaluate(() =>
+      window.volplane.importGoogleClient(document.querySelector<HTMLInputElement>('#drop-source')!.files![0]!))
+    expect(Object.keys(result!).sort()).toEqual(['handle', 'project'])
+    await page.evaluate(handle => window.volplane.forgetGoogleClient({ handle }), result!.handle)
+    await expect(page.evaluate(clientHandle =>
+      window.volplane.connectAccount({ provider: 'gmail', clientHandle }), result!.handle)).rejects.toThrow('Choose your Google JSON file again')
+  } finally {
+    await app.close()
+    await rm(directory, { recursive: true, force: true })
   }
 })

@@ -1,6 +1,13 @@
 import { useRef, useState } from 'react'
 import { AppIcon } from './Envelope'
-import { FILEVAULT_OFF, GoogleSignIn, OpenFileVault, errorMessage, googleAccess } from './ui'
+import {
+  FILEVAULT_OFF,
+  GoogleSignIn,
+  OpenFileVault,
+  errorMessage,
+  googleAccess,
+  googleSignInHint
+} from './ui'
 
 // The window while no account exists on this computer: the app icon, what Volplane does with the
 // mailbox, and Sign in with Google, which connects directly. No navigation, top bar or list.
@@ -8,12 +15,14 @@ export function FirstRun({
   configured,
   connecting,
   fileVault,
+  onPersonal,
   onConnect
 }: {
   configured: boolean
   // A connection already running (main's own word, also one started before this window opened).
   connecting: boolean
   fileVault: 'on' | 'off' | 'unknown'
+  onPersonal: () => void
   onConnect: () => Promise<void>
 }) {
   const [busy, setBusy] = useState(false),
@@ -42,11 +51,6 @@ export function FirstRun({
       <div className="first-run-column">
         <AppIcon />
         <p className="first-run-note">{googleAccess()}</p>
-        {!configured && (
-          <p className="error" role="status">
-            This build has no Google desktop client configured.
-          </p>
-        )}
         <div className="first-run-action">
           {busy || connecting ? (
             <button
@@ -54,22 +58,34 @@ export function FirstRun({
               className="text-button"
               onClick={() => {
                 cancelled.current = true
-                void window.volplane.cancelAccountConnection({}).catch((cause) => setError(errorMessage(cause)))
+                void window.volplane
+                  .cancelAccountConnection({})
+                  .catch((cause) => setError(errorMessage(cause)))
               }}
             >
               Cancel sign-in
             </button>
+          ) : configured ? (
+            <GoogleSignIn onClick={() => void connect()} />
           ) : (
-            <GoogleSignIn disabled={!configured} onClick={() => void connect()} />
+            <button type="button" className="primary" onClick={onPersonal}>
+              Set up Google credentials
+            </button>
           )}
         </div>
         {/* Its room is kept while nothing waits, so the column doesn't move when it appears. */}
         <div className="first-run-wait" role="status">
-          {(busy || connecting) && (
+          {busy || connecting ? (
             <>
               <p>Continue in your browser to sign in to Google.</p>
-              <p>Google then says it hasn’t verified Volplane. Choose Advanced, then Go to Volplane (unsafe).</p>
+              {busy && <p>{googleSignInHint}</p>}
             </>
+          ) : configured ? (
+            <button type="button" className="text-button accent" onClick={onPersonal}>
+              Use your own Google credentials
+            </button>
+          ) : (
+            <p>This build uses your own Google project. You can set it up here.</p>
           )}
         </div>
         {error && (

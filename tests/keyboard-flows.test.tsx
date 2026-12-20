@@ -822,10 +822,14 @@ it('with no account, the window is the first-run screen with one way to sign in'
   expect(cancelAccountConnection).toHaveBeenCalledTimes(1)
 })
 
-it('with no Google client, the first-run screen says so and its button is off', async () => {
+it('with no embedded Google client, first run leads straight to personal setup', async () => {
   mount({ connection: 'setup', signedOut: true, unconfigured: true, rows: [], overrides: { identities: async () => [] } })
-  expect(await screen.findByText('This build has no Google desktop client configured.')).toBeTruthy()
-  expect((screen.getByRole('button', { name: 'Sign in with Google' }) as HTMLButtonElement).disabled).toBe(true)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Set up Google credentials' }))
+  expect(await screen.findByRole('button', { name: 'Open Google Cloud' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('a signed-out account with an empty Inbox offers only Reconnect', async () => {

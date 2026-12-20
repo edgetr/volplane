@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { DraftView, MailtoFields } from '../shared/drafts'
 import { Id, ID_PATTERN } from '../shared/id'
 import {
@@ -128,6 +128,14 @@ const bridge: Bridge = {
   senderLogos: input => call('senderLogos', input),
   unsubscribe: input => call('unsubscribe', input),
   unsubscribed: input => call('unsubscribed', input),
+  // Only a real file dropped by the user can supply a path. A script-created File has none.
+  importGoogleClient: async file => {
+    if (file === undefined) return call('importGoogleClient', {})
+    const path = webUtils.getPathForFile(file)
+    if (!path) throw new Error('Choose a downloaded Google JSON file from this computer.')
+    return call('importGoogleClient', { path })
+  },
+  forgetGoogleClient: input => call('forgetGoogleClient', input),
   connectAccount: input => call('connectAccount', input),
   cancelAccountConnection: input => call('cancelAccountConnection', input),
   selectAccount: input => call('selectAccount', input),

@@ -11,7 +11,7 @@ export type MailConnection = {
   credential(): { account: Account; scope: string } | null
   stale(): boolean
   connect(signal: AbortSignal, expected: string | null): Promise<Account>
-  disconnect(): Promise<void>
+  disconnect(forgetClient?: boolean): Promise<void>
   clear(): void
   // An access token for Google's profile photo, and the end of the grant at Google when the
   // account is removed (best effort, never rejects). A stand-in connection has neither.

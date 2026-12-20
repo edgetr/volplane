@@ -96,7 +96,7 @@ export function SettingsContent({
   accounts?: AccountsView | null
   onSwitchAccount?: (id: string) => Promise<void>
   onAccountsChanged?: () => Promise<void>
-  onAddAccount?: () => void
+  onAddAccount?: (replaceAccountId?: string) => void
   // Removes an account (the window brings the next one on screen when it was on screen).
   onRemoveAccount?: (id: string) => Promise<void>
   // Opens the writing style studio for an account (another one is put on screen first).
