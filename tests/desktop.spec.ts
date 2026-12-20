@@ -19,6 +19,8 @@ const launchWith = (directory: string) =>
   })
 
 test('AI keys use actual protected storage; corrupt AI storage leaves mail startup available', async () => {
+  // This test starts Electron three times on the same profile, including the runner’s first launch.
+  test.slow()
   const directory = await mkdtemp(join(tmpdir(), 'volplane-ai-protected-runtime-'))
   const launch = () => launchWith(directory)
   let app = await launch()

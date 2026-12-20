@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import type { AccountsView, ConnectAccount } from '../shared/accounts'
 import type { Result } from '../shared/contracts'
@@ -33,6 +33,10 @@ export function AddAccount({
   const busyRef = useRef(false)
   const cancelled = useRef(false)
   const action = useRef<HTMLButtonElement>(null)
+  // A frame can run before React replaces the old step after an asynchronous import.
+  useLayoutEffect(() => {
+    if (open && !busy) action.current?.focus()
+  }, [open, busy, own, file])
   useEffect(() => {
     if (file)
       return () => {
@@ -57,7 +61,6 @@ export function AddAccount({
     } finally {
       busyRef.current = false
       setBusy(null)
-      requestAnimationFrame(() => action.current?.focus())
     }
   }
   const connect = async () => {
@@ -84,7 +87,6 @@ export function AddAccount({
     setOwn(!own)
     setError(null)
     setFile(null)
-    requestAnimationFrame(() => action.current?.focus())
   }
 
   return (
@@ -213,7 +215,6 @@ export function AddAccount({
                       onClick={() => {
                         setFile(null)
                         setError(null)
-                        requestAnimationFrame(() => action.current?.focus())
                       }}
                     >
                       Change file

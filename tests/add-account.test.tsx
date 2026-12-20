@@ -46,9 +46,18 @@ it('keeps a chosen client on failure and clears the handle on switching back to 
   render(<AddAccount open onClose={vi.fn()} accounts={accounts(true)} onConnect={connect} />)
   const signIn = () => screen.getByRole('button', { name: 'Sign in with Google' })
   await waitFor(() => expect(document.activeElement).toBe(signIn()))
-  fireEvent.click(screen.getByRole('button', { name: 'Use your own Google credentials' }))
-  fireEvent.click(screen.getByRole('button', { name: /Choose a JSON file/ }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Open Gmail API' }))
+  // An import can finish between frames. The new step must be ready for the keyboard as soon as it renders.
+  const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Use your own Google credentials' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open Google Cloud' }))
+    fireEvent.click(screen.getByRole('button', { name: /Choose a JSON file/ }))
+    const gmail = await screen.findByRole('button', { name: 'Open Gmail API' })
+    expect(document.activeElement).toBe(gmail)
+    fireEvent.click(gmail)
+  } finally {
+    frame.mockRestore()
+  }
   expect(openLink).toHaveBeenCalledWith({ url: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=test-project' })
   fireEvent.click(signIn())
   expect(await screen.findByRole('alert')).toBeTruthy()
