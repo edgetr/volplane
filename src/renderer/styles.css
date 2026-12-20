@@ -1600,7 +1600,7 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 5.8em;
+  min-height: calc(4lh + 6px);
   color: var(--ink-2);
   font-size: 0.9286rem;
   line-height: 1.45;

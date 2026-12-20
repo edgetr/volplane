@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import type { AccountsView, ConnectAccount } from '../shared/accounts'
 import type { Result } from '../shared/contracts'
 import { CloseIcon } from './icons'
-import { GoogleSignIn, errorMessage, googleAccess } from './ui'
+import { GoogleSignIn, errorMessage, googleAccess, googleSignInHint } from './ui'
 
 const PERSONAL = 'https://console.cloud.google.com/auth/overview/personal?clientType=desktop'
 const GMAIL = 'https://console.cloud.google.com/apis/library/gmail.googleapis.com'
@@ -143,7 +143,7 @@ export function AddAccount({
             <div className="google-steps">
               <p role="status">
                 Continue in your browser.{' '}
-                {own && 'Use the account that created your Google project.'}
+                {own ? 'Use the account that created your Google project.' : googleSignInHint}
               </p>
               <button
                 type="button"

@@ -328,8 +328,19 @@ export class Accounts {
     this.pendingTask = task
     return task.finally(() => { if (this.pendingTask === task) this.pendingTask = null })
   }
+  private assertCanReplace(id: string) {
+    const session = this.sessions.get(id)
+    if (session?.sending() || (!this.locked(id) && session?.status().connection === 'connecting'))
+      throw new AppError('busy', 'Wait for this account to finish sending or signing in, then try again.')
+  }
   private async connectNew(expected?: Account, client?: Client) {
     if (this.pending || this.stopped) throw new AppError('busy', 'An account connection is already running.')
+    // Only a replacement names a mailbox before consent. Check again after Google returns,
+    // since a scheduled send can start while the browser is open.
+    if (expected) {
+      if (this.removing.has(expected.id)) throw new AppError('invalid', 'This account is unavailable.')
+      this.assertCanReplace(expected.id)
+    }
     const controller = new AbortController()
     this.pending = controller
     this.changed(null)
@@ -365,8 +376,7 @@ export class Accounts {
         await connection.disconnect(true); connection.clear()
         throw new AppError('invalid', 'Volplane supports up to 100 saved accounts.')
       }
-      if (session?.sending() || (!this.locked(account.id) && session?.status().connection === 'connecting'))
-        throw new AppError('busy', 'Wait for this account to finish sending or signing in, then try again.')
+      this.assertCanReplace(account.id)
       const oldConnection = this.connections.get(account.id)
       account = Account.parse({ ...account, provider: 'gmail', ...(previous?.label ? { label: previous.label } : {}) })
       // An account saved before (expired, or one whose credentials no longer unlock) leaves its

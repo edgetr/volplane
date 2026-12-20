@@ -565,9 +565,17 @@ it('changes only the named mailbox after identity checks and never silently fall
   const before = location()
   state.google = [work, personal, personal, personal]
   await expect(accounts.connect(input, client)).rejects.toMatchObject({ code: 'unauthorized' })
+  const calls = state.authCalls.length
   state.sending = true
   await expect(accounts.connect(input, client)).rejects.toMatchObject({ code: 'busy' })
+  expect(state.authCalls).toHaveLength(calls)
   expect(location()).toBe(before)
+  state.sending = false
+  state.gate = async () => { state.sending = true }
+  await expect(accounts.connect(input, client)).rejects.toMatchObject({ code: 'busy' })
+  expect(state.authCalls).toHaveLength(calls + 1)
+  expect(location()).toBe(before)
+  state.gate = null
   state.sending = false
   await accounts.connect(input, client)
   const after = location()

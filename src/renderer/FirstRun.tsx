@@ -1,6 +1,13 @@
 import { useRef, useState } from 'react'
 import { AppIcon } from './Envelope'
-import { FILEVAULT_OFF, GoogleSignIn, OpenFileVault, errorMessage, googleAccess } from './ui'
+import {
+  FILEVAULT_OFF,
+  GoogleSignIn,
+  OpenFileVault,
+  errorMessage,
+  googleAccess,
+  googleSignInHint
+} from './ui'
 
 // The window while no account exists on this computer: the app icon, what Volplane does with the
 // mailbox, and Sign in with Google, which connects directly. No navigation, top bar or list.
@@ -71,9 +78,7 @@ export function FirstRun({
           {busy || connecting ? (
             <>
               <p>Continue in your browser to sign in to Google.</p>
-              {busy && (
-                <p>Google hasn’t verified Volplane. Review the permissions before continuing.</p>
-              )}
+              {busy && <p>{googleSignInHint}</p>}
             </>
           ) : configured ? (
             <button type="button" className="text-button accent" onClick={onPersonal}>

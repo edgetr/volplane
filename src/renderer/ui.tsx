@@ -502,6 +502,9 @@ export function GoogleSignIn({ disabled, onClick, ref }: { disabled?: boolean; o
 export const googleAccess = () =>
   `Volplane reads, sends and organizes your Gmail directly from ${thisDevice()}.`
 
+export const googleSignInHint =
+  'If Google says Volplane is unverified, continue only if you trust it. Choose Advanced, then Go to Volplane (unsafe).'
+
 // Whether FileVault, which protects the mail Volplane keeps with the login password, is on. Read again
 // when the window regains focus, as it does on coming back from System Settings.
 export function useFileVault(enabled: boolean) {
