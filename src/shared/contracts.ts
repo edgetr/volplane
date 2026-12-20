@@ -655,6 +655,8 @@ export const requests = {
 }
 export const results = {
   accounts: AccountsView,
+  importGoogleClient: z.object({ handle: z.uuid(), project: z.string().optional() }).strict().nullable(),
+  forgetGoogleClient: z.null(),
   connectAccount: Snapshot,
   cancelAccountConnection: z.null(),
   selectAccount: Snapshot,
@@ -915,7 +917,8 @@ export function envelope<M extends Method>(method: M) {
     z.object({ ok: z.literal(false), error: Failure }).strict()
   ])
 }
-export type Bridge = { [M in Method]: (input: Request<M>) => Promise<Result<M>> } & {
+export type Bridge = { [M in Exclude<Method, 'importGoogleClient'>]: (input: Request<M>) => Promise<Result<M>> } & {
+  importGoogleClient: (file?: File) => Promise<Result<'importGoogleClient'>>
   onAccounts: (callback: (accounts: import('./accounts').AccountsView) => void) => () => void
   onOpenAccountThread: (callback: (key: { accountId: string; id: string }) => void) => () => void
   onOpenAccountDraft: (callback: (key: { accountId: string; id: string }) => void) => () => void

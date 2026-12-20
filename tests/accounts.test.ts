@@ -89,7 +89,8 @@ function repo(accounts: Account[] = [], others: { id: string; location: string |
     accounts: () => [...registry.values()],
     account: (id?: string) => registry.get(id || selected || registry.keys().next().value || '') || null,
     setAccount: (account: Account) => registry.set(account.id, account),
-    connectAccount: (account: Account, location: string) => {
+    connectAccount: (account: Account, location: string, personalClient: boolean) => {
+      values.set(`personal-client:${account.id}`, personalClient)
       registry.set(account.id, account); values.set(`account-credentials:${account.id}`, location)
     },
     selectAccount: (id: string) => { selected = id },
@@ -554,4 +555,46 @@ it('shows each account\'s photo, reads Google\'s when the account connects and d
   expect(photos.photo(personal.id)).toBeNull()
   expect(repos.values.has(`account-photo:${personal.id}`)).toBe(false)
   expect(accounts.view().accounts[0]!.photo).toBe(JPEG)
+})
+
+it('changes only the named mailbox after identity checks and never silently falls back to the built-in client', async () => {
+  const { accounts, repo: repos } = await twoAccounts()
+  const client = { client_id: 'isolated.apps.googleusercontent.com', client_secret: 'isolated' }
+  const input = { provider: 'gmail' as const, clientHandle: 'test', replaceAccountId: personal.id }
+  const location = () => repos.values.get(`account-credentials:${personal.id}`)
+  const before = location()
+  state.google = [work, personal, personal, personal]
+  await expect(accounts.connect(input, client)).rejects.toMatchObject({ code: 'unauthorized' })
+  state.sending = true
+  await expect(accounts.connect(input, client)).rejects.toMatchObject({ code: 'busy' })
+  expect(location()).toBe(before)
+  state.sending = false
+  await accounts.connect(input, client)
+  const after = location()
+  expect(after).not.toBe(before)
+  const reopened = root(repos).accounts
+  state.broken.add(join(DIRECTORY, 'accounts', after as string))
+  await reopened.load()
+  const view = reopened.view().accounts
+  expect(view.find(item => item.account.id === personal.id)).toMatchObject({ personalClient: true, configured: false })
+  expect(view.find(item => item.account.id === work.id)?.personalClient).toBeUndefined()
+  await expect(reopened.reconnect(personal.id)).rejects.toMatchObject({ code: 'setup' })
+  await expect(reopened.connect({ provider: 'gmail' })).rejects.toMatchObject({ code: 'invalid' })
+  expect(location()).toBe(after)
+})
+
+it('empties the previous vault after switching and retries locked folder cleanup without touching the new grant', async () => {
+  const { accounts, repo: repos } = await twoAccounts()
+  const earlier = join(DIRECTORY, 'accounts', repos.values.get(`account-credentials:${personal.id}`) as string)
+  state.rmError = true
+  state.google = [personal]
+  await accounts.connect({ provider: 'gmail', replaceAccountId: personal.id, clientHandle: 'test' },
+    { client_id: 'isolated.apps.googleusercontent.com', client_secret: 'isolated' })
+  expect(state.records.get(`${earlier}/google`)).toBeNull()
+  expect(state.revoked).toEqual([])
+  state.rmError = false
+  const reopened = root(repos).accounts
+  await reopened.load()
+  expect(state.removed).toEqual([earlier])
+  expect(reopened.view().accounts.every(item => item.connection === 'connected')).toBe(true)
 })

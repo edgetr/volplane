@@ -100,6 +100,12 @@ export async function verifyIdentity(
     fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers, signal: timeout() }),
     fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers, signal: timeout() })
   ])
+  if (profile.status === 403) {
+    const problem = await profile.json().catch(() => null)
+    if (problem?.error?.errors?.[0]?.reason === 'accessNotConfigured' ||
+        problem?.error?.details?.some?.((item: { reason?: string }) => item?.reason === 'SERVICE_DISABLED'))
+      throw new AppError('setup', 'Enable the Gmail API in your Google project, wait a minute, then sign in again.')
+  }
   if (!identity.ok || !profile.ok)
     throw new AppError(
       'unauthorized',
@@ -183,7 +189,9 @@ export class GoogleAuth {
         }
         if (url.searchParams.has('error')) {
           res.end('Google connection cancelled. Return to Volplane.')
-          rejectCode(new AppError('cancelled', 'Google permission was declined.'))
+          rejectCode(url.searchParams.get('error') === 'client_user_mismatch'
+            ? new AppError('unauthorized', 'Sign in with the Google account that created this personal project.')
+            : new AppError('cancelled', 'Google permission was declined.'))
           return
         }
         const code = url.searchParams.get('code')

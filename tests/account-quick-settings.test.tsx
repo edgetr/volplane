@@ -89,13 +89,14 @@ const choose = (title: string, item: 'Edit label' | 'Remove') => {
 }
 it('each row has a More menu with Edit label and Remove, and no always-visible Remove', async () => {
   Object.defineProperty(window, 'volplane', { configurable: true, value: {} })
-  render(<AccountsSettings {...settingsProps()} />)
+  const props = settingsProps()
+  render(<AccountsSettings {...props} />)
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Edit label' })).toBeNull()
   const more = screen.getByRole('button', { name: 'More for Work' })
   more.focus()
   fireEvent.click(more)
-  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit label', 'Remove'])
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit label', 'Use your own Google credentials…', 'Remove'])
   expect(screen.getByRole('menuitem', { name: 'Remove' }).classList.contains('danger')).toBe(true)
   expect(screen.getByRole('menuitem', { name: 'Edit label' }).classList.contains('danger')).toBe(false)
   // Escape closes only the menu and focus goes back to the button.
@@ -106,6 +107,9 @@ it('each row has a More menu with Edit label and Remove, and no always-visible R
   expect(screen.queryByRole('menu')).toBeNull()
   expect(document.activeElement).toBe(more)
   expect(escape).not.toHaveBeenCalled()
+  fireEvent.click(more)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use your own Google credentials…' }))
+  expect(props.onAdd).toHaveBeenCalledWith('work')
 })
 
 it('the unread count has grouped digits and the connection state is its own chip, never joined', () => {

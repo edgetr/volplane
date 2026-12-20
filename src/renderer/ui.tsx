@@ -473,9 +473,9 @@ export const errorMessage = (error: unknown) =>
 
 // Google's Sign in with Google branding (light theme): standard-colour G on white, fixed text.
 // https://developers.google.com/identity/branding-guidelines
-export function GoogleSignIn({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+export function GoogleSignIn({ disabled, onClick, ref }: { disabled?: boolean; onClick: () => void; ref?: React.Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" className="google-sign-in" disabled={disabled} onClick={onClick}>
+    <button ref={ref} type="button" className="google-sign-in" disabled={disabled} onClick={onClick}>
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
         <path
           fill="#EA4335"

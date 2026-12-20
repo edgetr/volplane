@@ -96,11 +96,23 @@
         <h2 id="sign-in">Sign in with Google</h2>
         <ol>
           <li>On the first-run screen, choose <strong>Sign in with Google</strong>. Your browser opens Google’s sign-in page. While Volplane waits, you can choose <strong>Cancel sign-in</strong> to stop without an error.</li>
-          <li>Google shows an unverified-app warning because Volplane has not completed Google’s paid yearly security audit. Choose <strong>Advanced</strong>, then <strong>Go to Volplane (unsafe)</strong>, and allow access.</li>
+          <li>Google hasn’t verified Volplane’s built-in client. Review the permissions and continue only if you trust the app.</li>
           <li>Return to Volplane. Your Inbox opens.</li>
         </ol>
         <p>Volplane asks Google only for the access it needs to read, compose, send and organize mail and show your account name and photo. It never asks to permanently delete mail.</p>
         <p class="note">On a Mac with FileVault turned off, the first-run screen notifies you and offers a button to open System Settings so you can protect the local mailbox with your login password.</p>
+
+        <h2 id="personal">Use your own Google credentials</h2>
+        <p>You can use a Google project you control and keep automatic updates. Volplane still needs the same Gmail permissions. Using your project doesn’t verify the app or limit its access to mail.</p>
+        <ol>
+          <li>Choose <strong>Use your own Google credentials</strong> on the sign-in screen or in Settings › Account › Add account. If you don’t see it, check for updates. A copy built without a default client says <strong>Set up Google credentials</strong>.</li>
+          <li>Choose <strong>Open Google Cloud</strong>. In <a href="https://console.cloud.google.com/auth/overview/personal?clientType=desktop">personal setup</a>, use the Google account you want to connect. Create a project, choose <strong>Desktop app</strong> and create the client.</li>
+          <li>Choose <strong>Download JSON</strong> before closing Google’s dialog. Drop that file into Volplane or choose it from your computer. Only use a file you created yourself.</li>
+          <li>Choose <strong>Open Gmail API</strong>. If you see <strong>Enable</strong>, click it. If you see <strong>Manage</strong>, the API is already on. Return to Volplane and sign in with the same account.</li>
+        </ol>
+        <p>Volplane encrypts its copy on this computer. The original download stays where you saved it. Keep it private or delete it after sign-in.</p>
+        <p><a href="https://support.google.com/cloud/answer/15544987">Google Personal mode</a> works only for the account that created the project. Repeat these steps for each account. A work or school administrator may restrict project creation or Gmail access.</p>
+        <p>Already connected? <a href="accounts.html#credentials">Change the credentials for that mailbox</a> without removing your mail or drafts.</p>
 
         <h2 id="first-sync">First sync and background download</h2>
         <p>The first sync loads your newest Inbox conversations right away. A background download then fetches list details for the entire Inbox, followed by conversations from the last 12 months outside Spam and Trash, newest first.</p>

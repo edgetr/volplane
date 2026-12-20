@@ -345,3 +345,7 @@ The owner enrolled in the paid Apple Developer Program. Official macOS releases 
 - **One-time upgrade from `<= 1.3.1` on macOS:** Squirrel.Mac verifies updates against the running app's designated requirement, so existing Mac installs signed with the old self-signed certificate cannot auto-update across the certificate change and must download the first Developer ID–signed `Volplane.dmg` once. Cached mail stays intact; Google accounts recover via **Reconnect**, and `migratePreDeveloperIdVaults` sets aside undecryptable `v10` `ai-keys.encrypted` / `chatgpt.encrypted` files once as `*.pre-developer-id` so Settings → AI is never locked out.
 - **Windows unchanged:** Windows installers remain unsigned for now (SmartScreen warns on first install; in-app updates still verify Volplane's Ed25519 signature).
 
+
+## 2026-12-20 — Personal Google setup
+
+The owner asked for an optional, guided way to use a personal Google Desktop client in the regular download, without compiling Volplane. This supersedes the earlier decision to remove client import. Keep the built-in sign-in, source builds and the existing update boundaries. Each mailbox can use its own client.

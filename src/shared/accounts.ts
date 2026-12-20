@@ -28,6 +28,7 @@ export const AccountSummary = z.object({
   photo: AccountPhoto.nullable().optional(),
   // The photo is the user's own choice, not Google's (Settings offers Use Google photo).
   photoChosen: z.boolean().optional(),
+  personalClient: z.boolean().optional(),
   connection: z.enum(['setup', 'disconnected', 'connecting', 'connected', 'expired', 'error']),
   sync: z.enum(['idle', 'syncing', 'offline', 'error']),
   notice: z.string().nullable(),
@@ -58,10 +59,17 @@ export const AccountRemoval = z.object({
 }).strict()
 export type AccountRemoval = z.infer<typeof AccountRemoval>
 
-export const ConnectAccount = z.object({ provider: z.literal('gmail') }).strict()
+export const ConnectAccount = z.object({
+  provider: z.literal('gmail'),
+  // Only an explicit change in Settings can replace a connected account's sign-in.
+  replaceAccountId: Id.optional(),
+  clientHandle: z.uuid().optional()
+}).strict()
 export type ConnectAccount = z.infer<typeof ConnectAccount>
 export const accountRequests = {
   accounts: z.object({}).strict(),
+  importGoogleClient: z.object({ path: z.string().min(1).max(32768).optional() }).strict(),
+  forgetGoogleClient: z.object({ handle: z.uuid() }).strict(),
   connectAccount: ConnectAccount,
   cancelAccountConnection: z.object({}).strict(),
   selectAccount: z.object({ accountId: Id }).strict(),

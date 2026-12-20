@@ -121,3 +121,34 @@ it('a new connection records the client it was issued to', async () => {
   const written = JSON.parse(await readFile(join(directory, 'google.encrypted'), 'utf8'))
   expect(written).toEqual({ client: production, credential: { ...grant, refreshToken: 'isolated-token' } })
 })
+
+it('uses the saved personal issuer after restart, even without a built-in client, and keeps it on sign-out', async () => {
+  await open(null, { client: development, credential: grant })
+  const { CredentialStore } = await import('../src/main/auth/credential-store')
+  const store = new CredentialStore(directories.at(-1)!, 'saved')
+  await store.load()
+  expect(store.client()).toEqual(development)
+  expect(store.stale()).toBe(false)
+  await store.setCredential(null)
+  const reopened = new CredentialStore(directories.at(-1)!, 'saved')
+  await reopened.load()
+  expect(reopened.credential()).toBeNull()
+  expect(reopened.client()).toEqual(development)
+})
+
+it('imports only installed client fields, strips file-supplied endpoints and redacts malformed downloads', async () => {
+  const { readGoogleClient } = await import('../src/main/auth/import-google-client')
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-import-'))
+  directories.push(directory)
+  const path = join(directory, 'download.json')
+  const installed = { ...development, project_id: 'test-project', token_uri: 'https://example.invalid/steal' }
+  await writeFile(path, JSON.stringify({ installed }))
+  await expect(readGoogleClient(path)).resolves.toEqual({ project: 'test-project', client: development })
+  for (const bad of [{ web: installed }, { type: 'service_account' }, { installed, web: installed },
+    { installed: { ...installed, project_id: 'bad&other=param' } }, { installed: { client_id: development.client_id } }]) {
+    await writeFile(path, JSON.stringify(bad))
+    await expect(readGoogleClient(path)).rejects.toMatchObject({ code: 'invalid', message: expect.not.stringMatching(/isolated|download.json/) })
+  }
+  await writeFile(path, JSON.stringify({ installed, other: 'x'.repeat(65536) }))
+  await expect(readGoogleClient(path)).rejects.toMatchObject({ code: 'invalid' })
+})

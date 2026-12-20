@@ -6,6 +6,18 @@ Download it from [volplane.me](https://volplane.me). Volplane is open source und
 
 Status: 1.0.0 and the versions after it are released, with each version's notes in [docs/releases](docs/releases/). The [implementation plan](docs/implementation/README.md) tracks what is accepted and what still waits for checks only the maintainer can run.
 
+## Your own Google client
+
+You can use a Google Cloud project you control in the regular Volplane download and keep automatic updates. On the sign-in screen or in Settings → Account → Add account, choose **Use your own Google credentials**. If your installed version lacks this option, the source build below supports it.
+
+1. Open [Google Cloud personal setup](https://console.cloud.google.com/auth/overview/personal?clientType=desktop) with the Gmail account you want to connect. Choose **Desktop app**, create the client and choose **Download JSON** before closing the dialog.
+2. Choose the file in Volplane or drop it into the setup window. Use only a file you created. Keep it private and outside the repository.
+3. Choose **Open Gmail API**, enable it for that project if needed, then return to Volplane and sign in with the same account.
+
+[Google Personal mode](https://support.google.com/cloud/answer/15544987) works only with the account that created the project. Repeat setup for each mailbox. A work or school administrator may restrict access. Volplane still needs permission to read, send and organize your mail. Your choice controls which project handles authorization and quota. It does not verify the software.
+
+To change an existing mailbox, open its **More** menu in Settings → Account. Sign in again to keep your cached mail and drafts. This replaces credentials on this computer only. Review previous grants in [Google Account connections](https://myaccount.google.com/connections) before revoking access on other devices.
+
 ## Stack
 
 Electron + React + strict TypeScript, SQLite (better-sqlite3 + FTS5) for the local cache, `safeStorage` for credentials (Keychain on macOS, DPAPI on Windows), Gmail REST (several Gmail accounts, each with its own session), and AI on the user's ChatGPT plan (Sign in with ChatGPT) or their own key (OpenAI, Anthropic, OpenRouter), streamed directly from the user's computer. No hosted backend.
@@ -29,23 +41,16 @@ npm ci
 
 ### 3. Make your own Google client
 
-Volplane reads Gmail through a Google **Desktop** OAuth client. This repository holds none: the official builds' client is the maintainer's and isn't shared, so you make one in your own Google account. It is free.
+You can skip client setup until the first launch. Choose **Set up Google credentials** there and follow [Your own Google client](#your-own-google-client). The file stays outside the build.
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project (any name).
-2. In **APIs & Services → Library**, find **Gmail API** and choose **Enable**.
-3. Open **Google Auth Platform** (the OAuth consent screen) and choose **Get started**: give the app a name, your email as support and contact address, and **External** as the audience.
-4. In **Data Access**, choose **Add or remove scopes** and add `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile` and `https://www.googleapis.com/auth/gmail.modify`. Save.
-5. In **Audience**, under **Test users**, add every Gmail address you will use in Volplane.
-6. In **Clients**, choose **Create client**, pick **Desktop app** as the type, then **Download JSON**. Save the file **outside** the `volplane` folder, for example `~/volplane-google/client.json` on a Mac or `C:\Users\you\volplane-google\client.json` on Windows. Keep it private: it is your app's identity at Google.
-
-While the project's audience is in **Testing**, Google ends each sign-in after about seven days and Volplane asks you to reconnect. To stop that, choose **Publish app** in **Audience**: Google then shows an "unverified app" screen at sign-in (choose Advanced, then continue), which is fine for your own use by up to 100 people.
+To embed a default Desktop client instead, set `VOLPLANE_GOOGLE_CLIENT` to the absolute path of your private client JSON file outside the checkout before building. Official builds always include a default client.
 
 ### 4. Build it
 
-The Google client is built into the app, so point the build at your file. On a Mac:
+On a Mac:
 
 ```sh
-VOLPLANE_GOOGLE_CLIENT="$HOME/volplane-google/client.json" npm run package:mac
+npm run package:mac
 npm run harden:mac
 ```
 
@@ -54,7 +59,6 @@ This makes `release/mac-arm64/Volplane.app`. `harden:mac` locks down Electron's 
 On Windows, in Command Prompt:
 
 ```bat
-set VOLPLANE_GOOGLE_CLIENT=C:\Users\you\volplane-google\client.json
 npm run package:win
 npm run harden:win
 ```
@@ -81,8 +85,8 @@ Set up Volplane (https://github.com/edgetr/volplane), an open-source Gmail clien
 
 1. Check that this computer can build it: macOS on Apple silicon, or 64-bit Windows 10+. Make sure Node.js 22.22.3 or newer and Git are installed; on Windows also Python 3 and the Visual Studio Build Tools with "Desktop development with C++". Tell me what is missing and how to install it before going on.
 2. Clone the repository into a folder I agree to, and run `npm ci`.
-3. Read the "Build it yourself" section of its README.md and follow it. Step 3 there (my own Google Cloud project and Desktop OAuth client) happens in my browser: walk me through it one screen at a time, wait for me after each step, and ask me where I saved the client JSON. That file must stay outside the repository; never commit, copy into the repo, print or upload it.
-4. Build with VOLPLANE_GOOGLE_CLIENT pointing at my file, harden it, and put the app where I can open it (Applications on a Mac, renaming it if the official Volplane is already there; a folder I choose on Windows).
+3. Follow "Build it yourself" in README.md. Leave VOLPLANE_GOOGLE_CLIENT unset. I'll choose my own file in Volplane. Never read, print, copy, upload or commit it.
+4. Build the app, harden it, and put the app where I can open it (Applications on a Mac, renaming it if the official Volplane is already there; a folder I choose on Windows).
 5. Open it once and tell me what to expect: the Keychain prompt on a Mac, Google's sign-in, and that my copy keeps its data in "Volplane Self-Built".
 6. Write down for me the exact commands to update it later.
 
@@ -106,14 +110,14 @@ npm run test:native
 npm run test:desktop
 ```
 
-A development run uses the `Volplane Self-Built` folder unless `VOLPLANE_USER_DATA` names another (it must be outside the checkout). Without a Google client the app runs but says it has none. `npm run test:desktop` drives the unhardened build; `VOLPLANE_EXECUTABLE=/abs/path/Volplane.app/Contents/MacOS/Volplane npm run test:desktop` runs it against a packaged app. `npm run release` publishes official builds and needs the maintainer's Apple Developer ID Application certificate and `notarytool` credentials (macOS), Google client, and Windows update signing key.
+A development run uses the `Volplane Self-Built` folder unless `VOLPLANE_USER_DATA` names another (it must be outside the checkout). Without an embedded client the app offers personal setup. `npm run test:desktop` drives the unhardened build; `VOLPLANE_EXECUTABLE=/abs/path/Volplane.app/Contents/MacOS/Volplane npm run test:desktop` runs it against a packaged app. `npm run release` publishes official builds and needs the maintainer's Apple Developer ID Application certificate and `notarytool` credentials (macOS), Google client, and Windows update signing key.
 
 ## Using it
 
 Volplane reads Gmail only: adding an account is signing in with Google, and several Gmail accounts can sit side by side. After sign-in the list details of the whole Inbox and the last 12 months download in the background (the activity button says how far it is); a message's body downloads when you open it, or ahead of time for the conversations around the one selected. Lists scroll as far as the mail goes, without Load more.
 
-- Every build embeds a Google **Desktop** OAuth client from a JSON kept outside the checkout (see [Build it yourself](#3-make-your-own-google-client)); the maintainer's `npm run release` uses the production client from the Cloud project `volplane`. Credentials and the owner-only SQLite cache of the official app live in `~/Library/Application Support/Volplane/` on macOS, where the mailbox database relies on FileVault and Volplane says so when it's off, and in `%LOCALAPPDATA%\Volplane` on Windows, where Volplane encrypts the mailbox database itself.
-- The official builds' Google project is In production but not yet verified by Google: users pass an unverified-app screen, up to 100 users in total. A project in Testing, like the one you make for your own build, expires refresh tokens after about seven days; reconnect when prompted.
+- Each account uses its imported Google Desktop client or the build’s default. The maintainer’s `npm run release` uses the production client from the Cloud project `volplane`. Credentials and the owner-only SQLite cache of the official app live in `~/Library/Application Support/Volplane/` on macOS, where the mailbox database relies on FileVault and Volplane says so when it's off, and in `%LOCALAPPDATA%\Volplane` on Windows, where Volplane encrypts the mailbox database itself.
+- The official builds' Google project is In production but not yet verified by Google: users pass an unverified-app screen, up to 100 users in total. External projects in Testing expire refresh tokens after about seven days. Google Personal mode has no such weekly expiration.
 - `J`/`K` move, Enter opens, Esc goes back, `E` archives, `R`/`⇧R`/`F` reply/reply all/forward, `C` composes, `/` searches, `Z` undoes, `⌘K` lists every command, `?` shows shortcuts. On Windows Ctrl stands in for ⌘.
 - Undo send is a 10-second local delay before the mail provider is called. Reminders and send-later run only while Volplane is running and the computer is awake; missed deadlines show as overdue and need an explicit resume.
 - AI is optional and uses your ChatGPT plan (Continue with ChatGPT) or your own OpenAI, Anthropic or OpenRouter API key, stored encrypted by the Keychain on macOS or DPAPI on Windows ([Step 16](docs/implementation/step_16.md), [ai-providers](docs/agents/ai-providers.md)). Mail goes to the provider when you ask, or, with Draft replies turned on, for new mail that may want a reply. OpenRouter's free router runs at zero cost.

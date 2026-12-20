@@ -197,7 +197,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
   // Puts an account on screen before reconnecting it; Settings stays open.
   onSwitch: (id: string) => Promise<void>
   onChanged: () => Promise<void>
-  onAdd?: () => void
+  onAdd?: (replaceAccountId?: string) => void
   // Removes an account; the window brings the next one on screen when it was on screen. Without it
   // the account goes and the list is read again.
   onRemove?: (id: string) => Promise<void>
@@ -263,7 +263,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
     })
   return (
     <div className="accounts-settings">
-      {items.map(({ account, unread, connection, notice, configured, photo: accountPhoto, photoChosen }, index) => {
+      {items.map(({ account, unread, connection, notice, configured, personalClient, photo: accountPhoto, photoChosen }, index) => {
         const title = accountTitle(account)
         const current = activeAccountId === account.id
         const reconnectable = configured && (connection === 'expired' || connection === 'error' || connection === 'disconnected')
@@ -289,6 +289,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                 <strong>{title}</strong>
                 <span>{account.email}</span>
                 {unread > 0 && <span>{exactCount(unread)} unread</span>}
+                {personalClient && <span>Personal Google client</span>}
               </div>
               {(current || stateText) && (
                 <div className="account-badges">
@@ -300,6 +301,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                 <span data-more={account.id}>
                   <Menu label={`More for ${title}`} align="end" disabled={!idle} trigger={<MoreIcon />}>
                     <MenuItem onSelect={() => setEditing({ id: account.id, label: account.label || '' })}>Edit label</MenuItem>
+                    {onAdd && <MenuItem onSelect={() => onAdd(account.id)}>{personalClient ? 'Change Google credentials…' : 'Use your own Google credentials…'}</MenuItem>}
                     <MenuItem danger onSelect={() => askRemove(account.id, account.email)}>Remove</MenuItem>
                   </Menu>
                 </span>
@@ -335,7 +337,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
       )}
       {onAdd && (
         <div className="button-row">
-          <button type="button" disabled={!idle || accounts?.connecting} onClick={onAdd}>Add account</button>
+          <button type="button" disabled={!idle || accounts?.connecting} onClick={() => onAdd()}>Add account</button>
         </div>
       )}
     </div>

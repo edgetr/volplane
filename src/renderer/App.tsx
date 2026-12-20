@@ -527,7 +527,7 @@ export function App() {
   const [accounts, setAccounts] = useState<AccountsView | null>(null)
   const accountsRef = useRef(accounts)
   accountsRef.current = accounts
-  const [addAccountOpen, setAddAccountOpen] = useState(false)
+  const [accountSetup, setAccountSetup] = useState<{ personal?: boolean; replaceAccountId?: string } | null>(null)
   const [accountNavigation, setAccountNavigation] = useState<{
     accountId: string
     id: string
@@ -1156,7 +1156,7 @@ export function App() {
   const linksVerdict = useVerdicts(focusedMessage?.html ?? '')
   const resourceLinks = useMemo(() => (focusedMessage ? mailLinks(focusedMessage.html, focusedMessage.text) : []), [focusedMessage?.html, focusedMessage?.text, linksVerdict])
   const overlay =
-    addAccountOpen ||
+    !!accountSetup ||
     aiSettings ||
     settingsOpen ||
     palette ||
@@ -5391,6 +5391,7 @@ export function App() {
           configured={status.configured}
           connecting={!!accounts?.connecting}
           fileVault={fileVault}
+          onPersonal={() => setAccountSetup({ personal: true })}
           onConnect={() => connectAccount({ provider: 'gmail' })}
         />
       ) : (
@@ -6486,20 +6487,21 @@ export function App() {
                   .then(open)
                   .catch((cause) => setError(errorMessage(cause)))
               }}
-              onAddAccount={() => {
+              onAddAccount={replaceAccountId => {
                 setSettingsOpen(false)
-                setAddAccountOpen(true)
+                setAccountSetup({ replaceAccountId, personal: !!replaceAccountId })
               }}
             /></Suspense>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <AddAccount
-        open={addAccountOpen}
-        onClose={() => setAddAccountOpen(false)}
+      {accountSetup && <AddAccount
+        open
+        {...accountSetup}
+        onClose={() => setAccountSetup(null)}
         accounts={accounts}
         onConnect={connectAccount}
-      />
+      />}
       <Dialog.Root open={aiSettings} onOpenChange={setAiSettings}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />
