@@ -63,6 +63,8 @@ it('Claude levels are read from the Models API, with the family giving the defau
   expect(anthropicReasoning('claude-haiku-5-5', [])).toBeUndefined()
   expect(anthropicReasoning('claude-opus-5-5')).toEqual({ levels: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' })
   expect(anthropicReasoning('claude-sonnet-5-5')?.default).toBe('high')
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6'])
+    expect(anthropicReasoning(id)).toEqual({ levels: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' })
   expect(anthropicReasoning('claude-opus-4-6')?.levels).toEqual(['low', 'medium', 'high', 'max'])
   expect(anthropicReasoning('claude-opus-4-5-20251101')?.levels).toEqual(['low', 'medium', 'high'])
   // Models that take no effort setting.

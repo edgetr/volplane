@@ -122,9 +122,9 @@ export const openAiReasoning = (id: string) => family(OPENAI_FAMILIES, id)
 // Anthropic: `output_config.effort` (platform.claude.com/docs/en/build-with-claude/effort). Models
 // before Claude Opus 4.5, and Haiku 4.5, take none. `listed` is what the Models API says the
 // model takes, when it says; the family still gives the default (high, except medium on Opus 5.5
-// and Haiku 5.5).
+// and 5.6, Sonnet 5.6 and Haiku 5.5).
 const CLAUDE_FAMILIES: readonly Family[] = [
-  [/^claude-(?:opus-5-5|haiku-5-5)/, ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
+  [/^claude-(?:opus-5-[56]|sonnet-5-6|haiku-5-5)/, ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
   [/^claude-(?:fable|mythos|opus-5|opus-4-[78]|sonnet-5|haiku-5)/, ['low', 'medium', 'high', 'xhigh', 'max'], 'high'],
   [/^claude-(?:opus|sonnet)-4-6/, ['low', 'medium', 'high', 'max'], 'high'],
   [/^claude-opus-4-5/, ['low', 'medium', 'high'], 'high']
