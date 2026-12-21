@@ -2387,10 +2387,14 @@ export class AiService {
             ? '\nVolplane has pinned the sending account locally. Do not ask for a sender address.' + (writing ? ' Sender: ' + JSON.stringify({ label: sender.label || sender.email, address: sender.email }) : '')
             : '\nNo sending account selected. For outbound mail ask exactly: ' + SENDER_QUESTION : '') +
           (scope?.agents && tools ? '\n' + CODING : '')
+        // Fixed for the whole request: Claude refuses a round that sends its thinking back beside a
+        // changed tool list, and the user may turn finding files on or off meanwhile. find_files
+        // checks the setting again when it runs.
+        const specs = toolSpecs(scope)
         let measured: { input: number; length: number } | undefined
         const estimated = () => measured
           ? measured.input + turnTokens(conversation.slice(measured.length))
-          : promptTokens(promptFor(), conversation, tools ? toolSpecs(scope) : undefined)
+          : promptTokens(promptFor(), conversation, tools ? specs : undefined)
         let outside = 0
         if (asked && (!asked.social || manual)) {
           const room = Math.max(0, limits.compact - estimated())
@@ -2530,7 +2534,7 @@ export class AiService {
                   }
                 },
                 this.request,
-                tools ? { specs: toolSpecs(scope), choice: last ? 'none' : 'auto' } : undefined
+                tools ? { specs, choice: last ? 'none' : 'auto' } : undefined
               )
               if (current.contextUsage && result.inputTokens) {
                 measured = { input: result.inputTokens, length: conversation.length }

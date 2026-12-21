@@ -796,6 +796,38 @@ it('every round and the next question send the same tools and instructions, byte
   await service.stop()
 })
 
+it.each([true, false])('finding files switched while an answer runs keeps that answer’s tools and changes the next question’s (on at first: %s)', async (enabled) => {
+  // Claude refuses a round that sends its thinking back beside a changed tool list.
+  const cached = cache()
+  const files = (on: boolean) => cached.repo.saveSetting('ai-files', { enabled: on, folders: [] })
+  files(enabled)
+  const { service, bodies } = await harness(
+    [
+      { calls: [{ name: 'search_mail', args: { query: 'budget', where: 'gmail' } }] },
+      { text: 'Nothing found.' },
+      { text: 'Still nothing.' }
+    ],
+    {
+      cached,
+      mail: {
+        gmailSearch: vi.fn(async () => {
+          files(!enabled)
+          return { messages: [], nextPageToken: null }
+        }) as unknown as AiMail['gmailSearch']
+      }
+    }
+  )
+  service.generate(ask('Find the budget'))
+  expect((await settle(service)).state).toBe('completed')
+  service.generate(ask('Look again'))
+  expect((await settle(service)).state).toBe('completed')
+  expect(bodies).toHaveLength(3)
+  expect(JSON.stringify(bodies[1]!.tools)).toBe(JSON.stringify(bodies[0]!.tools))
+  const finds = bodies.map((body) => JSON.stringify(body.tools).includes('"find_files"'))
+  expect(finds).toEqual([enabled, enabled, !enabled])
+  await service.stop()
+})
+
 it.each([
   { measured: 111000, text: '', state: 'completed' },
   { measured: 108500, text: 'Checking the conversation. '.repeat(110), state: 'completed' },
