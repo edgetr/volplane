@@ -9,7 +9,7 @@ Read this before adding, moving or splitting documentation, or deciding which fi
 | `docs/agents/documentation.md` | this table |
 | `src/main/*/AGENTS.md` | each folder's invariants |
 | `CLAUDE.md` | Claude-specific notes; imports `AGENTS.md` |
-| `CLAUDE.local.md` | untracked, never committed: this machine's accounts, the Windows test laptop, the development mailbox's address |
+| `CLAUDE.local.md` | untracked, never committed: this machine's accounts, the development mailbox's address |
 | `README.md` | short status, building with your own Google client, entry points |
 | `CONTRIBUTING.md`, `.github/` | how outside contributions work, the code map for contributors, PR and issue templates |
 | `SECURITY.md` | reporting vulnerabilities and the public threat model |

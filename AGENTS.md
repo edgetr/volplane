@@ -41,7 +41,7 @@ Volplane is a personal, keyboard-first mail client for macOS and Windows (called
 
 ## Git, PRs and authority
 
-- **Small changes** go straight to `main` (commit and push). **Bigger changes:**
+- **Small changes:** when the owner says a change is small, commit and push it straight to `main`, without a PR. **Everything else:**
   - Branch from an up-to-date `main` and open a PR on `edgetr/volplane`.
   - While that PR is open, stack further changes onto the same branch and PR instead of opening new ones.
   - The owner merges. After a merge, the next change starts a new branch from `main`.
