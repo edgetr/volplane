@@ -57,7 +57,7 @@ try {
   stage = 'check and download from Settings'
   await page.keyboard.press('Meta+,')
   const settings = page.getByRole('dialog', { name: 'Settings' })
-  await settings.getByRole('button', { name: 'Check for Updates', exact: true }).click()
+  await settings.getByRole('button', { name: 'Check for updates', exact: true }).click()
   await settings.getByText(`${next} is available`, { exact: true }).waitFor()
   await settings.getByRole('button', { name: 'Update', exact: true }).click()
   await settings.getByRole('button', { name: 'Close settings', exact: true }).click()
@@ -74,7 +74,7 @@ try {
   await app.evaluate(({ app }) => app.emit('did-become-active'))
   await page.evaluate(() => window.volplane.updateCheck({}))
   await page.keyboard.press('Meta+,')
-  await settings.getByRole('button', { name: 'Restart to Update', exact: true }).waitFor()
+  await settings.getByRole('button', { name: 'Restart to update', exact: true }).waitFor()
   await settings.getByText(`${next} is ready to install`, { exact: true }).waitFor()
   await settings.getByRole('button', { name: 'Close settings', exact: true }).click()
   await page.keyboard.press('Meta+Shift+m')

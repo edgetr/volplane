@@ -208,7 +208,7 @@ export function recoverSweep(repo: SweepRepo, accountId: string, runId: string) 
       }
       for (const item of unsent) {
         item.state = 'failed'
-        item.error = 'Action interrupted before this message was submitted.'
+        item.error = 'Action interrupted before it reached this message.'
       }
       repo.saveCleanBatch(runId, batch)
       repo.retakeClean(accountId, runId, unsent.map((item) => item.messageId))
@@ -300,7 +300,7 @@ export class MailOperations {
     if (owners.some((value) => !silentPreview(value)))
       throw new AppError(
         'busy',
-        'An earlier queued action affects these labels. Cancel or reconcile it first.'
+        'An earlier action on this mail has not finished. Cancel it or check it again first.'
       )
     for (const value of owners) this.cancel(value.id)
   }
@@ -660,7 +660,7 @@ export class MailOperations {
           submitted = true
         })
         if (result.threadId !== item.threadId || !matches(result.labelIds, item.delta))
-          throw new AppError('uncertain', 'Gmail returned a different action result. Reconcile.')
+          throw new AppError('uncertain', 'Gmail returned a different result. Check again.')
         if (safetyGuard && safetyThread)
           await safetyGuard(safetyThread, 'applied', { id: item.messageId, threadId: result.threadId, labels: current.labelIds })
         item.state = 'confirmed'
@@ -704,7 +704,7 @@ export class MailOperations {
         ) {
           for (const remaining of operation.items)
             if (remaining.state === 'queued')
-              remaining.error = 'Not submitted. Reconcile the previous result before continuing.'
+              remaining.error = 'Not sent to Gmail. Check the earlier messages again before continuing.'
           this.save(operation)
           break
         }
@@ -797,7 +797,7 @@ export class MailOperations {
     if (original.items.some((item) => item.state === 'uncertain'))
       throw new AppError(
         'uncertain',
-        'Reconcile the uncertain action before retrying unsubmitted messages.'
+        'Check the unconfirmed messages again before retrying the rest.'
       )
     const failed = original.items.filter(
       (item) => item.state === 'failed' || item.state === 'queued'
@@ -805,7 +805,7 @@ export class MailOperations {
     if (!failed.length)
       throw new AppError(
         'invalid',
-        'No failed messages can be retried. Reconcile uncertain actions first.'
+        'There is nothing to retry. Check unconfirmed messages again first.'
       )
     return this.prepare(
       [...new Set(failed.map((item) => item.threadId))],
@@ -1116,12 +1116,12 @@ export class MailOperations {
         // Cancel or Undo may have come while the boundary was read, or while the call waited in
         // the quota lane for its units and credentials: asked last at the call's own start, before
         // anything is marked sent, so a stopped batch goes back unsent.
-        if (!proceed()) throw new AppError('cancelled', 'Clean start was stopped.')
+        if (!proceed()) throw new AppError('cancelled', 'Archiving was stopped.')
         await this.gmail.batchModify(
           live.map((item) => item.messageId),
           delta,
           () => {
-            if (!proceed()) throw new AppError('cancelled', 'Clean start was stopped.')
+            if (!proceed()) throw new AppError('cancelled', 'Archiving was stopped.')
             for (const item of live) {
               item.preflightHistory = prewrite
               item.state = 'submitting'

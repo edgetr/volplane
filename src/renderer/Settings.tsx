@@ -19,15 +19,12 @@ import {
   OpenFileVault,
   Segmented,
   SelectMenu,
-  mailDate,
   tip,
   useFileVault
 } from './ui'
 import { updateButton, updateResult, type UpdateActions } from './Update'
 import { WritingStyleSettings } from './WritingStyle'
 import { onWindows, systemName } from '../shared/platform'
-
-const synced = (instant: number) => mailDate(instant, true)
 
 // What a new user decides is on the first five pages; everything else waits under Advanced, in
 // groups closed until opened. Mail holds what shapes everyday mail: signatures, snippets, splits.
@@ -36,7 +33,6 @@ type Section = (typeof sections)[number]
 const MAIL_GROUPS = ['Signatures', 'Snippets', 'Splits'] as const
 const ADVANCED_GROUPS = ['Sorting and cleanup', 'AI provider', 'Writing', 'Files', 'Coding agents'] as const
 type Group = (typeof MAIL_GROUPS)[number] | (typeof ADVANCED_GROUPS)[number]
-type Identity = Result<'identities'>[number]
 
 // Controls where Left already means something: caret movement, sliders, radio groups, menus and
 // lists. Segmented controls are plain buttons, so Left leaves them.
@@ -106,13 +102,9 @@ export function SettingsContent({
 }) {
   const [section, setSection] = useState<Section>(initialSection)
   const [group, setGroup] = useState<Group | null>(initialGroup)
-  // The sending addresses of the account they were read for; another account's are never shown
-  // while its own are on their way.
-  const [read, setIdentities] = useState<{ accountId: string; value: Identity[] } | null>(null)
   const navRef = useRef<HTMLElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const accountId = status.account?.id
-  const identities = read && read.accountId === accountId ? read.value : []
   // Workflow results have no account field. Only a snapshot with an explicit owner can be
   // used directly; callers without that ownership metadata get an account-qualified read.
   const [workflowFallback, setWorkflowFallback] = useState<{
@@ -142,42 +134,21 @@ export function SettingsContent({
   }, [accountId, workflowAccountId, workflow, section])
   const fallback = workflowFallback?.accountId === accountId ? workflowFallback : null
   const accountWorkflow = workflowAccountId === accountId ? workflow : (fallback?.value ?? null)
-  useEffect(() => {
-    if (!accountId || section !== 'Account') return
-    let active = true
-    void window.volplane
-      .identities({ accountId })
-      .then((value) => {
-        if (active) setIdentities({ accountId, value })
-      })
-      .catch(() => {
-        if (active) setIdentities({ accountId, value: [] })
-      })
-    return () => {
-      active = false
-    }
-  }, [accountId, section])
   const connected = !!status.account && status.connection === 'connected'
   // An account that needs Google sign-in has a Reconnect button in its own row (Add account is the
   // one way to add another); a connected account reconnects through Enable mail actions when its
   // grant is read-only.
   const fileVault = useFileVault(section === 'Account')
+  // Said only when something is off; an expired or failed connection says so in its own row.
   const accountState = connected
-    ? !status.canModify
-      ? 'Read-only access'
-      : status.lastSync
-        ? `Synced ${synced(status.lastSync)}`
-        : ''
+    ? status.canModify
+      ? ''
+      : 'Read-only access'
     : status.connection === 'connecting'
       ? 'Connecting…'
-      : status.connection === 'expired'
-        ? 'Session expired'
-        : status.connection === 'error'
-          ? // A failed reconnect keeps the stored grant and cached mailbox.
-            status.lastSync
-            ? `Synced ${synced(status.lastSync)}`
-            : ''
-          : 'Not connected'
+      : status.connection === 'disconnected'
+        ? 'Not connected'
+        : ''
   const available = sections
   const updateAction = updates?.enabled ? updateButton(updates, updateActions) : null
   const [testing, setTesting] = useState(false)
@@ -331,30 +302,14 @@ export function SettingsContent({
                 onAdd={onAddAccount}
                 onRemove={onRemoveAccount}
                 onReconnect={() => perform(() => window.volplane.connect({}))}
-                state={status.connection === 'expired' ? '' : accountState}
+                state={accountState}
                 disabled={busy}
               />
             )}
-            {connected &&
-              identities.some(
-                (identity) => identity.email.toLowerCase() !== status.account?.email.toLowerCase()
-              ) && (
-                <div className="identity-list" aria-label="Sending addresses">
-                  {identities.map((identity) => (
-                    <div className="setting-row" key={identity.email}>
-                      <div>
-                        <strong>{identity.email}</strong>
-                        {identity.name && <span>{identity.name}</span>}
-                      </div>
-                      {identity.primary && <span className="chip">Primary</span>}
-                    </div>
-                  ))}
-                </div>
-              )}
             {!!status.skipped && (
               <p className="setting-note" role="status">
                 {status.skipped === 1 ? '1 conversation' : `${status.skipped} conversations`}{' '}
-                couldn’t be read from the mail server and will be retried.
+                couldn’t be loaded from Gmail. Volplane will try again.
               </p>
             )}
             {fileVault === 'off' && (

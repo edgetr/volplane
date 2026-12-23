@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { AiRequest } from '../shared/ai'
+import { Spinner } from './ui'
 
 // What a streaming request is doing, from main's progress fields: waiting for the provider,
 // thinking (the provider reported reasoning), writing (answer text arrived), or done.
@@ -34,25 +35,7 @@ export function Elapsed({ since, after = 0 }: { since: number; after?: number })
   return ms < after ? null : <span className="ai-elapsed">{elapsedLabel(ms)}</span>
 }
 
-// shadcn AI Elements Trace composition. The icon and title are the only
-// moving parts. They use the real stream phase, never an elapsed-time guess.
-function TraceIcon({ phase }: { phase: AiPhase }) {
-  return (
-    <svg className="ai-trace-icon" data-phase={phase} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      {phase === 'compacting' ? (
-        <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-          <path d="M3 3h10" /><path d="M2 8h12" /><path d="M3 13h10" />
-        </g>
-      ) : (
-        <g fill="currentColor">
-          <circle cx="3" cy="8" r="1.65" /><circle cx="8" cy="8" r="1.65" /><circle cx="13" cy="8" r="1.65" />
-        </g>
-      )}
-    </svg>
-  )
-}
-
-function Chevron() {
+export function Chevron() {
   return (
     <svg className="ai-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
       <path d="M3.5 2l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -90,8 +73,8 @@ function Reasoning({ text }: { text: string }) {
   )
 }
 
-// The progress line of an AI request and, when the model thought, its reasoning trace: a
-// shimmering "Thinking" with live reasoning that opens while the model thinks and closes once
+// The progress line of an AI request and, when the model thought, its reasoning trace:
+// "Thinking" with live reasoning that opens while the model thinks and closes once
 // it writes, then "Thought for 12s", which stays and can be reopened. The pattern follows
 // shadcn-ui/chatbot-template's reasoning part (MIT), components/parts/reasoning-part.tsx.
 export function AiActivity({
@@ -101,7 +84,7 @@ export function AiActivity({
 }: {
   request: AiRequest
   // The model's name, shown while waiting for it.
-  model: ReactNode
+  model: string
   // The free router's retry notice, shown on hover of the retry line.
   notice?: string | null
 }) {
@@ -119,8 +102,8 @@ export function AiActivity({
     started === undefined ? 0 : Math.max(1, Math.round(((request.thinkingEndedAt ?? started) - started) / 1000))
   const trace = started !== undefined && (
     <>
-      {thinking && <TraceIcon phase={phase} />}
-      {thinking ? <span className="ai-shimmer">Thinking</span> : <span>Thought for</span>}
+      {thinking && <Spinner />}
+      <span>{thinking ? 'Thinking' : 'Thought for'}</span>
       {thinking ? (
         <Elapsed since={started} after={1000} />
       ) : (
@@ -149,8 +132,8 @@ export function AiActivity({
         ))}
       {phase === 'compacting' && (
         <span className="ai-activity" role="status">
-          <TraceIcon phase={phase} />
-          <span className="ai-shimmer">Compacting conversation…</span>
+          <Spinner />
+          <span>Summarizing earlier questions…</span>
           <Elapsed since={request.startedAt} after={1000} />
         </span>
       )}
@@ -160,8 +143,8 @@ export function AiActivity({
           role="status"
           title={phase === 'waiting' && retrying ? (notice ?? undefined) : undefined}
         >
-          <TraceIcon phase={phase} />
-          <span className="ai-shimmer">
+          <Spinner />
+          <span>
             {phase === 'writing' ? 'Writing…' : retrying ? 'Trying another free model' : <>Waiting for {model}</>}
           </span>
           {phase === 'waiting' && <Elapsed since={request.startedAt} after={2000} />}

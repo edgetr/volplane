@@ -230,7 +230,7 @@ async function run() {
     assert.equal(writes, 2)
     await assert.rejects(
       () => owner().prepare([thread.id], 'read', undefined, undefined, true),
-      /earlier queued action/
+      /earlier action on this mail/
     )
     const waiting = owner().queue(
       (await owner().prepare([thread.id], 'star', undefined, undefined, true)).id

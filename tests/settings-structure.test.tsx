@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as Dialog from '@radix-ui/react-dialog'
 import { SettingsContent } from '../src/renderer/Settings'
@@ -72,6 +72,9 @@ it('lists six sections, and AI holds only the provider, key, model, Sort my inbo
     'Advanced'
   ])
   expect(screen.getByRole('radiogroup', { name: 'AI provider' })).toBeTruthy()
+  // A working key shows no field until Replace key.
+  expect(screen.queryByLabelText('OpenRouter API key')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Replace key' }))
   expect(screen.getByLabelText('OpenRouter API key')).toBeTruthy()
   // A key is all AI needs: no switch shares mail first.
   expect(screen.queryByRole('switch', { name: /Send the mail text I select/ })).toBeNull()
@@ -79,10 +82,10 @@ it('lists six sections, and AI holds only the provider, key, model, Sort my inbo
   expect(screen.getByRole('switch', { name: /^Sort my inbox/ })).toBeTruthy()
   await waitFor(() => expect(screen.getByRole('switch', { name: /^Draft replies/ })).toBeTruthy())
   // The switches Sort my inbox replaces, and what moved to Advanced, are not here.
-  for (const name of [/^Auto organize/, /^Sort new mail by topic/, /^Noise/, /^Auto cleanup/, /^Open Ask AI/])
+  for (const name of [/^Auto organize/, /^Sort new mail by topic/, /^Noise/, /^Move read Promotions/, /^Open Ask AI/])
     expect(screen.queryByRole('switch', { name })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Reload models' })).toBeNull()
-  expect(screen.queryByText('Keys')).toBeNull()
+  expect(screen.queryByText('Use AI keys for')).toBeNull()
 })
 
 it('Advanced keeps its groups closed until one opens, one at a time', async () => {
@@ -96,14 +99,14 @@ it('Advanced keeps its groups closed until one opens, one at a time', async () =
     'Coding agents'
   ])
   expect(groups.every((group) => !group.open)).toBe(true)
-  expect(screen.queryByRole('switch', { name: /^Auto cleanup/ })).toBeNull()
+  expect(screen.queryByRole('switch', { name: /^Move read Promotions/ })).toBeNull()
   await userEvent.click(screen.getByText('Sorting and cleanup'))
-  expect(await screen.findByRole('switch', { name: /^Auto cleanup/ })).toBeTruthy()
+  expect(await screen.findByRole('switch', { name: /^Move read Promotions/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Organize now' })).toBeTruthy()
   await userEvent.click(screen.getByText('AI provider'))
   expect(await screen.findByRole('button', { name: 'Reload models' })).toBeTruthy()
   expect(groups[0]!.open).toBe(false)
-  expect(screen.queryByRole('switch', { name: /^Auto cleanup/ })).toBeNull()
+  expect(screen.queryByRole('switch', { name: /^Move read Promotions/ })).toBeNull()
 })
 
 it('Mail holds Signatures, Snippets and Splits, closed until opened, one at a time', async () => {

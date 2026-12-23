@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WorkflowState } from '../shared/workflow'
+import { Hint } from './ui'
 
 type Props = {
   accountId: string
@@ -7,7 +8,7 @@ type Props = {
   onChange: () => void | Promise<void>
 }
 type Receipt = { token: string; epoch: number; expiresAt: number; threadId?: string }
-const PAGE_SIZE = 20
+const PAGE_SIZE = 5
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Could not update learned examples. Try again.'
 
@@ -175,44 +176,31 @@ function AccountNoiseLearning({ accountId, state, onChange }: Props) {
     })
   }
   const examples = view?.noiseFeedback ?? []
+  if (!examples.length && !receipt && !error) return null
   return (
     <section
       className="settings-section ai-preferences noise-learning"
-      aria-label="Learned Noise examples"
+      aria-label="Noise corrections"
       ref={section}
     >
       <div className="setting-row">
         <h4 ref={heading} tabIndex={-1}>
-          Learned Noise examples
+          Noise corrections
+          <Hint text="Mail you moved in or out of Noise. New mail is sorted by these examples." />
         </h4>
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy || !examples.length}
-          onClick={() => forget()}
-        >
-          Forget all
-        </button>
+        {examples.length > 0 && (
+          <button type="button" className="text-button" disabled={busy} onClick={() => forget()}>
+            Forget all
+          </button>
+        )}
       </div>
-      {!view && !error && (
-        <p className="setting-note" role="status">
-          Loading learned examples…
-        </p>
-      )}
-      {view && !examples.length && <p className="setting-note">No learned examples.</p>}
       {examples.slice(0, limit).map((example) => (
         <div className="setting-row noise-example" key={example.source.threadId}>
           <div>
-            <strong>{example.classification === 'noise' ? 'Noise' : 'Not Noise'}</strong>
+            <strong>{example.source.subject || '(No subject)'}</strong>
             <span>{example.source.from}</span>
-            <span>{example.source.subject || '(No subject)'}</span>
-            {example.source.text && (
-              <p className="setting-note">
-                {example.source.text.slice(0, 240)}
-                {example.source.text.length > 240 ? '…' : ''}
-              </p>
-            )}
           </div>
+          <span className="setting-note">{example.classification === 'noise' ? 'Noise' : 'Not Noise'}</span>
           <button
             type="button"
             className="text-button"

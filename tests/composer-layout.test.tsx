@@ -95,6 +95,6 @@ it('Tab goes from To to the next field, never through the row tools', async () =
   expect(document.activeElement).toBe(screen.getByLabelText('Cc'))
   await user.tab()
   expect(document.activeElement).toBe(screen.getByLabelText('Subject'))
-  for (const name of ['Pop out', 'Close'])
+  for (const name of ['Open in new window', 'Close draft'])
     expect(screen.getByRole('button', { name }).tabIndex).toBe(-1)
 })

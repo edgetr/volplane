@@ -382,7 +382,7 @@ it('an edit anywhere in the signature or quote keeps a draft made for the compos
   )
   await settle()
   await type(after(['', 'Ada Lovelace', 'Analytical Engines'], 2), ' Ltd')
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })))
   await settle()
   expect(api.discard).not.toHaveBeenCalled()
   expect(onDiscard).toHaveBeenCalledWith(expect.objectContaining({ id: 'undo' }))
@@ -402,7 +402,7 @@ it('Discard on an empty draft asks nothing; with content it goes with Undo, or a
   let api = bridge()
   const closed = vi.fn()
   render(<Composer initial={draft('empty')} status={status} popup={false} onClose={closed} />)
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })))
   await settle()
   expect(screen.queryByText('Discard this draft?')).toBeNull()
   expect(api.discard).toHaveBeenCalledWith({ accountId: 'account', id: 'empty', revision: 0 })
@@ -421,7 +421,7 @@ it('Discard on an empty draft asks nothing; with content it goes with Undo, or a
     />
   )
   fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Plans' } })
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })))
   await settle()
   expect(screen.queryByText('Discard this draft?')).toBeNull()
   // Saved first, then handed over; nothing is discarded yet.
@@ -442,7 +442,7 @@ it('Discard on an empty draft asks nothing; with content it goes with Undo, or a
       onClose={closed}
     />
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
   expect(screen.getByText('Discard this draft?')).toBeTruthy()
   expect(api.discard).not.toHaveBeenCalled()
 })

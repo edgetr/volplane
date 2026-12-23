@@ -6,13 +6,16 @@ import {
   type AgentTask,
   type CodingAgent
 } from '../shared/agents'
-import { errorMessage } from './ui'
+import { BrandMark } from './brands'
+import { errorMessage, Hint, tip } from './ui'
 import { thisDevice } from '../shared/platform'
 
 const AGENTS: CodingAgent[] = ['claude', 'codex']
+// Suggested projects shown at once.
+const SHOWN = 5
 const ACCESS_NOTE = {
   workspace: { claude: 'Edits the project; Claude Code checks each command first', codex: 'Edits the project in Codex’s sandbox, without network' },
-  full: { claude: 'Full access: no permission checks', codex: 'Full access: no sandbox' }
+  full: { claude: 'Runs any command without permission checks', codex: 'Runs any command outside Codex’s sandbox' }
 } as const
 export const accessNote = (agent: CodingAgent, access: 'workspace' | 'full') => ACCESS_NOTE[access][agent]
 
@@ -47,6 +50,7 @@ export function CodingAgentsSettings() {
   const { view } = useAgents()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [limit, setLimit] = useState(SHOWN)
   const run = async (task: () => Promise<AgentsView>) => {
     setError(null)
     setBusy(true)
@@ -58,12 +62,12 @@ export function CodingAgentsSettings() {
       setBusy(false)
     }
   }
-  if (!view) return <section className="settings-section"><p className="setting-note">Looking for Claude Code and Codex…</p></section>
+  if (!view) return null
   const settings = view.settings
   const save = (next: AgentSettings) => run(() => window.volplane.saveAgents(next))
   const enabled = AGENTS.filter((agent) => settings.agents[agent].enabled && view.installs[agent])
   const added = new Set(settings.projects.map((project) => project.path))
-  const suggested = view.discovered.filter((project) => !added.has(project.path)).slice(0, 12)
+  const suggested = view.discovered.filter((project) => !added.has(project.path))
   return (
     <>
       <section className="settings-section" aria-label="Coding agents">
@@ -74,8 +78,11 @@ export function CodingAgentsSettings() {
             <div key={agent} className="agent-setting">
               <label className="setting-row">
                 <span>
-                  {AGENT_NAMES[agent]}
-                  <span className="setting-note">{install ? `Version ${install.version}` : `Not installed on ${thisDevice()}`}</span>
+                  <span className="brand-name">
+                    <BrandMark brand={agent} size={16} />
+                    {AGENT_NAMES[agent]}
+                  </span>
+                  {!install && <span className="setting-note">Not installed on {thisDevice()}</span>}
                 </span>
                 <input
                   className="switch"
@@ -92,7 +99,7 @@ export function CodingAgentsSettings() {
                 <label className="setting-row setting-nested">
                   <span>
                     Full access
-                    <span className="setting-note">{accessNote(agent, value.access)}</span>
+                    <span className="setting-note">{accessNote(agent, 'full')}</span>
                   </span>
                   <input
                     className="switch"
@@ -137,12 +144,14 @@ export function CodingAgentsSettings() {
         ))}
         {suggested.length > 0 && (
           <>
-            <p className="setting-note">From Claude Code and Codex</p>
-            {suggested.map((project) => (
-              <div key={project.path} className="preference-row agent-project" title={project.path}>
-                <span>
+            <h4>Found in Claude Code and Codex</h4>
+            {suggested.slice(0, limit).map((project) => (
+              <div key={project.path} className="preference-row agent-project" {...tip(project.path)}>
+                <span className="brand-name">
                   {project.name}
-                  <span className="setting-note">{project.agents.map((agent) => AGENT_NAMES[agent]).join(', ')}</span>
+                  {project.agents.map((agent) => (
+                    <BrandMark key={agent} brand={agent} label={AGENT_NAMES[agent]} />
+                  ))}
                 </span>
                 <button
                   type="button"
@@ -156,6 +165,11 @@ export function CodingAgentsSettings() {
                 </button>
               </div>
             ))}
+            {suggested.length > limit && (
+              <button type="button" className="text-button" onClick={() => setLimit(suggested.length)}>
+                Show more
+              </button>
+            )}
           </>
         )}
         <div className="setting-row button-row">
@@ -163,16 +177,17 @@ export function CodingAgentsSettings() {
             Add folder…
           </button>
           <button type="button" className="text-button" disabled={busy} onClick={() => void run(() => window.volplane.agents({ refresh: true }))}>
-            Refresh
+            Refresh projects
           </button>
         </div>
         <div className="setting-row">
           <span>
             New projects
-            <span className="setting-note">{settings.projectsFolder ?? 'Choose a folder to let tasks start new projects'}</span>
+            <Hint text="The folder where tasks may start new projects." />
+            {settings.projectsFolder && <span className="setting-note">{settings.projectsFolder}</span>}
           </span>
-          <button type="button" disabled={busy} onClick={() => void run(() => window.volplane.chooseProjectsFolder({}))}>
-            Choose…
+          <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => window.volplane.chooseProjectsFolder({}))}>
+            Choose folder…
           </button>
         </div>
         {error && (
@@ -202,28 +217,19 @@ function ProjectRow({
   onRemove: () => void
 }) {
   return (
-    <div className="preference-row agent-project" title={project.path}>
-      <span>
-        {project.name}
-        <span className="setting-note">{project.path}</span>
-      </span>
+    <div className="preference-row agent-project" {...tip(project.path)}>
+      <span>{project.name}</span>
       {AGENTS.map((agent) =>
         project.agents.includes(agent) ? (
           <label key={agent} className="agent-check">
             <input type="checkbox" checked disabled={busy} onChange={() => onToggle(agent, false)} />
             {AGENT_NAMES[agent]}
           </label>
-        ) : (
-          <button
-            key={agent}
-            type="button"
-            className="text-button"
-            disabled={busy || !enabled.includes(agent)}
-            onClick={() => onImport(agent)}
-          >
+        ) : enabled.includes(agent) ? (
+          <button key={agent} type="button" className="text-button" disabled={busy} onClick={() => onImport(agent)}>
             Import to {AGENT_NAMES[agent]}
           </button>
-        )
+        ) : null
       )}
       <button type="button" className="text-button" aria-label={`Remove ${project.name}`} disabled={busy} onClick={onRemove}>
         Remove

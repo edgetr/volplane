@@ -82,7 +82,7 @@ export function Delivery({
       : value.state === 'delayed'
         ? `Sending in ${Math.max(0, Math.ceil((value.deadline - now) / 1000))}s`
         : value.state === 'submitting'
-          ? 'Submitting…'
+          ? 'Sending…'
           : value.state === 'accepted'
             ? 'Sent'
             : value.state === 'uncertain'
@@ -109,7 +109,7 @@ export function Delivery({
         {value.state === 'failed' && button('returnDraft', true)}
         {value.state === 'cancelled' && onEdit && (
           <button className="text-button" data-primary onClick={onEdit}>
-            Edit
+            Edit draft
           </button>
         )}
         {value.state === 'accepted' && onOpen && (
@@ -121,18 +121,23 @@ export function Delivery({
       {value.error && (value.state !== 'cancelled' || onEdit) && <p>{value.error}</p>}
       {value.archive !== 'none' && (
         <p>
-          {value.archive === 'confirmed' ? 'Archived' : `Archive ${value.archive}`}
+          {value.archive === 'confirmed'
+            ? 'Archived'
+            : value.archive === 'pending'
+              ? 'Archives once sent'
+              : value.archive === 'uncertain'
+                ? 'Archive not confirmed'
+                : 'Not archived'}
           {value.archiveError ? `. ${value.archiveError}` : ''}
         </p>
       )}
-      {value.archive !== 'none' && value.archiveError && <p>{value.archiveError}</p>}
       {value.cleanupError && <p role="alert">{value.cleanupError}</p>}
       {error && <p role="alert">{error}</p>}
       {retry && (
         <div role="alert">
-          <p>Delivery unconfirmed. Retrying may send a duplicate.</p>
+          <p>This may already have been sent. Sending again could deliver it twice.</p>
           <button disabled={busy} onClick={() => void run('retrySend')}>
-            Retry this same message
+            Send again
           </button>
           <button onClick={() => setRetry(false)}>Keep checking</button>
         </div>

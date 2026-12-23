@@ -1,5 +1,4 @@
-// Homepage interactions: dark speed inbox cockpit (J/K/E/R/Z + splits),
-// wide 3-tab workflow showcase (Ask AI, Splits & Noise, 10s Undo), and non-blank reveals.
+// The home page demos: the sample inbox (J, K, E, R, Z and tabs) and the Ask AI, splits and undo tabs.
 ;(() => {
   'use strict'
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -14,12 +13,11 @@
 
   let lightTimer = null
   const light = (name) => {
-    document.querySelectorAll('.shortcuts dt').forEach((row) => row.classList.toggle('live', row.dataset.live === name))
     document.querySelectorAll('.ck-btn').forEach((btn) => btn.classList.toggle('live', btn.dataset.ck === name))
     clearTimeout(lightTimer)
     if (name) {
       lightTimer = setTimeout(() => {
-        document.querySelectorAll('.shortcuts dt.live, .ck-btn.live').forEach((el) => el.classList.remove('live'))
+        document.querySelectorAll('.ck-btn.live').forEach((el) => el.classList.remove('live'))
       }, 650)
     }
   }
@@ -64,19 +62,16 @@
     const splitLists = Object.fromEntries(
       [...cockpit.querySelectorAll('[data-split-list]')].map((ul) => [ul.dataset.splitList, ul])
     )
-    const posEl = cockpit.querySelector('[data-cockpit-pos]')
     const msgEl = cockpit.querySelector('[data-cockpit-msg]')
     const replyBar = cockpit.querySelector('[data-cockpit-reply]')
     const replyTo = cockpit.querySelector('[data-reply-to]')
     const replySubj = cockpit.querySelector('[data-reply-subj]')
     const replyClose = cockpit.querySelector('[data-reply-close]')
 
-    const splitLabels = { priority: 'Priority', other: 'Other', waiting: 'Waiting' }
     const archivedBySplit = { priority: [], other: [], waiting: [] }
     let activeSplit = 'priority'
 
     let inboxVisible = true
-    let keyboardVisible = false
     let archiving = false
 
     const activeList = () => splitLists[activeSplit]
@@ -87,18 +82,8 @@
       return idx >= 0 ? idx : 0
     }
 
-    const updateCounts = () => {
-      for (const [key, ul] of Object.entries(splitLists)) {
-        const badge = cockpit.querySelector(`[data-split-count="${key}"]`)
-        if (badge) badge.textContent = String(ul.querySelectorAll('.mail-row').length)
-      }
-    }
-
-    const updateStatus = (text) => {
-      const all = rows()
-      const idx = current()
-      if (posEl) posEl.textContent = all.length ? `${idx + 1} / ${all.length}` : '0 / 0'
-      if (msgEl && text !== undefined) msgEl.textContent = text
+    const updateStatus = (text = '') => {
+      if (msgEl) msgEl.textContent = text
     }
 
     const closeReply = () => {
@@ -108,7 +93,7 @@
     const select = (index, statusText) => {
       const all = rows()
       if (!all.length) {
-        updateStatus(statusText ?? 'Inbox zero')
+        updateStatus(statusText)
         return
       }
       const next = (index + all.length) % all.length
@@ -118,7 +103,7 @@
         if (replyTo) replyTo.textContent = `Reply to ${row.dataset.sender ?? ''}`
         if (replySubj) replySubj.textContent = `Re: ${row.dataset.subject ?? ''}`
       }
-      updateStatus(statusText ?? splitLabels[activeSplit])
+      updateStatus(statusText)
     }
 
     const switchSplit = (name) => {
@@ -136,7 +121,7 @@
       }
       const all = rows()
       const idx = all.findIndex((row) => row.classList.contains('selected'))
-      select(idx >= 0 ? idx : 0, splitLabels[name])
+      select(idx >= 0 ? idx : 0)
     }
 
     const archive = async () => {
@@ -145,7 +130,7 @@
       const split = activeSplit
       const all = rows()
       if (!list || !all.length) {
-        updateStatus('All caught up — press Z to undo')
+        updateStatus('No mail left. Press Z to undo.')
         return
       }
       const index = current()
@@ -160,8 +145,7 @@
       const sender = row.dataset.sender ?? 'Conversation'
       row.remove()
       archivedBySplit[split].push({ row, index, sender })
-      updateCounts()
-      if (split === activeSplit) select(Math.min(index, rows().length - 1), rows().length ? `Marked done: ${sender}` : 'All caught up — press Z to undo')
+      if (split === activeSplit) select(Math.min(index, rows().length - 1), rows().length ? `Marked done: ${sender}` : 'No mail left. Press Z to undo.')
       archiving = false
     }
 
@@ -177,7 +161,6 @@
       const all = rows()
       const before = all[Math.min(last.index, all.length)]
       list.insertBefore(last.row, before ?? null)
-      updateCounts()
       select(Math.min(last.index, rows().length - 1), `Restored: ${last.sender}`)
     }
 
@@ -188,12 +171,12 @@
       if (replyTo) replyTo.textContent = `Reply to ${row.dataset.sender ?? ''}`
       if (replySubj) replySubj.textContent = `Re: ${row.dataset.subject ?? ''}`
       replyBar.hidden = false
-      updateStatus(`Replying to ${row.dataset.sender ?? ''}`)
+      updateStatus()
     }
 
     const step = (by) => {
       light('move')
-      select(current() + by, splitLabels[activeSplit])
+      select(current() + by)
     }
 
     splitTabs.forEach((tab, idx) => {
@@ -213,7 +196,7 @@
       if (row && activeList()?.contains(row)) {
 
         const idx = rows().indexOf(row)
-        if (idx >= 0) select(idx, splitLabels[activeSplit])
+        if (idx >= 0) select(idx)
         return
       }
       const ck = event.target.closest?.('[data-ck]')
@@ -229,10 +212,8 @@
     replyClose?.addEventListener('click', () => {
 
       closeReply()
-      updateStatus(splitLabels[activeSplit])
+      updateStatus()
     })
-
-    const isCockpitInteractive = () => inboxVisible || keyboardVisible
 
     addEventListener('keydown', (event) => {
       if (document.documentElement.dataset.palette === 'open') return
@@ -240,11 +221,11 @@
       if (event.key === 'Escape' && replyBar && !replyBar.hidden) {
         event.preventDefault()
         closeReply()
-        updateStatus(splitLabels[activeSplit])
+        updateStatus()
         return
       }
       if (isTypingTarget(event.target) && !cockpit.contains(event.target)) return
-      if (!isCockpitInteractive()) return
+      if (!inboxVisible) return
 
       const key = event.key.toLowerCase()
       const focusedInside = cockpit.contains(document.activeElement)
@@ -271,25 +252,12 @@
       }
     })
 
-    updateCounts()
-    updateStatus(splitLabels[activeSplit])
-
-    const kbSection = document.getElementById('keyboard')
     new IntersectionObserver(
       ([entry]) => {
         inboxVisible = entry.isIntersecting
       },
       { threshold: 0.12 }
     ).observe(band)
-
-    if (kbSection) {
-      new IntersectionObserver(
-        ([entry]) => {
-          keyboardVisible = entry.isIntersecting
-        },
-        { threshold: 0.1 }
-      ).observe(kbSection)
-    }
 
     if (!still) {
       const rect = band.getBoundingClientRect()
@@ -339,15 +307,8 @@
     const runSplits = async (panel, { live, final }) => {
       const rows = [...panel.querySelectorAll('.srow')]
       const tabEls = Object.fromEntries([...panel.querySelectorAll('.tab')].map((tab) => [tab.dataset.tab, tab]))
-      const counts = { inbox: 5, team: 1, receipts: 2, noise: 6 }
-      const showCounts = () =>
-        Object.entries(counts).forEach(([name, n]) => {
-          const b = tabEls[name]?.querySelector('b')
-          if (b) b.textContent = String(n)
-        })
       rows.forEach((row) => row.classList.remove('gone', 'lit'))
       Object.values(tabEls).forEach((t) => t.classList.remove('bump'))
-      showCounts()
       if (final) return
       await wait(450)
       for (const row of rows.filter((item) => item.dataset.to)) {
@@ -356,9 +317,6 @@
         await wait(440)
         if (!live()) return
         row.classList.add('gone')
-        counts.inbox--
-        counts[row.dataset.to]++
-        showCounts()
         tabEls[row.dataset.to]?.classList.add('bump')
         await wait(360)
         tabEls[row.dataset.to]?.classList.remove('bump')

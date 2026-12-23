@@ -475,7 +475,7 @@ it.each(['success', 'failure'] as const)('waits for Work reconciliation %s befor
   const reconcileAction = vi.fn<Bridge['reconcileAction']>(() => new Promise((resolve, reject) => { finish = resolve; fail = reject }))
   Object.assign(mounted.api, { reconcileAction })
   await screen.findByText('Mark done uncertain')
-  fireEvent.click(await screen.findByRole('button', { name: 'Reconcile' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Check again' }))
   await waitFor(() => expect(reconcileAction).toHaveBeenCalledWith({ accountId: 'work', id: operation.id }))
   await switchTo('Personal')
   expect(mounted.selectAccount).not.toHaveBeenCalled()

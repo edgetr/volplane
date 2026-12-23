@@ -568,7 +568,7 @@ else if ((refusal = planFolder())) {
                   enabled: projected('settings'),
                   click: () => sendMenuCommand('settings')
                 },
-                // Check for Updates… and Restart to Update, from the focused window's registry.
+                // Check for updates and Restart to update, from the focused window's registry.
                 ...APP_MENU_COMMAND_IDS.map((id) => ({
                   label: commandLabel(id),
                   enabled: projected(id),

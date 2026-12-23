@@ -29,12 +29,12 @@ import {
   ChevronUpIcon,
   CopyIcon,
   RefreshIcon,
-  SparkleIcon
+  SummaryIcon
 } from './icons'
-import { displaySender, errorMessage, IconButton, Kbd, shortDate } from './ui'
+import { displaySender, errorMessage, Hint, IconButton, Kbd, shortDate } from './ui'
 import { citationOrder, plainText, StreamingText } from './ai-text'
 import { AiText } from './lazy'
-import { AiActivity, aiPhase } from './AiActivity'
+import { AiActivity } from './AiActivity'
 import { useItemMenu } from './ItemMenu'
 import { escapeFor } from './layers'
 import { approveKey, ProposalCard, ToolLines } from './AiCards'
@@ -85,6 +85,23 @@ export function liveRequest(
   return request && match(request) ? request : null
 }
 
+// What ran and what it used, for the hint beside an AI result: the model, its effort, the cost,
+// and lines the caller adds (which mail an answer read).
+export const aiDetails = (
+  status: AiStatus | null,
+  request: AiRequest | null,
+  model?: string | null,
+  ...more: (string | false | null | undefined)[]
+) =>
+  [
+    modelName(status, request?.model ?? model),
+    request?.reasoning && request.reasoning !== 'default' && `${request.reasoning.charAt(0).toUpperCase()}${request.reasoning.slice(1)} effort`,
+    request?.cost != null && `Cost ${costLabel(request.cost)}`,
+    ...more
+  ]
+    .filter(Boolean)
+    .join('\n')
+
 // While a request streams, AiActivity says what it is doing instead.
 const stateLabels: Partial<Record<AiRequest['state'], string>> = {
   cancelled: 'Cancelled',
@@ -104,8 +121,7 @@ export const costLabel = (cost: number) =>
   cost === 0 ? '$0' : `$${cost.toLocaleString('en-US', { maximumSignificantDigits: 2, maximumFractionDigits: 8 })}`
 export const modelName = (status: AiStatus | null, slug: string | null | undefined) =>
   (slug && status?.models.find((model) => model.slug === slug)?.name) || slug || ''
-// Footers show "Free router" for "Free router (any free model)" and drop a "Vendor: " prefix;
-// the full name stays on hover.
+// "Free router" for "Free router (any free model)", and no "Vendor: " prefix.
 export const shortModelName = (name: string) =>
   name.replace(/\s*\([^)]*\)\s*$/, '').replace(/^[^:]{1,40}:\s+/, '') || name
 // Ended without finishing, other than by the user cancelling.
@@ -191,42 +207,39 @@ function CancelButton({
   )
 }
 
-// Quiet footer: what a streaming request is doing (AiActivity), then model, effort, cost and
-// state. Cards with their own header (`headed`) show Cancel there instead.
+// Footer: what a streaming request is doing (AiActivity), then only what needs attention, with the
+// model, effort and cost behind a hint. Cards with their own header (`headed`) hold Cancel and the
+// hint there instead.
 export function AiMeta({
   ai,
   request,
-  model,
   headed = false,
+  details = [],
   onRetry,
   children
 }: {
   ai: Ai
   request: AiRequest | null
-  model?: string | null
   headed?: boolean
+  // More lines for the hint.
+  details?: (string | false)[]
   onRetry?: () => void
   children?: ReactNode
 }) {
   const [error, setError] = useState<string | null>(null)
   const problem = request?.error ?? null
-  const name = modelName(ai.status, request?.model ?? model)
   const streaming = request?.state === 'streaming'
-  // While waiting, the model is named in the activity line ("Waiting for Free router").
-  const waiting = !!request && aiPhase(request) === 'waiting'
   const state = request && !streaming ? stateLabels[request.state] : undefined
-  const label = name && (
-    <span className="ai-model" title={name}>
-      {!headed && !waiting && <SparkleIcon size={12} />}
-      {shortModelName(name)}
-    </span>
-  )
+  const about = !headed && !streaming ? aiDetails(ai.status, request, null, ...details) : ''
   return (
     <div className="ai-meta">
-      {request && <AiActivity request={request} model={label} notice={streaming ? ai.status?.notice : null} />}
-      {!waiting && label}
-      {request && request.reasoning !== 'default' && <span>{request.reasoning} effort</span>}
-      {request?.cost != null && <span className="ai-cost">Cost {costLabel(request.cost)}</span>}
+      {request && (
+        <AiActivity
+          request={request}
+          model={shortModelName(modelName(ai.status, request.model))}
+          notice={streaming ? ai.status?.notice : null}
+        />
+      )}
       {state && <span className="ai-state">{state}</span>}
       {children}
       {!headed && streaming && request && (
@@ -238,12 +251,13 @@ export function AiMeta({
         </span>
       )}
       <AiRecovery ai={ai} request={request} onRetry={retryable(request) ? onRetry : undefined} />
+      {about && <Hint text={about} />}
     </div>
   )
 }
 
-// Title row of an AI card in the reader: a sparkle that moves while writing, then the card's
-// actions, or Cancel while the request streams.
+// Title row of an AI card in the reader: the title, then the card's actions, or Cancel while the
+// request streams.
 function AiHeader({
   ai,
   request,
@@ -261,10 +275,7 @@ function AiHeader({
   const streaming = request?.state === 'streaming'
   return (
     <header className="ai-card-head">
-      <span className={streaming ? 'ai-card-title busy' : 'ai-card-title'}>
-        <SparkleIcon size={14} />
-        {streaming ? busyTitle : title}
-      </span>
+      <span className="ai-card-title">{streaming ? busyTitle : title}</span>
       {error && (
         <span className="ai-error" role="alert">
           {error}
@@ -307,7 +318,6 @@ function AiStopped({
 }) {
   return (
     <div className="ai-line ai-stopped">
-      <SparkleIcon size={14} />
       <span className="ai-error" role="alert" title={request.error?.requestId ?? undefined}>
         {message ?? request.error?.message ?? `${what} ${stopNotes[request.state] ?? 'stopped'}.`}
       </span>
@@ -596,6 +606,8 @@ export function useAskChat({
 }
 type AskChat = ReturnType<typeof useAskChat>
 
+const summarized = (count = 0) => `Summarized ${count} earlier ${count === 1 ? 'question' : 'questions'}`
+
 // The turns of a chat as a list of questions and answers, with the question waiting to be asked.
 export function AskTurns({
   ai,
@@ -613,6 +625,10 @@ export function AskTurns({
   summaries?: boolean
 }) {
   const last = chat.turns.length - 1
+  // The newest card waiting, which ⌘↵ approves: the one filled button in the chat.
+  const lead = chat.turns
+    .flatMap((turn) => (turn.request.state === 'completed' ? (turn.request.events ?? []) : []))
+    .findLast((event) => event.type === 'proposal' && event.state === 'pending')?.id
   return (
     <>
       {chat.turns.map((turn, index) =>
@@ -620,8 +636,8 @@ export function AskTurns({
           <div key={turn.request.id} className="ask-turn">
             {turn.request.state === 'completed'
               ? <div className="ai-meta">
-                  <span role="status">Compacted {turn.request.compacted} earlier {turn.request.compacted === 1 ? 'turn' : 'turns'}</span>
-                  {turn.request.cost != null && <span className="ai-cost">Cost {costLabel(turn.request.cost)}</span>}
+                  <span role="status">{summarized(turn.request.compacted)}</span>
+                  <Hint text={aiDetails(ai.status, turn.request)} />
                 </div>
               : <AiMeta ai={ai} request={turn.request} />}
           </div>
@@ -632,6 +648,7 @@ export function AskTurns({
             turn={turn}
             accountId={chat.accountId}
             chat={chat.chat.current.id}
+            lead={lead}
             onEvent={(event) => {
               chat.patch(turn.request.id, event)
               if (event.state === 'approved' && event.outcome?.operations?.length) onActed?.(event.outcome.operations)
@@ -657,8 +674,8 @@ export function AskTurns({
   )
 }
 
-// Adapted from shadcn AI Elements Context. The last measured prompt is
-// distinct from a local estimate, especially after a model switch.
+// How full the model's memory of this chat is: a ring in the question field, opening what it
+// remembers and the control that shortens it. Adapted from shadcn AI Elements Context.
 function ChatContext({ chat }: { chat: AskChat }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -669,7 +686,7 @@ function ChatContext({ chat }: { chat: AskChat }) {
   const originals = completed.filter(turn => !turn.manual)
   const ready = latest?.request.moreToCompact ?? (!latest?.manual && originals.length > 1)
   if (!usage && !notes.length && !ready) return null
-  const percent = usage ? Math.min(100, Math.ceil(100 * usage.input / usage.window)) : null
+  const percent = usage ? Math.min(100, Math.ceil(100 * usage.input / usage.window)) : 0
   return (
     <div className="chat-context" onKeyDown={event => {
       if (open && event.key === 'Escape') {
@@ -679,21 +696,20 @@ function ChatContext({ chat }: { chat: AskChat }) {
         setOpen(false)
       }
     }}>
-      <button type="button" className="context-trigger" aria-expanded={open} aria-controls={id}
+      <IconButton label={usage ? `Chat memory ${percent}% full` : 'Chat memory'} aria-expanded={open} aria-controls={id}
         onClick={() => setOpen(value => !value)}>
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
           <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" opacity=".22" strokeWidth="2" />
           <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" pathLength="100"
-            strokeDasharray={String(percent ?? 0) + ' 100'} transform="rotate(-90 8 8)" />
+            strokeDasharray={String(percent) + ' 100'} transform="rotate(-90 8 8)" />
         </svg>
-        {percent !== null ? (usage?.measured ? '' : '≈') + percent + '% context' : 'Conversation memory'}
-      </button>
+      </IconButton>
       {open && <div id={id} className="context-details">
-        {usage && <div>{usage.measured ? 'Last input' : 'Estimated input'} {usage.input.toLocaleString()} of {usage.window.toLocaleString()} tokens</div>}
-        {!!usage?.outside && <div>{usage.outside} earlier turns outside this prompt</div>}
-        {!!notes.length && <details><summary>View memory</summary>{notes.map((text, i) => <p key={i}>{text}</p>)}</details>}
+        {usage && <div>{usage.measured ? '' : 'About '}{percent}% of the model’s memory used</div>}
+        {!!usage?.outside && <div>{usage.outside} earlier {usage.outside === 1 ? 'question' : 'questions'} no longer remembered</div>}
+        {!!notes.length && <details><summary>Show summary of earlier questions</summary>{notes.map((text, i) => <p key={i}>{text}</p>)}</details>}
         <button type="button" className="context-compact" disabled={!ready || !chat.idle}
-          onClick={() => { setOpen(false); void chat.compact() }}>Compact conversation</button>
+          onClick={() => { setOpen(false); void chat.compact() }}>Summarize earlier questions</button>
       </div>}
     </div>
   )
@@ -725,7 +741,6 @@ export function AskForm({
 }) {
   return (
     <div className="ask-compose">
-    <ChatContext key={chat.chat.current.id} chat={chat} />
     {chat.sender.accounts.length > 1 && <div className="ai-sender-row"><span>From</span><SenderPicker above accounts={chat.sender.accounts} value={chat.sender.selected} onChange={chat.sender.choose} disabled={disabled || chat.queued !== null} /></div>}
     <form
       className={`ask-form ${className}`}
@@ -744,6 +759,7 @@ export function AskForm({
         onChange={(event) => chat.setQuestion(event.target.value)}
         onKeyDown={onKeyDown}
       />
+      <ChatContext key={chat.chat.current.id} chat={chat} />
       <IconButton
         type="submit"
         className="ask-send"
@@ -884,7 +900,6 @@ export function ThreadSummary({
           className="ai-line ai-idle"
           onClick={key ? () => setHidden(null) : onSummarize}
         >
-          <SparkleIcon size={14} />
           {key ? 'Show summary' : 'Summarize'}
           {!key && <Kbd binding={binding} />}
         </button>
@@ -899,7 +914,7 @@ export function ThreadSummary({
           onClick={key ? () => setHidden(null) : onSummarize}
           onKeyDown={onSlotKeyDown}
         >
-          <SparkleIcon />
+          <SummaryIcon />
         </IconButton>,
         slot
       )
@@ -930,6 +945,7 @@ export function ThreadSummary({
   return (
     <section className="ai-card ai-summary" aria-label="Summary" aria-busy={streaming}>
       <AiHeader ai={ai} request={shown} title="Summary" busyTitle="Summarizing…">
+        <Hint text={aiDetails(ai.status, shown, cached?.model)} />
         <IconButton label="Regenerate" onClick={onSummarize}>
           <RefreshIcon size={15} />
         </IconButton>
@@ -961,7 +977,7 @@ export function ThreadSummary({
           />
         </div>
       )}
-      <AiMeta ai={ai} request={shown} model={cached?.model} headed onRetry={onSummarize}>
+      <AiMeta ai={ai} request={shown} headed onRetry={onSummarize}>
         {(!shown || own) && cached?.stale && (
           <>
             <span className="ai-state">Outdated</span>
@@ -1042,7 +1058,6 @@ export function SuggestedReplies({
     return (
       <div className="ai-replies-note">
         <button type="button" className="ai-line ai-idle" onClick={() => setHidden(null)}>
-          <SparkleIcon size={14} />
           Show suggested replies
         </button>
       </div>
@@ -1070,6 +1085,7 @@ export function SuggestedReplies({
       aria-busy={live.state === 'streaming'}
     >
       <AiHeader ai={ai} request={live} title="Suggested replies" busyTitle="Suggesting replies…">
+        <Hint text={aiDetails(ai.status, live)} />
         {onSuggest && (
           <IconButton label="Regenerate" onClick={onSuggest}>
             <RefreshIcon size={15} />
@@ -1111,11 +1127,11 @@ export function SuggestedReplies({
 
 export type SourceInfo = { threadId: string; from: string; subject: string; date: number }
 
-// One quiet line on which mail an answer looked at and why.
+// Which mail an answer looked at and why, for its hint.
 export function coverage(source: AiSource | null) {
   const context = source?.context
   if (!context) return ''
-  if (!source.messageIds.length) return 'No mail used'
+  if (!source.messageIds.length) return 'none'
   const count = (reason: AiReason) => source.messages.filter((message) => message.reason === reason).length
   const [person, ...others] = context.people
   const summaries = context.summaries ?? []
@@ -1145,6 +1161,7 @@ function AskAnswer({
   turn,
   accountId,
   chat,
+  lead,
   onEvent,
   onOpenSource,
   onRetry,
@@ -1155,6 +1172,8 @@ function AskAnswer({
   turn: AskTurn
   accountId: string | null
   chat: string
+  // The card whose button is filled.
+  lead: string | undefined
   onEvent: (event: AiProposalEvent) => void
   onOpenSource: (info: SourceInfo, messageId: string) => void
   onRetry?: () => void
@@ -1181,22 +1200,11 @@ function AskAnswer({
   return (
     <div className="ask-turn">
       {turn.summary ? (
-        <p className="ask-summary-label">
-          <SparkleIcon size={12} />
-          Summary
-        </p>
+        <p className="ask-summary-label">Summary</p>
       ) : (
         <p className="ask-question">{turn.question}</p>
       )}
       <div className="ask-answer" aria-busy={streaming}>
-        {request.compacted && <p className="ask-coverage">Compacted {request.compacted} earlier {request.compacted === 1 ? 'turn' : 'turns'}</p>}
-        {line && <p className="ask-coverage">{line}</p>}
-        {omitted > 0 && (
-          <p className="ask-coverage">
-            Left out {omitted === 1 ? 'an earlier answer' : `${omitted} earlier answers`} built on mail
-            that changed or moved to Trash or Spam
-          </p>
-        )}
         <ToolLines events={request.events} streaming={streaming} />
         {/* As in the summary card, the skeleton stands in only until the first reasoning or text. */}
         {streaming && !text.trim() ? (
@@ -1227,6 +1235,7 @@ function AskAnswer({
               accountId={accountId}
               chat={chat}
               turn={request.id}
+              lead={event.id === lead}
               actionable={request.state === 'completed'}
               onEvent={onEvent}
               {...(onAsk ? { onNext: onAsk } : {})}
@@ -1262,8 +1271,20 @@ function AskAnswer({
             ))}
           </div>
         )}
-        <AiMeta ai={ai} request={request} onRetry={onRetry}>
-          {request.tools === 'unavailable' && <span className="ai-state">No tools on this model</span>}
+        <AiMeta
+          ai={ai}
+          request={request}
+          onRetry={onRetry}
+          details={[
+            line && `Mail used: ${line}`,
+            !!request.compacted && summarized(request.compacted),
+            omitted > 0 &&
+              `Left out ${omitted === 1 ? 'an earlier answer' : `${omitted} earlier answers`} built on mail that changed or moved to Trash or Spam`
+          ]}
+        >
+          {request.tools === 'unavailable' && (
+            <span className="ai-state">This model can’t look up or act on your mail</span>
+          )}
         </AiMeta>
       </div>
     </div>
@@ -1349,9 +1370,8 @@ export function DraftedReply({
         return (
           <section key={view.id} className="ai-card drafted-reply" aria-label="Drafted reply">
             <p className="drafted-head">
-              <SparkleIcon size={12} />
-              <span>Drafted reply</span>
-              {request.text && <span className="drafted-why">{request.text}</span>}
+              Drafted reply
+              {request.text && <Hint text={request.text} />}
             </p>
             {request.events?.map((event) =>
               event.type === 'proposal' ? (

@@ -19,7 +19,8 @@ import {
   type AiToolEvent
 } from '../shared/ai'
 import { Outbox } from './Delivery'
-import { displaySender, errorMessage, Kbd, shortDate } from './ui'
+import { Chevron } from './AiActivity'
+import { displaySender, errorMessage, Kbd, shortDate, Spinner } from './ui'
 import { SenderPicker, useAiSender } from './AiSender'
 import { accessNote, AgentChoice, AgentProgress, OWN_FOLDER, taskOf, useAgents } from './Agents'
 import { AGENT_NAMES } from '../shared/agents'
@@ -35,63 +36,12 @@ async function shownToken(proposal: AiProposal) {
 // never from the model's text; the buttons answer through aiDecide, where main checks the card
 // once more and carries it out through the mail owners.
 
-function Spinner() {
-  return (
-    <svg
-      className="ai-spinner"
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle
-        cx="6"
-        cy="6"
-        r="4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.25"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-function Chevron() {
-  return (
-    <svg
-      className="ai-chevron"
-      width="10"
-      height="10"
-      viewBox="0 0 10 10"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M3.5 2l3 3-3 3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 function ToolLine({ event }: { event: AiToolEvent }) {
   const running = event.state === 'running'
   return (
     <li className={`ai-tool-line ${event.state}`} role={running ? 'status' : undefined}>
       {running && <Spinner />}
-      <span className={running ? 'ai-shimmer' : undefined}>{event.label}</span>
+      <span>{event.label}</span>
     </li>
   )
 }
@@ -124,9 +74,7 @@ export function ToolLines({
         onClick={() => setOpen(!expanded)}
       >
         {latest.state === 'running' && <Spinner />}
-        <span className={latest.state === 'running' ? 'ai-shimmer' : undefined}>
-          {expanded ? `${lines.length} steps` : latest.label}
-        </span>
+        <span>{expanded ? `${lines.length} steps` : latest.label}</span>
         <Chevron />
       </button>
       {expanded && (
@@ -168,26 +116,26 @@ const MAILBOX: Record<
   AiMailboxAction,
   { verb: string; title: (n: number, label: string) => string; done: string }
 > = {
-  archive: { verb: 'Archive', title: (n) => `Archive ${n}`, done: 'Archived' },
-  inbox: { verb: 'Move to Inbox', title: (n) => `Move ${n} to Inbox`, done: 'Moved to Inbox' },
-  trash: { verb: 'Move to Trash', title: (n) => `Move ${n} to Trash`, done: 'Moved to Trash' },
+  archive: { verb: 'Archive', title: (n) => `Archive ${count(n)}`, done: 'Archived' },
+  inbox: { verb: 'Move to Inbox', title: (n) => `Move ${count(n)} to Inbox`, done: 'Moved to Inbox' },
+  trash: { verb: 'Move to Trash', title: (n) => `Move ${count(n)} to Trash`, done: 'Moved to Trash' },
   untrash: {
     verb: 'Remove from Trash',
-    title: (n) => `Remove ${n} from Trash`,
+    title: (n) => `Remove ${count(n)} from Trash`,
     done: 'Removed from Trash'
   },
-  read: { verb: 'Mark read', title: (n) => `Mark ${n} read`, done: 'Marked read' },
-  unread: { verb: 'Mark unread', title: (n) => `Mark ${n} unread`, done: 'Marked unread' },
-  star: { verb: 'Star', title: (n) => `Star ${n}`, done: 'Starred' },
-  unstar: { verb: 'Remove star', title: (n) => `Remove star from ${n}`, done: 'Star removed' },
+  read: { verb: 'Mark read', title: (n) => `Mark ${count(n)} read`, done: 'Marked read' },
+  unread: { verb: 'Mark unread', title: (n) => `Mark ${count(n)} unread`, done: 'Marked unread' },
+  star: { verb: 'Star', title: (n) => `Star ${count(n)}`, done: 'Starred' },
+  unstar: { verb: 'Remove star', title: (n) => `Remove star from ${count(n)}`, done: 'Star removed' },
   addLabel: {
     verb: 'Apply label',
-    title: (n, label) => `Label ${n} ${label}`,
+    title: (n, label) => `Apply ${label} to ${count(n)}`,
     done: 'Label applied'
   },
   removeLabel: {
     verb: 'Remove label',
-    title: (n, label) => `Remove ${label} from ${n}`,
+    title: (n, label) => `Remove ${label} from ${count(n)}`,
     done: 'Label removed'
   },
   spam: { verb: 'Report spam', title: () => 'Report spam', done: 'Reported as spam' }
@@ -273,6 +221,7 @@ export function ProposalCard({
   chat,
   turn,
   actionable,
+  lead = true,
   onEvent,
   onNext,
   onDeciding
@@ -282,6 +231,8 @@ export function ProposalCard({
   chat: string
   turn: string
   actionable: boolean
+  // Whether its button is the filled one, which ⌘↵ presses: the newest card waiting in its chat.
+  lead?: boolean
   onEvent: (event: AiProposalEvent) => void
   // Asks a follow-up in the chat, such as telling someone a coding task finished.
   onNext?: (step: string) => void
@@ -581,9 +532,7 @@ export function ProposalCard({
           <dt>When</dt>
           <dd>
             {time(proposal.dueAt, proposal.zone)}
-            {proposal.condition === 'no-reply' && (
-              <span className="ai-proposal-new">If no reply</span>
-            )}
+            {proposal.condition === 'no-reply' && ' if there’s no reply'}
           </dd>
         </dl>
       )
@@ -640,7 +589,7 @@ export function ProposalCard({
           <dl className="ai-proposal-fields">
             <dt>Project</dt>
             <dd title={proposal.project?.path}>
-              {proposal.project ? `${proposal.project.name} (${proposal.project.path})` : (proposal.newProject ?? OWN_FOLDER)}
+              {proposal.project ? proposal.project.name : (proposal.newProject ?? OWN_FOLDER)}
             </dd>
           </dl>
           <div className="ai-proposal-body" tabIndex={-1}>
@@ -707,13 +656,13 @@ export function ProposalCard({
         <div className="ai-proposal-actions">
           <button
             type="button"
-            className="primary"
+            className={lead ? 'primary' : 'secondary'}
             data-primary
             disabled={disabled || !ready}
             onClick={approveCard}
           >
             {primary}
-            {pending && <Kbd binding="⌘↵" />}
+            {pending && lead && <Kbd binding="⌘↵" />}
           </button>
           {extra}
           {discard}
@@ -722,7 +671,7 @@ export function ProposalCard({
       {working && (
         <p className="ai-activity" role="status">
           <Spinner />
-          <span className="ai-shimmer">Working</span>
+          <span>Working…</span>
         </p>
       )}
       {state === 'approved' &&

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { AiFiles, AutoDraftStatus, PersonMemory } from '../shared/ai'
 import type { Ai } from './Ai'
 import { accountAiReady, costLabel } from './Ai'
-import { errorMessage } from './ui'
+import { errorMessage, Hint } from './ui'
 import { thisDevice } from '../shared/platform'
 
 // Senders as the lists take them: addresses or @domains, one per line or separated by commas.
@@ -13,6 +13,8 @@ const SENDER = /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|@[^\s@]+\.[^\s@]+)$/
 // Draft replies for this account: the switch (Settings → AI), or, while it is on, the senders
 // always considered and never drafted for (Advanced).
 export function AutoDraftSettings({ ai, accountId, part = 'all' }: { ai: Ai; accountId: string; part?: 'all' | 'switch' | 'lists' }) {
+  // Names the switch: the hint beside its label is a button of its own.
+  const id = useId()
   const [status, setStatus] = useState<AutoDraftStatus | null>(null)
   const [allow, setAllow] = useState('')
   const [block, setBlock] = useState('')
@@ -72,12 +74,13 @@ export function AutoDraftSettings({ ai, accountId, part = 'all' }: { ai: Ai; acc
   return (
     <section className="settings-section ai-preferences" aria-label="Draft replies">
       {part !== 'lists' && (
-      <label className="setting-row">
+      <label className="setting-row" htmlFor={id}>
         <span>
           Draft replies
-          <span className="setting-note">Writes a reply, in your style, to new mail that wants one.</span>
+          <Hint text="Writes a reply in your style when new mail needs one. You review and send it." />
         </span>
         <input
+          id={id}
           className="switch"
           role="switch"
           type="checkbox"
@@ -89,6 +92,7 @@ export function AutoDraftSettings({ ai, accountId, part = 'all' }: { ai: Ai; acc
       )}
       {part !== 'switch' && enabled && (
         <>
+          {part === 'lists' && <h4>Draft replies</h4>}
           <div className="setting-row setting-lists">
             <label>
               Always consider
@@ -113,9 +117,7 @@ export function AutoDraftSettings({ ai, accountId, part = 'all' }: { ai: Ai; acc
           </div>
           <div className="setting-row button-row">
             <span className="setting-note" role="status">
-              {status.running
-                ? 'Drafting…'
-                : `${status.drafted} drafted, ${status.skipped} needed no reply.${status.cost !== null ? ` ${costLabel(status.cost)} this session.` : ''}`}
+              {status.running ? 'Drafting…' : status.cost !== null ? `${costLabel(status.cost)} this session` : ''}
             </span>
             <button type="button" disabled={busy || !changed} onClick={() => void save(true)}>
               Save lists
@@ -134,6 +136,8 @@ export function AutoDraftSettings({ ai, accountId, part = 'all' }: { ai: Ai; acc
 
 // Settings → AI → Files: whether Volplane AI may find files to attach, and in which folders.
 export function FileAccessSettings() {
+  // Names the switch: the hint beside its label is a button of its own.
+  const id = useId()
   const [value, setValue] = useState<AiFiles | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -150,12 +154,13 @@ export function FileAccessSettings() {
   }
   return (
     <section className="settings-section" aria-label="Files">
-      <label className="setting-row">
+      <label className="setting-row" htmlFor={id}>
         <span>
           Attach files from {thisDevice()}
-          <span className="setting-note">Finds files by name in these folders when you ask Volplane AI to attach one.</span>
+          <Hint text="When you ask Volplane AI to attach a file, it looks for it by name in these folders." />
         </span>
         <input
+          id={id}
           className="switch"
           role="switch"
           type="checkbox"

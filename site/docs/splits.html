@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Splits and Noise — Volplane docs</title>
-  <meta name="description" content="Organize your Inbox with Important, Other, custom Split rules, AI topic sorting, Noise learning and Auto cleanup after 30 days.">
+  <title>Volplane guides: Splits and Noise</title>
+  <meta name="description" content="Divide your Inbox into tabs, sort new mail with AI and move sales pitches to Noise.">
   <link rel="canonical" href="https://volplane.me/docs/splits">
-  <meta property="og:title" content="Splits and Noise — Volplane docs">
-  <meta property="og:description" content="Organize your Inbox with Important, Other, custom Split rules, AI topic sorting, Noise learning and Auto cleanup after 30 days.">
+  <meta property="og:title" content="Volplane guides: Splits and Noise">
+  <meta property="og:description" content="Divide your Inbox into tabs, sort new mail with AI and move sales pitches to Noise.">
   <meta property="og:url" content="https://volplane.me/docs/splits">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -27,15 +27,14 @@
   <header class="nav">
     <a class="nav-brand" href="../index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="../index.html#inbox">Inbox</a>
+      <a href="../index.html#inbox">Demo</a>
       <a href="../docs.html">Guides</a>
       <a href="../privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
@@ -47,9 +46,9 @@
   </header>
   <div class="wrap">
     <div class="docs">
-      <nav class="docs-side" aria-label="Docs">
+      <nav class="docs-side" aria-label="Guides">
         <h4>Start</h4>
-        <a href="../docs.html">Overview</a>
+        <a href="../docs.html">All guides</a>
         <a href="../docs/getting-started.html">Getting started</a>
         <h4>Mail</h4>
         <a href="../docs/inbox.html">Inbox and triage</a>
@@ -71,52 +70,52 @@
       </nav>
       <main class="docs-page">
         <h1>Splits and Noise</h1>
-        <p class="intro">Splits divide your Inbox into focused tabs in the top bar. Use rule-based custom splits on their own, or add AI to sort incoming mail into topic splits and move unsolicited pitches to Noise.</p>
+        <p class="intro">Splits divide your Inbox into tabs.</p>
         <h2 id="built-in">Built-in tabs</h2>
-        <p>The Inbox includes three built-in tabs: <strong>Important</strong> (based on Gmail’s IMPORTANT label), <strong>Other</strong> and <strong>Noise</strong>. The full Inbox has no tab of its own; choose Inbox in the navigation, press <kbd>G</kbd> then <kbd>I</kbd> or click the active tab again to return to it.</p>
-        <p>While viewing the Inbox with no conversation open, press <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> (<kbd>Shift+Tab</kbd> on Windows) to step through your tabs. Tab counts shorten past 999.</p>
+        <p>The Inbox includes three built-in tabs: <strong>Important</strong> (mail Gmail marks important), <strong>Other</strong> and <strong>Noise</strong>. The full Inbox has no tab of its own; choose Inbox in the navigation, press <kbd>G</kbd> then <kbd>I</kbd> or click the active tab again to return to it.</p>
+        <p>While viewing the Inbox with no conversation open, press <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> (<kbd>Shift+Tab</kbd> on Windows) to move between tabs.</p>
 
         <h2 id="custom-splits">Custom splits</h2>
-        <p>Create rule-based splits in Settings › Mail › Splits by choosing <strong>Create split</strong>. You can reorder splits with <strong>Move up</strong> and <strong>Move down</strong> or delete one with Undo:</p>
+        <p>Create splits in Settings › Mail › Splits by choosing <strong>Create split</strong>. You can reorder splits with <strong>Move up</strong> and <strong>Move down</strong> or delete one with Undo:</p>
         <ul>
           <li><strong>Name:</strong> up to 60 characters.</li>
           <li><strong>Sender addresses:</strong> comma-separated email addresses.</li>
           <li><strong>Subject contains:</strong> text to match in the subject line.</li>
           <li><strong>Labels:</strong> up to 10 Gmail labels, picked using Find label.</li>
           <li><strong>Has attachment:</strong> match only conversations with attachments.</li>
-          <li><strong>Active:</strong> turn the split on or off without deleting its rules.</li>
-          <li><strong>Show as a tab, including when empty:</strong> keep the tab visible even when no conversations match.</li>
+          <li><strong>Use this split:</strong> turn the split off without deleting its rules.</li>
+          <li><strong>Show as a tab:</strong> show the tab even when it is empty.</li>
         </ul>
         <p>Choose <strong>Save split</strong> to apply your changes. Custom splits work with or without AI.</p>
 
         <h2 id="manual-moves">Moving conversations by hand</h2>
-        <p>Use the command palette (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd> on Windows) on any conversation to override where it sits:</p>
+        <p>Use <strong>Find a command</strong> (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd> on Windows) on any conversation:</p>
         <ul>
-          <li><strong>Move to Split</strong> (available once you have at least one custom split; <kbd>V</kbd> also reaches splits).</li>
-          <li><strong>Move to Important locally</strong> or <strong>Move to Other locally</strong>.</li>
+          <li><strong>Move to split</strong>, once you have a custom split. <kbd>V</kbd> also lists splits.</li>
+          <li><strong>Move to Important</strong> or <strong>Move to Other</strong>. This changes only Volplane.</li>
           <li><strong>Move to Noise</strong> or <strong>Not Noise</strong>.</li>
-          <li><strong>Use automatic sorting</strong> to clear a manual override.</li>
+          <li><strong>Use automatic sorting</strong> to undo your choice.</li>
         </ul>
-        <p>Split changes can be undone with <kbd>Z</kbd>.</p>
+        <p>Press <kbd>Z</kbd> to undo a move.</p>
 
         <h2 id="sort-my-inbox">Sort my inbox</h2>
-        <p>With AI set up, Settings › AI offers a per-account <strong>Sort my inbox</strong> switch. Turning it on enables both AI topic sorting and Noise detection together. Without working AI, the switch stays off and unavailable.</p>
+        <p>With AI set up, Settings › AI offers a per-account <strong>Sort my inbox</strong> switch. It sorts new mail into splits by topic and moves sales pitches to Noise.</p>
         <ul>
-          <li>After a sync brings in new mail (at most once every 2 minutes), Volplane sends up to 30 new and up to 30 recent unsplit conversations to your AI provider.</li>
-          <li>AI places conversations into your existing custom splits, or creates up to 3 new local topic splits per run (up to 12 topic splits total, each requiring at least 3 conversations).</li>
-          <li>Topic splits created by AI live locally in Volplane and have no editable rules.</li>
+          <li>After a sync brings in new mail (at most once every 2 minutes), Volplane sends up to 30 new and up to 30 recent unsorted conversations to your AI provider.</li>
+          <li>AI uses your existing splits and can add up to 12 topic splits, each with at least 3 conversations.</li>
+          <li>Topic splits exist only in Volplane and have no rules to edit.</li>
         </ul>
 
-        <h2 id="noise">Noise and teaching it</h2>
-        <p><strong>Noise</strong> catches unsolicited commercial pitches using AI. Receipts, transactional notices, personal recommendations and wanted exchanges are excluded. Noise classification sends bounded message excerpts of up to 1,200 characters each.</p>
-        <p>When you run <strong>Move to Noise</strong> or <strong>Not Noise</strong> on a conversation, Volplane saves a bounded example for that account. Future runs can include up to 12 saved examples so sorting matches your judgment. Review or forget examples anytime in Settings › Advanced › Sorting and cleanup (with Undo); forgetting an example keeps your manual correction on that conversation. If the Noise tab is empty while sorting is off, it offers a <strong>Set up AI sorting</strong> button.</p>
+        <h2 id="noise">Noise</h2>
+        <p><strong>Noise</strong> is for sales pitches you didn’t ask for. Receipts, notices and personal mail stay out of it. To find them, Volplane sends up to 1,200 characters of each message to your AI provider.</p>
+        <p>When you run <strong>Move to Noise</strong> or <strong>Not Noise</strong> on a conversation, Volplane remembers the correction for that account and sends up to 12 of them with later requests. Review or forget them under <strong>Noise corrections</strong> in Settings › Advanced › Sorting and cleanup. The conversation stays where you moved it.</p>
 
         <h2 id="organize-now">Organize now</h2>
-        <p>To run AI sorting right away instead of waiting for the next sync, open Settings › Advanced › Sorting and cleanup and choose <strong>Organize now</strong>. You can choose <strong>Cancel</strong> while it is running.</p>
+        <p>To run AI sorting right away instead of waiting for the next sync, open Settings › Advanced › Sorting and cleanup and choose <strong>Organize now</strong>.</p>
 
-        <h2 id="auto-cleanup">Auto cleanup after 30 days</h2>
-        <p>Settings › Advanced › Sorting and cleanup includes <strong>Auto cleanup after 30 days</strong>, which is off by default. When turned on, it runs once a day while Volplane is open and moves read Promotions and Social mail older than 30 days to Trash.</p>
-        <p>Cleanup never touches starred, important, draft, sent or unread mail, active reminders or conversations belonging to custom Splits. It reports how many conversations moved and offers <strong>Undo cleanup</strong>. Nothing is permanently deleted.</p>
+        <h2 id="auto-cleanup">Move old promotions to Trash</h2>
+        <p>Turn on <strong>Move read Promotions and Social mail to Trash after 30 days</strong> in Settings › Advanced › Sorting and cleanup. It runs once a day while Volplane is open and is off by default.</p>
+        <p>Cleanup never touches starred, important, draft, sent or unread mail, conversations with a reminder or conversations in a custom split. Choose <strong>Undo cleanup</strong> to bring the mail back.</p>
         <nav class="docs-next" aria-label="Previous and next">
           <a href="../docs/accounts.html">Previous: Accounts</a>
           <a href="../docs/ai.html">Next: Set up AI</a>
@@ -127,21 +126,18 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="../index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>An email app for Gmail. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h4>Volplane</h4>
           <a href="../download.html">Download</a>
           <a href="../docs.html">Guides</a>
-          <a href="../index.html#keyboard">Keyboard</a>
-          <a href="../index.html#workflows">Workflows</a>
           <a href="../privacy.html">Privacy policy</a>
           <a href="../terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h4>Edgetr</h4>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>

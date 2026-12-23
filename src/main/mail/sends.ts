@@ -141,13 +141,13 @@ export class Sends {
         operation.priorUncertain = true
         if (operation.history.at(-1)?.state === 'submitting')
           operation.history.at(-1)!.state = 'uncertain'
-        operation.error = 'Submission interrupted. Check Gmail before any deliberate retry.'
+        operation.error = 'Sending was interrupted. Check Gmail before sending again.'
         this.repo.saveSend(operation)
       }
       if (operation.archive === 'pending' && operation.state === 'accepted') {
         operation.archive = 'uncertain'
         operation.archiveError =
-          'Archive interrupted. Check Mail actions; the message was already sent.'
+          'Check whether the conversation is still in your inbox.'
         this.repo.saveSend(operation)
       }
     }
@@ -314,18 +314,18 @@ export class Sends {
   cancel(accountId: string, id: string) {
     const operation = this.get(accountId, id)
     if (!['delayed', 'failed'].includes(operation.state))
-      throw new AppError('invalid', 'Undo has expired. A submitted message cannot be recalled.')
+      throw new AppError('invalid', 'Undo has expired. A sent message can’t be recalled.')
     clearTimeout(this.timers.get(id))
     this.timers.delete(id)
     if (operation.priorUncertain || (operation.state === 'delayed' && operation.attempts > 0)) {
       operation.priorUncertain = true
       operation.state = 'uncertain'
-      operation.error = 'Retry cancelled. The earlier submission remains uncertain; check Gmail.'
+      operation.error = 'Sending again was cancelled. The first send is still unconfirmed; check Gmail.'
       this.repo.saveSend(operation)
       return sendView(operation)
     }
     operation.state = 'cancelled'
-    operation.error = 'Not submitted. The draft is ready to edit.'
+    operation.error = 'Not sent. The draft is ready to edit.'
     operation.archive = 'none'
     operation.draftCleanup = 'none'
     this.changed(draftView(this.repo.finishSend(operation, false)))
@@ -342,7 +342,7 @@ export class Sends {
         if (operation.state !== 'delayed') return
         this.authorize(accountId, operation.aiAuthorization)
         if (createHash('sha256').update(operation.raw).digest('hex') !== operation.sha256)
-          throw new AppError('invalid', 'The immutable send record failed its integrity check.')
+          throw new AppError('invalid', 'This send’s saved copy is damaged, so nothing was sent.')
         const frozen = await parseDraftMime(operation.raw, this.account(accountId).email)
         const replyTo = await this.identity(gmail, accountId, frozen.fields.from)
         if ((frozen.fields.replyTo || '') !== replyTo)
@@ -367,7 +367,7 @@ export class Sends {
             latest.state !== 'delayed' ||
             Date.now() < latest.deadline
           )
-            throw new AppError('cancelled', 'Sending cancelled before submission.')
+            throw new AppError('cancelled', 'Sending was cancelled.')
           const schedule = timed ? this.scheduleGuard!.handoff(latest) : undefined
           latest.state = 'submitting'
           latest.attemptedAt = Date.now()
@@ -414,7 +414,7 @@ export class Sends {
       }
       operation.error =
         operation.state === 'uncertain'
-          ? 'Delivery is uncertain. Check Gmail before a deliberate retry.'
+          ? 'Gmail did not confirm delivery. Check Gmail before sending again.'
           : publicError(error).message
       this.repo.saveSend(operation)
     } finally {
@@ -433,7 +433,7 @@ export class Sends {
   private async reconcileWith(gmail: Gmail, operation: SendOperation): Promise<SendView> {
     if (!['uncertain', 'accepted'].includes(operation.state)) return sendView(operation)
     if (createHash('sha256').update(operation.raw).digest('hex') !== operation.sha256)
-      throw new AppError('invalid', 'The immutable send record failed its integrity check.')
+      throw new AppError('invalid', 'This send’s saved copy is damaged, so it can’t be checked.')
     await this.identity(gmail, operation.accountId, this.account(operation.accountId).email)
     let token: string | undefined,
       pages = 0
@@ -450,7 +450,7 @@ export class Sends {
       page.messages.forEach((value) => candidates.add(value.id))
       token = page.nextPageToken
       if (++pages >= 3 && token)
-        throw new AppError('busy', 'The bounded RFC check is incomplete. No retry was made.')
+        throw new AppError('busy', 'The check of Gmail did not finish. Nothing was sent again.')
     } while (token)
     const expected = await sendMimeIdentity(operation.raw)
     if (
@@ -458,7 +458,7 @@ export class Sends {
       expected.draftId !== operation.draftId ||
       expected.messageId !== operation.messageId
     )
-      throw new AppError('invalid', 'The immutable send identity does not match its journal.')
+      throw new AppError('invalid', 'This send’s saved copy is damaged, so it can’t be checked.')
     const starts = operation.history.map((attempt) => attempt.startedAt)
     if (!starts.length && operation.attemptedAt) starts.push(operation.attemptedAt)
     const matches: {
@@ -473,7 +473,7 @@ export class Sends {
       if (candidates.size > 60)
         throw new AppError(
           'busy',
-          'The bounded Sent check has too many candidates. No retry was made.'
+          'Too many messages in Gmail match this one to check. Nothing was sent again.'
         )
       let message: Awaited<ReturnType<Gmail['rawMessage']>>
       try {
@@ -488,7 +488,7 @@ export class Sends {
       if (inspectedBytes > 80000000)
         throw new AppError(
           'busy',
-          'The bounded Sent check exceeded its byte limit. No retry was made.'
+          'The matching messages in Gmail are too large to check. Nothing was sent again.'
         )
       const parsed = await sendMimeIdentity(message.raw)
       const receivedAt = Number(message.internalDate)
@@ -547,14 +547,14 @@ export class Sends {
     if (conflict || truncated || matches.length !== 1 || unresolvedAttempts > 1) {
       if (conflict || matches.length > 1 || unresolvedAttempts > 1) operation.state = 'uncertain'
       operation.error = conflict
-        ? 'Sent identity evidence conflicts with this message. Delivery remains uncertain; no automatic retry was made.'
+        ? 'A message in Gmail’s Sent only partly matches this one. Delivery is still unconfirmed; nothing was sent again.'
         : truncated
-          ? 'The bounded Sent check is incomplete. Delivery remains uncertain; no automatic retry was made.'
+          ? 'The check of Gmail’s Sent did not finish. Delivery is still unconfirmed; nothing was sent again.'
           : matches.length
             ? matches.length > 1
-              ? 'Multiple Sent matches found. No automatic retry was made.'
-              : 'One Sent message is confirmed; another attempted submission remains uncertain. No automatic retry was made.'
-            : 'No matching Sent message found yet. Delivery remains uncertain; search may be delayed.'
+              ? 'Gmail’s Sent has more than one copy of this message. Nothing was sent again.'
+              : 'One copy was sent; another attempt is still unconfirmed. Nothing was sent again.'
+            : 'Not in Gmail’s Sent yet. Delivery is still unconfirmed; Gmail can take a while to show it.'
       this.repo.saveSend(operation)
       return sendView(operation)
     }
@@ -590,10 +590,10 @@ export class Sends {
         operation.archiveError =
           operation.archive === 'confirmed'
             ? null
-            : 'Sent. Archive was not fully confirmed; check Mail actions.'
+            : 'Check whether the conversation is still in your inbox.'
       } catch (error) {
         operation.archive = 'failed'
-        operation.archiveError = `Sent. ${publicError(error).message}`
+        operation.archiveError = publicError(error).message
       }
       this.repo.saveSend(operation)
     }
@@ -623,14 +623,14 @@ export class Sends {
     if (operation.matchingMessageIds.length || operation.identityConflict)
       throw new AppError(
         'invalid',
-        'A Sent copy is already confirmed. No additional retry was queued.'
+        'This message was already sent. It was not sent again.'
       )
     if (operation.state !== 'uncertain' || !operation.checkedAt || this.stopped)
-      throw new AppError('invalid', 'Check the uncertain submission first.')
+      throw new AppError('invalid', 'Choose Check again first.')
     operation.state = 'delayed'
     operation.priorUncertain = true
     operation.deadline = Date.now() + UNDO_SEND_MS
-    operation.error = 'Deliberate retry queued. A duplicate remains possible.'
+    operation.error = 'Sending again. It could arrive twice.'
     this.repo.saveSend(operation)
     this.arm(operation)
     return sendView(operation)

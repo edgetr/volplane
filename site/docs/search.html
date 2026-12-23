@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Search — Volplane docs</title>
-  <meta name="description" content="Search Gmail online or your local copy offline, with Volplane&#x27;s exact supported search operators and limits.">
+  <title>Volplane guides: Search</title>
+  <meta name="description" content="Search your mail online or offline, with every search operator Volplane supports.">
   <link rel="canonical" href="https://volplane.me/docs/search">
-  <meta property="og:title" content="Search — Volplane docs">
-  <meta property="og:description" content="Search Gmail online or your local copy offline, with Volplane&#x27;s exact supported search operators and limits.">
+  <meta property="og:title" content="Volplane guides: Search">
+  <meta property="og:description" content="Search your mail online or offline, with every search operator Volplane supports.">
   <meta property="og:url" content="https://volplane.me/docs/search">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -27,15 +27,14 @@
   <header class="nav">
     <a class="nav-brand" href="../index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="../index.html#inbox">Inbox</a>
+      <a href="../index.html#inbox">Demo</a>
       <a href="../docs.html">Guides</a>
       <a href="../privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
@@ -47,9 +46,9 @@
   </header>
   <div class="wrap">
     <div class="docs">
-      <nav class="docs-side" aria-label="Docs">
+      <nav class="docs-side" aria-label="Guides">
         <h4>Start</h4>
-        <a href="../docs.html">Overview</a>
+        <a href="../docs.html">All guides</a>
         <a href="../docs/getting-started.html">Getting started</a>
         <h4>Mail</h4>
         <a href="../docs/inbox.html">Inbox and triage</a>
@@ -71,20 +70,19 @@
       </nav>
       <main class="docs-page">
         <h1>Search</h1>
-        <p class="intro">Press / anywhere outside a text field to search mail. Volplane searches Gmail when you are connected and falls back to your downloaded copy when offline.</p>
-        <h2 id="opening">Opening search</h2>
-        <p>Press <kbd>/</kbd> or click <strong>Search mail</strong> in the top bar. While search is open, the button changes to <strong>Close search</strong> and <kbd>Esc</kbd> returns you to your previous view. You can also type a query in <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) and choose <strong>Search mail for “…”</strong>.</p>
+                <h2 id="opening">Opening search</h2>
+        <p>Press <kbd>/</kbd> or click <strong>Search mail</strong> in the top bar. Press <kbd>Esc</kbd> to go back. You can also type a query in <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) and choose <strong>Search mail for “…”</strong>.</p>
 
         <h2 id="online-offline">Gmail and offline search</h2>
         <ul>
-          <li>When connected, a new search queries Gmail directly and caches the results. Gmail search excludes Spam and Trash.</li>
-          <li>When offline, Volplane searches the local copy on your computer and adds “Offline.” to the result summary.</li>
-          <li>Searching from the Sent view adds in:sent automatically.</li>
-          <li>Both online and offline search use the same syntax, though local matching splits words differently from Gmail so edge cases can differ slightly.</li>
+          <li>When connected, Volplane searches Gmail. Spam and Trash are not searched.</li>
+          <li>When offline, Volplane searches the mail downloaded to your computer.</li>
+          <li>Searching from Sent searches only sent mail.</li>
+          <li>The same syntax works in both, but results can differ slightly.</li>
         </ul>
 
         <h2 id="syntax">Supported syntax</h2>
-        <p>Operators are case-insensitive, except AND and OR which must be uppercase.</p>
+        <p>AND and OR must be uppercase.</p>
         <table>
           <thead>
             <tr><th>Syntax</th><th>Matches</th></tr>
@@ -92,7 +90,7 @@
           <tbody>
             <tr><td>words</td><td>Messages containing every word</td></tr>
             <tr><td>“quoted phrase”</td><td>Messages containing the exact phrase</td></tr>
-            <tr><td>AND, OR</td><td>Combine terms (must be uppercase)</td></tr>
+            <tr><td>AND, OR</td><td>Combine terms</td></tr>
             <tr><td>from:value</td><td>Sender address, part of a name or address, or “quoted name”</td></tr>
             <tr><td>to:value</td><td>Recipient address, part of a name or address, or “quoted name”</td></tr>
             <tr><td>subject:value</td><td>Words or a “quoted phrase” in the subject</td></tr>
@@ -105,17 +103,17 @@
             <tr><td>in:sent</td><td>Messages in Sent</td></tr>
           </tbody>
         </table>
-        <p>When you give a full email address after from: or to:, Volplane matches only that exact mailbox.</p>
+        <p>When you give a full email address after from: or to:, Volplane matches only that address.</p>
 
         <h2 id="limits">Rules and limits</h2>
         <ul>
-          <li>Queries can be up to 500 characters and 40 tokens long.</li>
+          <li>A search can have up to 500 characters and 40 terms.</li>
           <li>Only the is: and in: values listed in the table above are supported.</li>
           <li>Plain search terms cannot include special punctuation such as colons, braces, asterisks, backslashes or unclosed quotes.</li>
         </ul>
 
         <h2 id="results">Working with results</h2>
-        <p>Volplane shows a summary line with the number of conversations and matching messages, and highlights matching whole words across the sender, subject and preview regardless of case or accents. Scroll down to load more results. Opening a conversation and pressing <kbd>Esc</kbd> or <kbd>←</kbd> returns you to the search results.</p>
+        <p>Matching words are highlighted. Scroll down to load more results. From an open conversation, press <kbd>Esc</kbd> or <kbd>←</kbd> to return to the results.</p>
         <nav class="docs-next" aria-label="Previous and next">
           <a href="../docs/reminders.html">Previous: Reminders and send later</a>
           <a href="../docs/writing.html">Next: Writing and sending</a>
@@ -126,21 +124,18 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="../index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>An email app for Gmail. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h4>Volplane</h4>
           <a href="../download.html">Download</a>
           <a href="../docs.html">Guides</a>
-          <a href="../index.html#keyboard">Keyboard</a>
-          <a href="../index.html#workflows">Workflows</a>
           <a href="../privacy.html">Privacy policy</a>
           <a href="../terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h4>Edgetr</h4>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>

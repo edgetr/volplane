@@ -178,15 +178,15 @@ function lossLine(loss: AccountRemoval) {
     ...(loss.scheduled ? [many(loss.scheduled, 'scheduled send')] : []),
     ...(loss.outbox ? [`${many(loss.outbox, 'send')} in the Outbox`] : []),
     ...(loss.drafts ? [`${many(loss.drafts, 'draft')} not uploaded`] : []),
-    ...(loss.clean ? ['an unfinished Clean start'] : [])
+    ...(loss.clean ? ['an unfinished archive run'] : [])
   ]
   if (!parts.length) return ''
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('')
   return ` ${list.charAt(0).toUpperCase()}${list.slice(1)} will be lost.`
 }
 
-// Settings → Account: every account with its mark and unread count, its photo (Choose photo… on
-// the mark), a Reconnect button only while the account needs it, a More menu with Edit label and
+// Settings → Account: every account with its photo (Choose photo… on the mark), a Reconnect button
+// only while the account needs it, a More menu with Edit label and
 // Remove (asked once, in the row), then Add account, the one way to add another. Rows are not a way
 // to switch accounts: the account menu is. Remove deletes the account from Volplane with its cache
 // and credentials; Gmail is untouched. AI needs no switch here: an entered key is for every
@@ -203,7 +203,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
   onRemove?: (id: string) => Promise<void>
   // Google sign-in for the account on screen.
   onReconnect: () => void | Promise<unknown>
-  // The account on screen's sync line.
+  // What is off with the account on screen; empty when nothing is.
   state?: string
   disabled?: boolean
 }) {
@@ -263,12 +263,11 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
     })
   return (
     <div className="accounts-settings">
-      {items.map(({ account, unread, connection, notice, configured, personalClient, photo: accountPhoto, photoChosen }, index) => {
+      {items.map(({ account, connection, notice, configured, personalClient, photo: accountPhoto, photoChosen }, index) => {
         const title = accountTitle(account)
         const current = activeAccountId === account.id
         const reconnectable = configured && (connection === 'expired' || connection === 'error' || connection === 'disconnected')
-        // The connection's own state, apart from the unread count: the current account says how it
-        // last synced; another one only that it isn't connected.
+        // Only what is off: read-only access, signing in, not connected.
         const stateText = current ? state : connection === 'disconnected' ? 'Not connected' : ''
         const open = editing?.id === account.id || removing?.id === account.id
         return (
@@ -288,14 +287,11 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
               <div className="account-identity" aria-current={current ? 'true' : undefined}>
                 <strong>{title}</strong>
                 <span>{account.email}</span>
-                {unread > 0 && <span>{exactCount(unread)} unread</span>}
                 {personalClient && <span>Personal Google client</span>}
               </div>
-              {(current || stateText) && (
-                <div className="account-badges">
-                  {current && <span className="chip">Current</span>}
-                  {stateText && <span className="chip">{stateText}</span>}
-                </div>
+              {stateText && <span className="chip">{stateText}</span>}
+              {!open && reconnectable && (
+                <button type="button" className="secondary" disabled={!idle} onClick={() => reconnect(account.id)}>Reconnect</button>
               )}
               {!open && (
                 <span data-more={account.id}>
@@ -307,7 +303,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                 </span>
               )}
             </div>
-            {(connection === 'expired' || connection === 'error') && <p className="error">{notice || (connection === 'expired' ? 'Reconnect needed.' : 'This account could not connect.')}</p>}
+            {(connection === 'expired' || connection === 'error') && <p className="error">{notice || (connection === 'expired' ? 'Google signed this account out.' : 'This account could not connect.')}</p>}
             {editing?.id === account.id ? (
               <form className="button-row" onSubmit={(event) => { event.preventDefault(); void run(async () => { await window.volplane.renameAccount({ accountId: account.id, label: editing.label }); await onChanged(); refocus.current = account.id; setEditing(null) }) }}>
                 <input className="dialog-input" aria-label={`Label for ${account.email}`} value={editing.label} maxLength={40} disabled={!idle} autoFocus onChange={(event) => setEditing({ id: account.id, label: event.target.value })} />
@@ -321,10 +317,6 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                   <button type="button" disabled={!idle} autoFocus onClick={() => { refocus.current = account.id; setRemoving(null) }}>Cancel</button>
                   <button type="button" className="danger" disabled={!idle} onClick={() => remove(account.id)}>Remove</button>
                 </div>
-              </div>
-            ) : reconnectable ? (
-              <div className="button-row">
-                <button type="button" disabled={!idle} onClick={() => reconnect(account.id)}>Reconnect</button>
               </div>
             ) : null}
           </section>

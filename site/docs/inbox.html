@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inbox and triage — Volplane docs</title>
+  <title>Volplane guides: Inbox and triage</title>
   <meta name="description" content="Window layout, navigation views, Mark done, Undo, bulk select, Waiting on you, labels, sender details and reading mail.">
   <link rel="canonical" href="https://volplane.me/docs/inbox">
-  <meta property="og:title" content="Inbox and triage — Volplane docs">
+  <meta property="og:title" content="Volplane guides: Inbox and triage">
   <meta property="og:description" content="Window layout, navigation views, Mark done, Undo, bulk select, Waiting on you, labels, sender details and reading mail.">
   <meta property="og:url" content="https://volplane.me/docs/inbox">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -27,15 +27,14 @@
   <header class="nav">
     <a class="nav-brand" href="../index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="../index.html#inbox">Inbox</a>
+      <a href="../index.html#inbox">Demo</a>
       <a href="../docs.html">Guides</a>
       <a href="../privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
@@ -47,9 +46,9 @@
   </header>
   <div class="wrap">
     <div class="docs">
-      <nav class="docs-side" aria-label="Docs">
+      <nav class="docs-side" aria-label="Guides">
         <h4>Start</h4>
-        <a href="../docs.html">Overview</a>
+        <a href="../docs.html">All guides</a>
         <a href="../docs/getting-started.html">Getting started</a>
         <h4>Mail</h4>
         <a href="../docs/inbox.html" aria-current="page">Inbox and triage</a>
@@ -71,38 +70,37 @@
       </nav>
       <main class="docs-page">
         <h1>Inbox and triage</h1>
-        <p class="intro">Volplane keeps one cursor on your mail list so you can read, mark done, label and undo without lifting your hands from the keyboard.</p>
-        <h2 id="layout">Layout</h2>
-        <p>When the window is at least 1100 CSS pixels wide (after zoom), Volplane shows the conversation list (380 pixels) and the reader side by side. Narrower windows show one pane at a time, with Back, previous and next buttons at the top of the reader. The default window size is 1320 by 860 pixels, and the minimum is about 900 by 600.</p>
-        <p>The left navigation starts as an icon column. Click its toggle or press <kbd>⇧⌘M</kbd> (<kbd>Ctrl+Shift+M</kbd> on Windows) to expand it to labels, counts and shortcuts. Counts above 999 shorten (for example 14k), with the exact count in the tooltip. Volplane remembers whether the navigation is open or closed.</p>
+                <h2 id="layout">Layout</h2>
+        <p>A wide window shows the conversation list and the open conversation side by side. A narrower window shows one at a time, with Back, previous and next buttons above the conversation.</p>
+        <p>The left navigation starts as an icon column. Click its toggle or press <kbd>⇧⌘M</kbd> (<kbd>Ctrl+Shift+M</kbd> on Windows) to show names, counts and shortcuts.</p>
 
-        <h2 id="places">Places in the navigation</h2>
-        <p>The navigation lists your mailbox views in two groups, with <strong>Keyboard shortcuts</strong>, <strong>Find a command</strong> and <strong>Settings</strong> in the footer.</p>
+        <h2 id="places">Mailbox views</h2>
+        <p>The navigation lists these views:</p>
         <ul>
           <li><strong>Primary views:</strong> All inboxes (with two or more accounts), Inbox, Starred, Reminders (shown only while there are upcoming or missed reminders) and Done.</li>
           <li><strong>Other views:</strong> Sent, Drafts, Scheduled, Outbox, Trash and Spam.</li>
         </ul>
-        <p>In the Inbox, the top bar shows your Split tabs. In every other view, the top bar shows the view name as plain text. Opening Drafts also brings in drafts started on Gmail web or on your phone. An empty Inbox shows Inbox zero; other empty views say they are empty.</p>
+        <p>In the Inbox, the top bar shows your split tabs. Drafts also lists drafts you started in Gmail or on your phone.</p>
 
-        <h2 id="mark-done">Mark done and Done</h2>
+        <h2 id="mark-done">Mark done</h2>
         <p>Press <kbd>E</kbd> to <strong>Mark done</strong> (archive). The conversation leaves your Inbox and Waiting on you, and comes back if someone replies. You can also choose <strong>Send &amp; archive</strong> when replying.</p>
         <p>Open the Done view with <kbd>G</kbd> then <kbd>O</kbd> to see conversations outside Inbox, Trash and Spam that contain mail you received. Inside Done, <kbd>E</kbd> becomes <strong>Move to Inbox</strong>.</p>
 
         <h2 id="undo">Undo</h2>
         <p>Press <kbd>Z</kbd> to undo your most recent action. Pressing <kbd>Z</kbd> again steps back through earlier actions one at a time, even after reopening the window, and each undo runs in the account where the action happened.</p>
         <ul>
-          <li><strong>Included:</strong> Mark done, moves, starring, manual read or unread changes, Trash, Spam, label changes, Split changes, a discarded draft within its 10-second window and bulk actions (undone as one step).</li>
-          <li><strong>Not included:</strong> automatic silent reads, Undo itself and actions Gmail never confirmed.</li>
+          <li><strong>Included:</strong> Mark done, moves, starring, manual read or unread changes, Trash, Spam, label changes, split changes, a discarded draft within its 10-second window and bulk actions (undone as one step).</li>
+          <li><strong>Not included:</strong> conversations marked read automatically, Undo itself and actions Gmail never confirmed.</li>
         </ul>
-        <p>Success toasts disappear after 3 seconds and pause while your pointer rests over them. Toasts that need your attention—failed, queued, uncertain or needs review—stay until you handle them.</p>
+        <p>A message that something failed or is waiting stays on screen until you act on it.</p>
 
         <h2 id="selecting">Selecting many conversations</h2>
         <p>Press <kbd>X</kbd>, click a row’s left gutter or hold <kbd>⌘</kbd> (<kbd>Ctrl</kbd> on Windows) and click to select conversations in a list. Extend the selection with <kbd>⇧J</kbd> or <kbd>⇧↓</kbd> (<kbd>Shift+J</kbd> or <kbd>Shift+↓</kbd> on Windows) and <kbd>⇧K</kbd> or <kbd>⇧↑</kbd> (<kbd>Shift+K</kbd> or <kbd>Shift+↑</kbd> on Windows), or press <kbd>⌘A</kbd> (<kbd>Ctrl+A</kbd> on Windows) to select all. Press <kbd>Esc</kbd> to clear the selection.</p>
         <p>You can select up to 100 conversations at a time. Mark done, labels, Trash, read or unread, star and Spam apply to the whole selection as one undoable step.</p>
 
         <h2 id="waiting">Waiting on you</h2>
-        <p>When people are waiting on a reply, a quiet line above your Inbox names the newest two senders and how many more are waiting. Click it or press <kbd>G</kbd> then <kbd>W</kbd> to filter down to those conversations, and press <kbd>Esc</kbd> to return.</p>
-        <p>A conversation appears in <strong>Waiting on you</strong> without using AI when all of these hold:</p>
+        <p>When people are waiting on a reply, a line above your Inbox names them. Click it or press <kbd>G</kbd> then <kbd>W</kbd> to filter down to those conversations, and press <kbd>Esc</kbd> to return.</p>
+        <p>This does not use AI. A conversation is listed when all of these are true:</p>
         <ul>
           <li>The newest non-draft message is from someone other than your own addresses and arrived within the last 14 days.</li>
           <li>You are in To, among at most 4 To recipients and 10 To and Cc recipients combined.</li>
@@ -111,19 +109,19 @@
         </ul>
 
         <h2 id="unread">Filter unread</h2>
-        <p>Press <kbd>⇧U</kbd> (<kbd>Shift+U</kbd> on Windows) to turn on <strong>Filter unread</strong>. Press <kbd>Esc</kbd>, click the filter chip or run <strong>All conversations</strong> in the command palette to see everything again. A conversation you just read stays in place at the cursor until you move to another row.</p>
+        <p>Press <kbd>⇧U</kbd> (<kbd>Shift+U</kbd> on Windows) to turn on <strong>Filter unread</strong>. Press <kbd>Esc</kbd>, click the filter chip or run <strong>All conversations</strong> in <strong>Find a command</strong> to see everything again. A conversation you just read stays in place at the cursor until you move to another row.</p>
 
         <h2 id="reading">Reading mail</h2>
-        <p>In the side-by-side layout, the selected conversation opens right away. When you move the cursor with <kbd>J</kbd>, <kbd>K</kbd>, the arrow keys or <kbd>⇧J</kbd> / <kbd>⇧K</kbd>, the conversation is marked read after staying at the cursor for 1 second. Opening a conversation directly with <kbd>↵</kbd> (<kbd>Enter</kbd> on Windows), <kbd>→</kbd> or a click marks it read immediately.</p>
-        <p>Automatic reads are silent: they show no toast and leave Undo on your last real action. Pressing <kbd>U</kbd> to mark read or unread by hand cancels a pending read timer. Opening a conversation never opens Ask AI on its own.</p>
+        <p>In the side-by-side layout, the selected conversation opens right away. When you move the cursor with <kbd>J</kbd>, <kbd>K</kbd>, the arrow keys or <kbd>⇧J</kbd> or <kbd>⇧K</kbd>, the conversation is marked read after staying at the cursor for 1 second. Opening a conversation directly with <kbd>↵</kbd> (<kbd>Enter</kbd> on Windows), <kbd>→</kbd> or a click marks it read immediately.</p>
+        <p>Press <kbd>U</kbd> to mark a conversation read or unread yourself.</p>
         <p>In an open thread, press <kbd>N</kbd> and <kbd>P</kbd> to move between messages, <kbd>O</kbd> to expand or collapse one message, and <kbd>⇧O</kbd> (<kbd>Shift+O</kbd> on Windows) for all messages. Select text and right-click for <strong>Quick Quote reply</strong>.</p>
 
         <h2 id="labels">Labels</h2>
-        <p>Press <kbd>L</kbd> to open <strong>Labels</strong>, where you can filter with Find label or create one with New label. Press <kbd>V</kbd> for <strong>Move to label</strong> (which also moves to a Split when applicable). The command palette also offers <strong>Apply label</strong>, <strong>Remove label</strong> and <strong>Create label</strong>. If a label action fails, Volplane offers <strong>Choose another label</strong>.</p>
+        <p>Press <kbd>L</kbd> to open <strong>Labels</strong>, where you can filter with Find label or create one with New label. Press <kbd>V</kbd> for <strong>Move to label</strong>, which also lists your splits.</p>
 
         <h2 id="sender">Sender details</h2>
         <p>Click a sender’s name in an open message header, or press <kbd>I</kbd> (<strong>Show sender</strong>), to open the sender card. It shows their name, address with Copy, New message, Search mail in that account, recent conversations with them and your writing note for that person (editable in Settings › Advanced › Writing).</p>
-        <p>In conversation lists, Volplane shows a sender’s BIMI logo or website icon before their name, or their initial in a tinted circle when no logo is available.</p>
+        <p>In conversation lists, Volplane shows the sender’s logo before their name, or their initial when there is no logo.</p>
 
         <h2 id="unsubscribe">Unsubscribe</h2>
         <p>When a message includes unsubscribe instructions, an <strong>Unsubscribe</strong> button appears in its header. Clicking it either sends the sender’s one-click unsubscribe request, opens a prefilled message for you to send or opens the sender’s page in your browser. Once finished, the button reads <strong>Unsubscribed</strong> for that sender in that account. Volplane never unsubscribes on its own or through AI.</p>
@@ -137,7 +135,7 @@
         </ul>
 
         <h2 id="print">Print and PDF</h2>
-        <p>Press <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> on Windows) or choose <strong>Print…</strong> from the command palette to print the open conversation. Choose <strong>Save as PDF…</strong> in the command palette to export it as a PDF.</p>
+        <p>Press <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> on Windows) or choose <strong>Print…</strong> from <strong>Find a command</strong> to print the open conversation. Choose <strong>Save as PDF…</strong> in <strong>Find a command</strong> to export it as a PDF.</p>
         <nav class="docs-next" aria-label="Previous and next">
           <a href="../docs/getting-started.html">Previous: Getting started</a>
           <a href="../docs/reminders.html">Next: Reminders and send later</a>
@@ -148,21 +146,18 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="../index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>An email app for Gmail. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h4>Volplane</h4>
           <a href="../download.html">Download</a>
           <a href="../docs.html">Guides</a>
-          <a href="../index.html#keyboard">Keyboard</a>
-          <a href="../index.html#workflows">Workflows</a>
           <a href="../privacy.html">Privacy policy</a>
           <a href="../terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h4>Edgetr</h4>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>

@@ -42,7 +42,7 @@ it('Mark unread by hand supersedes a read queued offline by a conversation stayi
   const read = box.owner().queue((await box.owner().prepare(['t0'], 'read', undefined, undefined, true, undefined, undefined, true)).id)
   expect(read.silent).toBe(true)
   expect(box.replays().map((value) => value.id)).toEqual([read.id])
-  // U, by hand: no "earlier queued action" refusal.
+  // U, by hand: no "earlier action on this mail" refusal.
   const unread = box.owner().queue((await box.owner().prepare(['t0'], 'unread', undefined, undefined, true)).id)
   expect(box.journal.get(read.id)!.state).toBe('cancelled')
   expect(box.replays().map((value) => value.id)).toEqual([unread.id])
@@ -57,12 +57,12 @@ it('Mark unread by hand supersedes a read queued offline by a conversation stayi
 it('an action the user queued still owns its label against the next one', async () => {
   const box = offline()
   const read = box.owner().queue((await box.owner().prepare(['t0'], 'read', undefined, undefined, true)).id)
-  await expect(box.owner().prepare(['t0'], 'unread', undefined, undefined, true)).rejects.toThrow(/earlier queued action/)
+  await expect(box.owner().prepare(['t0'], 'unread', undefined, undefined, true)).rejects.toThrow(/earlier action on this mail/)
   expect(box.journal.get(read.id)!.state).toBe('queued')
   // A read the window would make by itself behind it gives way, and replaces nothing.
   await expect(
     box.owner().prepare(['t0'], 'read', undefined, undefined, true, undefined, undefined, true)
-  ).rejects.toThrow(/earlier queued action/)
+  ).rejects.toThrow(/earlier action on this mail/)
   expect(box.replays().map((value) => value.id)).toEqual([read.id])
 })
 

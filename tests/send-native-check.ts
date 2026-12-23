@@ -347,7 +347,7 @@ async function run() {
       nextPageToken: 'more'
     })
     provider.rawMessage = (id) => normalRaw(truncated, id)
-    assert.match((await sends.reconcile(account.id, truncated.id)).error!, /incomplete/)
+    assert.match((await sends.reconcile(account.id, truncated.id)).error!, /did not finish/)
     const olderUnknown = await attemptRecord(true)
     olderUnknown.attempts = 2
     olderUnknown.history.unshift({
@@ -363,7 +363,7 @@ async function run() {
       .run(JSON.stringify(olderUnknown), account.id, olderUnknown.id)
     dbHistory.close()
     provider.rawMessage = (id) => normalRaw(olderUnknown, id)
-    assert.match((await sends.reconcile(account.id, olderUnknown.id)).error!, /another attempted/)
+    assert.match((await sends.reconcile(account.id, olderUnknown.id)).error!, /another attempt/)
     const storedAttempts = repo.send(account.id, olderUnknown.id)!
     assert.throws(
       () => repo.saveSend({ ...storedAttempts, history: storedAttempts.history.slice(1) }),
@@ -448,8 +448,8 @@ async function run() {
     assert.equal(repo.send(account.id, ambiguous.send.id)?.state, 'uncertain')
     await sends.reconcile(account.id, ambiguous.send.id)
     assert.equal(repo.send(account.id, ambiguous.send.id)?.state, 'uncertain')
-    assert.match(repo.send(account.id, ambiguous.send.id)!.error!, /search may be delayed/)
-    assert.throws(() => sends.cancel(account.id, ambiguous.send.id), /cannot be recalled/)
+    assert.match(repo.send(account.id, ambiguous.send.id)!.error!, /can take a while/)
+    assert.throws(() => sends.cancel(account.id, ambiguous.send.id), /can’t be recalled/)
     await assert.rejects(() =>
       sends.queue({
         accountId: account.id,

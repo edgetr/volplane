@@ -11,7 +11,7 @@ import {
   type ReactNode
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDownIcon } from './icons'
+import { ChevronDownIcon, QuestionIcon } from './icons'
 import { thisDevice } from '../shared/platform'
 
 // A shortcut's keys: flat chips in menus, buttons and the palette; with `cap`, the signature keycap
@@ -60,6 +60,16 @@ export function IconButton({
       {...props}
     >
       {children}
+    </button>
+  )
+}
+
+// A secondary explanation, kept off the page: a small question mark beside what it explains, whose
+// tooltip shows on hover, on a click and on keyboard focus.
+export function Hint({ text }: { text: string }) {
+  return (
+    <button type="button" className="hint" aria-label={text} data-tip-press="true" {...tip(text)}>
+      <QuestionIcon size={14} />
     </button>
   )
 }
@@ -456,6 +466,16 @@ export function dueDate(at: number | null, overdue: boolean, now = Date.now()) {
   if (days === 1) return 'Tomorrow'
   if (days < 7) return new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(at)
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(at)
+}
+
+// Work under way.
+export function Spinner() {
+  return (
+    <svg className="ai-spinner" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.6" />
+      <path d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
 }
 
 export function displaySender(from: string) {

@@ -85,18 +85,10 @@ export const MoreIcon = icon(
     <circle cx="18.5" cy="12" r="1" fill="currentColor" />
   </>
 )
-// AI: a filled four-point star with curved sides and a dot, solid so it stays crisp at 14–16px,
-// where an outlined star blurs.
-export const SparkleIcon = icon(
-  <>
-    <path
-      d="M11 4C11.7 9.2 13.8 11.3 19 12 13.8 12.7 11.7 14.8 11 20 10.3 14.8 8.2 12.7 3 12 8.2 11.3 10.3 9.2 11 4Z"
-      fill="currentColor"
-      stroke="none"
-    />
-    <circle cx="18.5" cy="5.5" r="1.6" fill="currentColor" stroke="none" />
-  </>
-)
+// Lines of text cut short: a summary.
+export const SummaryIcon = icon(<path d="M4.5 7h15M4.5 12h15M4.5 17h8" />)
+// A reply arrow over lines of text: suggested replies.
+export const SuggestIcon = icon(<path d="M8 4.5L4 8.5l4 4M4 8.5h16M11 14h9M11 19h9" />)
 export const RefreshIcon = icon(<path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" />)
 export const CopyIcon = icon(
   <>
@@ -115,12 +107,6 @@ export const SnippetIcon = icon(
   <path d="M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2.5-2 2.5 1.2 0 2 1.3 2 2.5V17c0 1.5.5 2.5 2.5 2.5M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2.8 2.5 2 2.5-1.2 0-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5" />
 )
 export const DownloadIcon = icon(<path d="M12 4.5v10M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14" />)
-export const EyeIcon = icon(
-  <>
-    <path d="M2.8 12s3.4-6.5 9.2-6.5 9.2 6.5 9.2 6.5-3.4 6.5-9.2 6.5S2.8 12 2.8 12z" />
-    <circle cx="12" cy="12" r="2.6" />
-  </>
-)
 export const PopoutIcon = icon(
   <path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" />
 )
@@ -153,10 +139,6 @@ export const UpdateReadyIcon = icon(
     <path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" />
     <path d="M12 15.5v-6M9.5 12L12 9.5l2.5 2.5" />
   </>
-)
-// A reply Volplane AI drafted and is waiting on: a pen with a spark.
-export const DraftedIcon = icon(
-  <path d="M13.5 7.5l3 3L8 19H5v-3zM18 3v4M16 5h4" />
 )
 // The navigation's views.
 export const InboxIcon = icon(

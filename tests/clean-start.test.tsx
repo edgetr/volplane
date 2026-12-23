@@ -95,7 +95,7 @@ it('shows the progress main reports, and Cancel stops it between batches', async
 it('a run waiting for Gmail after a restart or offline shows it goes on by itself', () => {
   bridge()
   render(<CleanStartDialog open onOpenChange={() => {}} accountId="account" run={run({ archived: 600, state: 'waiting', error: 'Cannot reach Gmail.' })} canModify />)
-  expect(screen.getByText('Clean start waits for Gmail. 600 of 1,234 conversations archived.')).toBeTruthy()
+  expect(screen.getByText('Waiting for Gmail. 600 of 1,234 conversations archived.')).toBeTruthy()
   expect(screen.getByText('Cannot reach Gmail.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
 })

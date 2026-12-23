@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Settings — Volplane docs</title>
-  <meta name="description" content="Every section and option in Volplane Settings—Account, Appearance, Notifications, Mail, AI and Advanced—in order.">
+  <title>Volplane guides: Settings</title>
+  <meta name="description" content="What each option in Volplane’s Settings does.">
   <link rel="canonical" href="https://volplane.me/docs/settings">
-  <meta property="og:title" content="Settings — Volplane docs">
-  <meta property="og:description" content="Every section and option in Volplane Settings—Account, Appearance, Notifications, Mail, AI and Advanced—in order.">
+  <meta property="og:title" content="Volplane guides: Settings">
+  <meta property="og:description" content="What each option in Volplane’s Settings does.">
   <meta property="og:url" content="https://volplane.me/docs/settings">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -27,15 +27,14 @@
   <header class="nav">
     <a class="nav-brand" href="../index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="../index.html#inbox">Inbox</a>
+      <a href="../index.html#inbox">Demo</a>
       <a href="../docs.html">Guides</a>
       <a href="../privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
@@ -47,9 +46,9 @@
   </header>
   <div class="wrap">
     <div class="docs">
-      <nav class="docs-side" aria-label="Docs">
+      <nav class="docs-side" aria-label="Guides">
         <h4>Start</h4>
-        <a href="../docs.html">Overview</a>
+        <a href="../docs.html">All guides</a>
         <a href="../docs/getting-started.html">Getting started</a>
         <h4>Mail</h4>
         <a href="../docs/inbox.html">Inbox and triage</a>
@@ -74,11 +73,10 @@
         <p class="intro">Press ⌘, (Ctrl+, on Windows) or choose Settings in the navigation footer. Move between sections with ↑ and ↓, enter a page with →, go back with ← and close with Esc.</p>
         <h2 id="account">Account</h2>
         <ul>
-          <li><strong>Accounts:</strong> each connected Gmail account with its photo menu (<strong>Choose photo…</strong>, <strong>Use Google photo</strong>), name, address, unread count, status chips, More menu (<strong>Edit label</strong>, <a href="accounts.html#credentials">Google credentials</a>, <strong>Remove</strong>) and <strong>Reconnect</strong> or <strong>Enable mail actions</strong> when needed.</li>
-          <li><strong>Add account:</strong> connects another Gmail account (shows <strong>Cancel sign-in</strong> while connecting).</li>
-          <li><strong>Sending addresses:</strong> lists send-as addresses configured in Gmail, with a Primary chip.</li>
-          <li><strong>Status notices:</strong> on Mac, warns when FileVault is off with a button to open System Settings; also notes if any conversations could not be read from the server and will be retried.</li>
-          <li><strong>Version and updates:</strong> shows your Volplane version, update status and action button (<strong>Check for Updates</strong>, <strong>Update</strong>, <strong>Restart to Update</strong> or <strong>Try Again</strong>).</li>
+          <li><strong>Accounts:</strong> each connected Gmail account with its photo menu (<strong>Choose photo…</strong>, <strong>Use Google photo</strong>), name, address, More menu (<strong>Edit label</strong>, <a href="accounts.html#credentials">Google credentials</a>, <strong>Remove</strong>) and <strong>Reconnect</strong> or <strong>Enable mail actions</strong> when needed.</li>
+          <li><strong>Add account:</strong> connects another Gmail account.</li>
+          <li><strong>Notices:</strong> on Mac, warns when FileVault is off. Also shows when some conversations couldn’t be loaded from Gmail.</li>
+          <li><strong>Version and updates:</strong> shows your Volplane version and <strong>Check for updates</strong>, <strong>Update</strong> or <strong>Restart to update</strong>.</li>
         </ul>
 
         <h2 id="appearance">Appearance</h2>
@@ -86,7 +84,7 @@
           <li><strong>Theme:</strong> Light, Dark or Match macOS (Match Windows on Windows).</li>
           <li><strong>Density:</strong> Compact or Comfortable.</li>
           <li><strong>Zoom:</strong> 100%, 125%, 150% or 200%.</li>
-          <li><strong>Open at login:</strong> starts Volplane when you sign in to your computer (works in the installed app; if blocked, allow Volplane under Login Items on Mac or Startup apps on Windows).</li>
+          <li><strong>Open at login:</strong> starts Volplane when you sign in to your computer (if it is blocked, allow Volplane under Login Items on Mac or Startup apps on Windows).</li>
         </ul>
 
         <h2 id="notifications">Notifications</h2>
@@ -96,32 +94,30 @@
           <li><strong>Dock badge</strong> (<strong>Taskbar badge</strong> on Windows): toggles the unread badge.</li>
           <li><strong>Send test notification:</strong> checks whether your system allows Volplane notifications and tells you where to enable them if blocked.</li>
         </ul>
-        <p>Volplane sends at most 3 notifications per sync, alerts once per message, skips mail from the account’s own address and stays silent during an account’s first sync. Clicking a notification opens the conversation.</p>
+        <p>Volplane shows at most 3 notifications at a time and none while an account downloads its mail for the first time.</p>
 
         <h2 id="mail">Mail</h2>
-        <p>Three collapsible groups, closed until you open them:</p>
         <ul>
           <li><strong>Signatures:</strong> create and edit signatures, each tied to a From address, with switches for New messages, Replies and Forwards, plus a Default signature selector.</li>
           <li><strong>Snippets:</strong> create and edit reusable text blocks, variables and attached files.</li>
-          <li><strong>Splits:</strong> view how many Inbox conversations you have, create rule-based splits, reorder them and toggle whether each is active or shown when empty.</li>
+          <li><strong>Splits:</strong> create, reorder and turn off splits. See <a href="splits.html">Splits and Noise</a>.</li>
         </ul>
 
         <h2 id="ai">AI</h2>
         <ul>
-          <li><strong>Provider and key:</strong> choose ChatGPT, OpenAI, Anthropic or OpenRouter. For ChatGPT, choose <strong>Continue with ChatGPT</strong>, then <strong>Sign out</strong> to end it and <strong>Manage usage</strong> to open your usage page. For the others, paste an API key, choose <strong>Verify and save key</strong>, open the provider’s usage page or remove the key.</li>
+          <li><strong>Provider and key:</strong> choose ChatGPT, OpenAI, Anthropic or OpenRouter. For ChatGPT, choose <strong>Continue with ChatGPT</strong>, then <strong>Sign out</strong> to end it and <strong>Manage usage</strong> to check your usage. For the others, paste an API key and choose <strong>Verify and save key</strong>. Later you can replace or remove it.</li>
           <li><strong>Model and Reasoning:</strong> choose a model, plus a <strong>Reasoning</strong> effort level when the selected model supports one.</li>
-          <li><strong>Sort my inbox:</strong> per-account switch that turns on AI topic splits and Noise detection together.</li>
-          <li><strong>Draft replies:</strong> per-account switch that prepares a reply card in your style for new mail that expects a reply.</li>
+          <li><strong>Sort my inbox:</strong> for each account, sorts new mail into splits by topic and moves sales pitches to Noise.</li>
+          <li><strong>Draft replies:</strong> for each account, writes a reply in your style to new mail that expects one.</li>
         </ul>
 
         <h2 id="advanced">Advanced</h2>
-        <p>Five collapsible groups, closed until you open them:</p>
         <ul>
-          <li><strong>Sorting and cleanup:</strong> run <strong>Organize now</strong> for AI splits, toggle <strong>Auto cleanup after 30 days</strong> and review or forget saved Noise examples.</li>
-          <li><strong>AI provider:</strong> choose whether keys and the ChatGPT sign-in are <strong>Shared</strong> or <strong>This account only</strong> (with two or more accounts), and choose <strong>Reload models</strong> to refresh the provider’s model list.</li>
-          <li><strong>Writing:</strong> run the writing style studio, edit or forget <strong>How you write to people</strong> notes, and manage Draft replies’ <strong>Always consider</strong> and <strong>Never draft for</strong> lists.</li>
-          <li><strong>Files:</strong> toggle <strong>Attach files from this Mac</strong> and add or remove folders Ask AI may search by filename.</li>
-          <li><strong>Coding agents:</strong> enable Claude Code or Codex, choose workspace or full access and pick project folders.</li>
+          <li><strong>Sorting and cleanup:</strong> sort mail right away with <strong>Organize now</strong>, move old Promotions and Social mail to Trash, and review <strong>Noise corrections</strong>.</li>
+          <li><strong>AI provider:</strong> with two or more accounts, use AI keys and the ChatGPT sign-in for <strong>All accounts</strong> or <strong>This account only</strong>. <strong>Reload models</strong> updates the model list.</li>
+          <li><strong>Writing:</strong> edit your writing style and the <strong>How you write to people</strong> notes, and manage Draft replies’ <strong>Always consider</strong> and <strong>Never draft for</strong> lists.</li>
+          <li><strong>Files:</strong> turn on <strong>Attach files from this Mac</strong> and choose the folders Ask AI may search by filename.</li>
+          <li><strong>Coding agents:</strong> turn on Claude Code or Codex, choose its access and add project folders.</li>
         </ul>
         <nav class="docs-next" aria-label="Previous and next">
           <a href="../docs/shortcuts.html">Previous: Keyboard shortcuts</a>
@@ -133,21 +129,18 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="../index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>An email app for Gmail. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h4>Volplane</h4>
           <a href="../download.html">Download</a>
           <a href="../docs.html">Guides</a>
-          <a href="../index.html#keyboard">Keyboard</a>
-          <a href="../index.html#workflows">Workflows</a>
           <a href="../privacy.html">Privacy policy</a>
           <a href="../terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h4>Edgetr</h4>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>

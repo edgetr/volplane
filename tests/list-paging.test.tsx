@@ -920,9 +920,9 @@ it('times each view chosen, from the keys to its rows drawn (perf-marks.ts)', { 
   expect(performance.getEntriesByName('volplane:view', 'measure')[0]!.duration).toBeLessThan(1000)
 })
 
-it('the one-time compaction of an earlier cache shows in the same quiet bar, filled by its own count', async () => {
+it('the one-time shrinking of an earlier cache shows in the same quiet bar, filled by its own count', async () => {
   mount({ cached: 20, more: false, compaction: { done: 6000, total: 30000 } })
-  const bar = await screen.findByRole('progressbar', { name: 'Compacting mail: 6,000 of 30,000' })
+  const bar = await screen.findByRole('progressbar', { name: 'Reducing the space your mail takes: 6,000 of 30,000' })
   expect(bar.querySelector<HTMLElement>('.background-progress-track > span')!.style.width).toBe('20%')
 })
 
