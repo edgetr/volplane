@@ -1,4 +1,4 @@
-/* Homepage: Dark Speed Cockpit. Loaded after styles.css. */
+/* Home page. Loaded after styles.css. */
 
 .m-wrap {
   max-width: 1040px;
@@ -51,8 +51,7 @@
 }
 .m-lede,
 .m-section p,
-.m-get p,
-.m-questions details p {
+.m-get p {
   max-width: 54ch;
   margin: 12px 0 0;
   color: var(--ink-2);
@@ -70,12 +69,6 @@
 .m-cta > .m-phone {
   max-width: none;
   margin: 0;
-  font-size: 15px;
-}
-.m-note {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--muted);
   font-size: 15px;
 }
 .m-button {
@@ -113,28 +106,12 @@ html[data-os='windows'] .m-button.os-mac {
 html[data-os='windows'] .m-button.os-win {
   display: inline-flex;
 }
-.shortcuts .cap.os-win {
-  display: none;
-}
-html[data-os='windows'] .shortcuts .cap.os-mac {
-  display: none;
-}
-html[data-os='windows'] .shortcuts .cap.os-win {
-  display: inline-grid;
-}
 
-/* Hero Inbox Cockpit */
+/* Demo inbox */
 .m-band {
   max-width: 1088px;
   margin: 52px auto 0;
   padding: 0 24px;
-}
-.m-band-in {
-  padding: 18px;
-  border-radius: 22px;
-  background: var(--indigo-stage);
-  border: 1px solid var(--indigo-stage-edge);
-  box-shadow: 0 28px 80px -36px rgb(106 90 224 / 42%);
 }
 .cockpit {
   border: 1px solid var(--line-strong);
@@ -145,43 +122,12 @@ html[data-os='windows'] .shortcuts .cap.os-win {
   outline: none;
 }
 .cockpit-bar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--well);
-}
-.cockpit-win {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.win-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--line-strong);
-  flex: none;
-}
-.cockpit-acct {
-  margin-left: 8px;
-  color: var(--muted);
-  font: 500 13px/1 var(--system);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 12px 10px 4px;
 }
 .cockpit-splits {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
 }
 .split-tab {
   appearance: none;
@@ -204,86 +150,8 @@ html[data-os='windows'] .shortcuts .cap.os-win {
 .split-tab[aria-selected='true'] {
   background: var(--tint);
   color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-strong);
-}
-.split-count {
-  min-width: 18px;
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--kbd-bg);
-  color: var(--kbd-ink);
-  font: 600 11px/1 var(--mono);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.split-tab[aria-selected='true'] .split-count {
-  background: var(--accent);
-  color: #fff;
-}
-.cockpit-sync {
-  display: inline-flex;
-  align-items: center;
-  justify-self: end;
-  gap: 7px;
-  color: var(--muted);
-  font: 500 12px/1 var(--mono);
-}
-.sync-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #48c78e;
-  box-shadow: 0 0 0 3px rgb(72 199 142 / 18%);
 }
 
-.cockpit-body {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-}
-.cockpit-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 6px;
-  border-right: 1px solid var(--line);
-  background: var(--well);
-}
-.rail-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  color: var(--muted);
-}
-.rail-icon.active {
-  background: var(--tint);
-  color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-strong);
-}
-.rail-icon svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.rail-spacer {
-  flex: 1 1 auto;
-}
-.rail-avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--tint-strong);
-  color: var(--accent-ink);
-  font: 600 12px/1 var(--mono);
-}
 
 .cockpit-main {
   display: flex;
@@ -301,7 +169,7 @@ html[data-os='windows'] .shortcuts .cap.os-win {
 }
 .mail-row {
   display: grid;
-  grid-template-columns: 8px 24px minmax(7.8em, 10.5em) minmax(0, 1fr) auto auto;
+  grid-template-columns: 8px 24px minmax(7.8em, 10.5em) minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   margin: 2px 10px;
@@ -317,7 +185,6 @@ html[data-os='windows'] .shortcuts .cap.os-win {
 }
 .mail-row.selected {
   background: var(--tint);
-  box-shadow: inset 0 0 0 1px var(--tint-strong);
 }
 .mail-row.leaving {
   animation: mail-leave 240ms ease-in forwards;
@@ -414,26 +281,6 @@ html[data-theme='light'] .av-e {
   flex: 1 1 0;
   min-width: 0;
 }
-.mail-row .badge {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--kbd-bg);
-  color: var(--muted);
-  font: 500 11px/1.2 var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.mail-row .pill {
-  padding: 2px 7px;
-  border: 1px solid var(--tint-strong);
-  border-radius: 6px;
-  background: var(--tint);
-  color: var(--accent-ink);
-  font: 600 11px/1.2 var(--system);
-  white-space: nowrap;
-}
-.mail-row .meta-empty {
-  width: 0;
-}
 .mail-row time {
   color: var(--muted);
   font-size: 12.5px;
@@ -449,7 +296,6 @@ html[data-theme='light'] .av-e {
   gap: 12px;
   margin: 0 10px 10px;
   padding: 10px 14px;
-  border: 1px solid var(--tint-strong);
   border-radius: 10px;
   background: var(--raised);
   font: 13.5px/1.35 var(--system);
@@ -463,13 +309,6 @@ html[data-theme='light'] .av-e {
   align-items: center;
   gap: 6px 10px;
   min-width: 0;
-}
-.cockpit-reply-tag {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  font: 600 11px/1.2 var(--mono);
 }
 .cockpit-reply-subj {
   color: var(--muted);
@@ -503,31 +342,18 @@ html[data-theme='light'] .av-e {
 .cockpit-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-  background: var(--well);
+  padding: 10px 16px 12px;
 }
-.cockpit-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+.cockpit-more {
+  flex: none;
   font: 500 13px/1.2 var(--system);
 }
-.cockpit-pos {
-  padding: 3px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font: 500 11.5px/1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .cockpit-msg {
+  flex: 1 1 0;
+  min-width: 0;
   color: var(--muted);
+  font: 500 13px/1.2 var(--system);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -544,17 +370,16 @@ html[data-theme='light'] .av-e {
   align-items: center;
   gap: 5px;
   padding: 5px 9px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--hover);
   color: var(--ink-2);
   font: 500 12.5px/1 var(--system);
   cursor: pointer;
-  transition: border-color var(--motion), background var(--motion), color var(--motion);
+  transition: background var(--motion), color var(--motion);
 }
 .ck-btn:hover,
 .ck-btn.live {
-  border-color: var(--accent);
   background: var(--tint);
   color: var(--ink);
 }
@@ -564,14 +389,12 @@ html[data-theme='light'] .av-e {
   min-width: 19px;
   height: 19px;
   padding: 0 4px;
-  border: 1px solid var(--kbd-line);
   border-radius: 5px;
   background: var(--kbd-bg);
   color: var(--kbd-ink);
   font: 600 11px/1 var(--mono);
 }
 .ck-btn.live kbd {
-  border-color: var(--accent);
   background: var(--accent);
   color: #fff;
 }
@@ -598,21 +421,11 @@ html.motion .reveal.shown {
   }
 }
 
-/* Keyboard section */
-#keyboard .m-wrap,
-.m-faq .m-wrap {
+#keyboard .m-wrap {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 24px 64px;
   align-items: start;
-}
-.m-intro {
-  position: sticky;
-  top: 112px;
-}
-.m-intro p {
-  max-width: 34ch;
-  margin-top: 14px;
 }
 .shortcuts {
   display: grid;
@@ -637,36 +450,8 @@ html.motion .reveal.shown {
   font-size: 16px;
   line-height: 1.4;
 }
-.shortcuts .cap {
-  display: inline-grid;
-  place-items: center;
-  min-width: 30px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: var(--cap);
-  color: var(--cap-ink);
-  box-shadow: 0 2px 0 var(--cap-side);
-  font: 500 13.5px/1 var(--mono);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  translate: 0 -1px;
-  transition: translate 150ms ease-out, box-shadow 150ms ease-out, background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
-  user-select: none;
-}
-.shortcuts .cap.wide {
-  padding: 0 10px;
-}
-.shortcuts dt.live .cap {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 1px 0 #3a2f9e;
-  translate: 0 1px;
-}
 
-/* Wide Electric-Indigo Tabbed Cockpit (#workflows) */
+/* Ask AI, splits and undo demos */
 .workflows-head {
   margin-bottom: 28px;
 }
@@ -674,14 +459,9 @@ html.motion .reveal.shown {
   max-width: 56ch;
 }
 .showcase-frame {
-  padding: 20px;
   border-radius: 22px;
-  background: var(--indigo-stage);
-  border: 1px solid var(--indigo-stage-edge);
-  box-shadow: 0 28px 80px -36px rgb(106 90 224 / 42%);
 }
 .showcase-window {
-  border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--shadow-window);
@@ -692,8 +472,6 @@ html.motion .reveal.shown {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 8px;
-  border-bottom: 1px solid var(--line);
-  background: var(--well);
 }
 .sc-tab {
   appearance: none;
@@ -703,37 +481,21 @@ html.motion .reveal.shown {
   gap: 9px;
   height: 44px;
   padding: 0 14px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
   font: 600 14.5px/1 var(--text);
   cursor: pointer;
-  transition: background var(--motion), color var(--motion), border-color var(--motion);
+  transition: background var(--motion), color var(--motion);
 }
 .sc-tab:hover {
   background: var(--hover);
   color: var(--ink);
 }
 .sc-tab[aria-selected='true'] {
-  background: var(--surface);
+  background: var(--tint);
   color: var(--ink);
-  border-color: var(--tint-strong);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
-}
-.sc-tab-key {
-  padding: 3px 7px;
-  border: 1px solid var(--kbd-line);
-  border-radius: 6px;
-  background: var(--kbd-bg);
-  color: var(--kbd-ink);
-  font: 500 11.5px/1 var(--mono);
-  white-space: nowrap;
-}
-.sc-tab[aria-selected='true'] .sc-tab-key {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
 }
 
 /* Grid stacking locks container height to tallest tab: 0px layout shift on switch. */
@@ -768,30 +530,6 @@ html.motion .reveal.shown {
   font-size: 16px;
   line-height: 1.55;
 }
-.sc-points {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.sc-points li {
-  position: relative;
-  padding-left: 18px;
-  color: var(--muted);
-  font-size: 14.5px;
-  line-height: 1.45;
-}
-.sc-points li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
 .sc-replay {
   appearance: none;
   margin-top: 18px;
@@ -812,11 +550,10 @@ html.motion .reveal.shown {
   min-width: 0;
 }
 
-/* Specimen: Ask AI */
+/* Demo: Ask AI */
 .ask,
 .sort-card,
 .compose {
-  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--raised);
   color: var(--ink);
@@ -824,25 +561,6 @@ html.motion .reveal.shown {
 .ask {
   padding: 18px;
   font: 14.5px/1.5 var(--system);
-}
-.ask-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.ask-scope {
-  padding: 2px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--muted);
-  font: 500 11.5px/1.3 var(--mono);
 }
 .ask-q {
   width: fit-content;
@@ -884,7 +602,6 @@ html.motion .reveal.shown {
 .ask-card {
   margin-top: 14px;
   padding: 14px;
-  border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--surface);
   opacity: 0;
@@ -952,7 +669,7 @@ html.motion .reveal.shown {
   translate: 0 1px;
 }
 
-/* Specimen: Splits & Noise */
+/* Demo: Splits and Noise */
 .sort-card {
   padding: 16px;
   font: 14px/1.4 var(--system);
@@ -961,8 +678,6 @@ html.motion .reveal.shown {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
   font: 600 13px/1 var(--system);
 }
 .tab {
@@ -975,25 +690,13 @@ html.motion .reveal.shown {
   white-space: nowrap;
   transition: background 180ms, color 180ms;
 }
-.tab b {
-  min-width: 18px;
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--kbd-bg);
-  color: var(--kbd-ink);
-  font: 600 11px/1 var(--mono);
-  text-align: center;
-  transition: background 180ms, color 180ms, scale 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
 .tab.on {
   background: var(--tint);
   color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px var(--tint-strong);
 }
-.tab.bump b {
+.tab.bump {
   background: var(--accent);
   color: #fff;
-  scale: 1.18;
 }
 .rows {
   display: grid;
@@ -1008,8 +711,7 @@ html.motion .reveal.shown {
   padding: 9px 10px;
   border-radius: 9px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  transition: opacity 280ms, translate 320ms cubic-bezier(0.2, 0.7, 0.2, 1), background 180ms, border-color 180ms;
+  transition: opacity 280ms, translate 320ms cubic-bezier(0.2, 0.7, 0.2, 1), background 180ms;
 }
 .srow b {
   overflow: hidden;
@@ -1028,12 +730,11 @@ html.motion .reveal.shown {
   border-radius: 6px;
   background: var(--kbd-bg);
   color: var(--muted);
-  font: 500 11px/1.2 var(--mono);
+  font: 500 11px/1.2 var(--system);
   white-space: nowrap;
 }
 .srow.lit {
   background: var(--tint);
-  border-color: var(--tint-strong);
 }
 .srow.lit .srow-dest {
   background: var(--accent);
@@ -1044,7 +745,7 @@ html.motion .reveal.shown {
   translate: 14px 0;
 }
 
-/* Specimen: 10s Undo */
+/* Demo: Undo send */
 .undo-stage {
   display: grid;
   gap: 16px;
@@ -1056,8 +757,7 @@ html.motion .reveal.shown {
 .compose-line {
   display: flex;
   gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
   color: var(--ink);
 }
 .compose-line span {
@@ -1076,12 +776,11 @@ html.motion .reveal.shown {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 14px 11px 16px;
-  border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--toast);
   color: var(--toast-ink);
   font: 600 14px/1 var(--system);
-  transition: background 240ms, border-color 240ms;
+  transition: background 240ms;
 }
 .sending-label {
   flex: 1 1 auto;
@@ -1114,7 +813,6 @@ html.motion .reveal.shown {
 .sending[data-sec='6'] .ring .left { stroke-dashoffset: 37.7; }
 .sending[data-sec='5'] .ring .left { stroke-dashoffset: 47.13; }
 .sending.undone {
-  border-color: var(--tint-strong);
   background: var(--tint);
   color: var(--ink);
 }
@@ -1127,31 +825,6 @@ html.motion .reveal.shown {
   stroke: var(--line-strong);
 }
 
-/* Features grid */
-.features {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 36px 44px;
-  margin: 36px 0 0;
-  padding: 0;
-}
-.features li {
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.features h3 {
-  margin: 0 0 8px;
-  color: var(--ink);
-  font: 500 21px/1.2 var(--display);
-  letter-spacing: -0.015em;
-}
-.m-section .features p {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 16px;
-  line-height: 1.5;
-}
 
 .privacy-links {
   display: flex;
@@ -1192,100 +865,13 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
   order: -1;
 }
 
-/* FAQ */
-.m-faq {
-  padding-top: 120px;
-  padding-bottom: 112px;
-}
-.m-questions {
-  margin-top: 0;
-  border-bottom: 1px solid var(--line);
-}
-.m-questions details {
-  border-top: 1px solid var(--line);
-}
-.m-questions summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 74px;
-  padding: 20px 0;
-  color: var(--ink);
-  font: 500 17px/1.4 var(--text);
-  list-style: none;
-  cursor: pointer;
-}
-.m-questions summary::-webkit-details-marker {
-  display: none;
-}
-.m-questions summary::marker {
-  content: '';
-}
-.m-questions summary:hover .faq-mark,
-.m-questions details[open] .faq-mark {
-  color: var(--accent-ink);
-}
-.faq-mark {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  transition: rotate 320ms cubic-bezier(0.2, 0, 0, 1), scale 120ms cubic-bezier(0.2, 0, 0, 1);
-}
-.m-questions details[open] .faq-mark {
-  rotate: 45deg;
-}
-.m-questions summary:active .faq-mark {
-  scale: 0.82;
-}
-.m-questions details p {
-  max-width: 54ch;
-  margin: 0;
-  padding: 0 32px 26px 0;
-  color: var(--ink-2);
-  font-size: 16px;
-  line-height: 1.6;
-}
-.m-questions details,
-.m-questions details::details-content {
-  interpolate-size: allow-keywords;
-}
-.m-questions details::details-content {
-  block-size: 0;
-  overflow: clip;
-  opacity: 0;
-  transition:
-    block-size 180ms cubic-bezier(0.2, 0, 0, 1),
-    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
-    content-visibility 180ms allow-discrete;
-}
-.m-questions details[open]::details-content {
-  block-size: auto;
-  opacity: 1;
-  transition:
-    block-size 260ms cubic-bezier(0.2, 0, 0, 1),
-    opacity 260ms cubic-bezier(0.2, 0, 0, 1),
-    content-visibility 260ms allow-discrete;
-}
-
 @media (max-width: 960px) {
-  #keyboard .m-wrap,
-  .m-faq .m-wrap {
+  #keyboard .m-wrap {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .m-intro {
-    position: static;
-  }
-  .features {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .showcase-panel {
     grid-template-columns: minmax(0, 1fr);
+    align-content: center;
     gap: 24px;
     padding: 24px;
   }
@@ -1296,10 +882,6 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 8px;
-  }
-  .cockpit-win,
-  .cockpit-sync {
-    display: none;
   }
   .cockpit-splits {
     width: 100%;
@@ -1313,15 +895,9 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
   .cockpit-body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cockpit-rail {
-    display: none;
-  }
   .cockpit-foot {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .sc-tab-key {
-    display: none;
   }
 }
 
@@ -1346,8 +922,7 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
     border-radius: 16px;
   }
   .m-section,
-  .m-get,
-  .m-faq {
+  .m-get {
     padding-top: 84px;
   }
   .mail {
@@ -1363,9 +938,7 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
     padding: 10px 10px;
   }
   .mail-row .avatar,
-  .mail-row .badge,
-  .mail-row .pill,
-  .mail-row .meta-empty {
+  .mail-row .badge {
     display: none;
   }
   .mail-row .dot { grid-area: dot; }
@@ -1393,9 +966,6 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
     grid-column: 1 / -1;
     font-size: 13px;
   }
-  .features {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .shortcuts {
     grid-template-columns: 7em minmax(0, 1fr);
     gap: 10px 14px;
@@ -1420,11 +990,6 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
   .showcase-panel {
     transition: none;
   }
-  .m-questions details::details-content,
-  .m-questions details[open]::details-content {
-    transition: none;
-  }
-  .faq-mark,
   .ring .left {
     transition: none;
   }

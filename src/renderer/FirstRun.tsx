@@ -84,9 +84,7 @@ export function FirstRun({
             <button type="button" className="text-button accent" onClick={onPersonal}>
               Use your own Google credentials
             </button>
-          ) : (
-            <p>This build uses your own Google project. You can set it up here.</p>
-          )}
+          ) : null}
         </div>
         {error && (
           <p className="error" role="alert">

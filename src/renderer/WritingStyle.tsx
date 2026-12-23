@@ -4,11 +4,11 @@ import type { Account, AccountsView } from '../shared/accounts'
 import { accountTitle } from '../shared/accounts'
 import type { AiProvider, StyleAudience, StyleFields, StyleRun, WritingStyle } from '../shared/ai'
 import type { Thread } from '../shared/contracts'
-import { accountAiReady, costLabel, modelName, shortModelName, type Ai } from './Ai'
+import { accountAiReady, costLabel, modelName, type Ai } from './Ai'
 import { AiText } from './AiMarkdown'
 import { PROVIDER_LABELS } from './AiProvider'
-import { CloseIcon, FileIcon, PlusIcon, RefreshIcon, SearchIcon, SparkleIcon } from './icons'
-import { displaySender, errorMessage, IconButton, mailDate, previewText } from './ui'
+import { CloseIcon, FileIcon, PlusIcon, RefreshIcon, SearchIcon } from './icons'
+import { displaySender, errorMessage, Hint, IconButton, mailDate, previewText, Spinner } from './ui'
 import { thisDevice } from '../shared/platform'
 
 // Settings → AI → Writing style: each account with its style, and the studio that learns one
@@ -32,12 +32,6 @@ const fieldsOf = (style: Pick<WritingStyle, keyof StyleFields>): StyleFields => 
   audiences: style.audiences.map((value) => ({ ...value })),
   advanced: style.advanced
 })
-const learnedLine = (style: WritingStyle | null) =>
-  !style
-    ? 'Not set up'
-    : style.learnedAt
-      ? `Learned ${mailDate(style.learnedAt)} from ${style.samples} sent message${style.samples === 1 ? '' : 's'}`
-      : 'Written by you'
 
 export function WritingStyleSettings({
   ai,
@@ -82,27 +76,22 @@ export function WritingStyleSettings({
     <section className="settings-section writing-style-settings" aria-label="Writing style">
       <h4>Writing style</h4>
       {shown.map((account) => {
-        const style = account.id === accountId ? (styles[account.id] ?? null) : undefined
+        // Known for the account on screen once read; the studio itself shows whether another has one.
+        const style = account.id === accountId ? styles[account.id] : undefined
         const available = ready(account.id)
         return (
           <div key={account.id} className="setting-row style-account">
             <div>
               <strong>{accountTitle(account)}</strong>
-              <span>
-                {!available
-                  ? 'Add an API key in Settings → AI to use a writing style.'
-                  : style === undefined
-                    ? account.email
-                    : learnedLine(style)}
-              </span>
+              {!available && <span>Needs an AI provider</span>}
             </div>
             <button
               type="button"
-              className={style ? 'text-button' : 'primary'}
+              className="secondary"
               disabled={!available}
               onClick={() => onOpen(account.id)}
             >
-              {style ? 'Edit writing style' : 'Create my writing style'}
+              {style === null ? 'Create writing style' : style ? 'Edit writing style' : 'Open writing style'}
             </button>
           </div>
         )
@@ -327,7 +316,6 @@ export function StyleStudio({
                 <Review
                   fields={fields}
                   summary={summary}
-                  learned={saved && !fromRun ? learnedLine(saved) : fromRun ? 'Learned just now. Review it, then save.' : null}
                   onEdit={edit}
                   onRelearn={() => (dirty ? setConfirmLearn(true) : void learn())}
                   busy={busy}
@@ -381,28 +369,18 @@ export function StyleStudio({
   )
 }
 
-// Which provider and model a studio request ran on, a paid model marked, and what it cost.
+// What a studio request ran on and cost, behind a hint; a paid OpenRouter model stays marked.
 function StudioMeta({ ai, provider, model, cost }: { ai: Ai; provider: AiProvider | null; model: string | null; cost: number | null }) {
   if (!provider || !model) return null
   const name = modelName(ai.status, model)
   const paid = provider === 'openrouter' && !ai.status?.models.find((value) => value.slug === model)?.free
   return (
     <div className="ai-meta style-meta">
-      <span className="ai-model" title={name}>
-        <SparkleIcon size={12} />
-        {PROVIDER_LABELS[provider]} {shortModelName(name)}
-      </span>
-      {paid && <i className="chip paid">paid</i>}
-      {cost !== null && <span className="ai-cost">Cost {costLabel(cost)}</span>}
+      {paid && <i className="chip paid">Paid model</i>}
+      <Hint text={[PROVIDER_LABELS[provider], name, cost !== null && `Cost ${costLabel(cost)}`].filter(Boolean).join('\n')} />
     </div>
   )
 }
-
-const PHASES = [
-  ['reading', 'Read'],
-  ['writing', 'Analyze'],
-  ['completed', 'Review']
-] as const
 
 function Learning({
   ai,
@@ -423,7 +401,6 @@ function Learning({
     if (element) element.scrollTop = element.scrollHeight
   }, [run?.log.length, run?.text])
   if (!run) return <p className="style-quiet">Starting…</p>
-  const phase = PHASES.findIndex(([state]) => state === run.state)
   const title =
     run.state === 'reading'
       ? 'Reading your sent mail'
@@ -436,19 +413,10 @@ function Learning({
             : 'This did not work'
   return (
     <section className="style-learning">
-      <ol className="style-phases" aria-label="Progress">
-        {PHASES.map(([state, label], index) => (
-          <li key={state} data-state={index < phase || run.state === 'completed' ? 'done' : index === phase ? 'now' : 'next'}>
-            {label}
-          </li>
-        ))}
-      </ol>
-      <h3>{title}</h3>
-      {run.samples > 0 && (
-        <p className="style-quiet">
-          {run.samples} {run.samples === 1 ? 'message' : 'messages'} to {run.people} {run.people === 1 ? 'person' : 'people'}
-        </p>
-      )}
+      <h3>
+        {title}
+        {(run.state === 'reading' || run.state === 'writing') && <Spinner />}
+      </h3>
       <div className="style-log" ref={log}>
         {run.log.map((entry, index) => (
           <div
@@ -500,14 +468,12 @@ function Learning({
 function Review({
   fields,
   summary,
-  learned,
   busy,
   onEdit,
   onRelearn
 }: {
   fields: StyleFields
   summary: string
-  learned: string | null
   busy: boolean
   onEdit: (change: (current: StyleFields) => StyleFields) => void
   onRelearn: () => void
@@ -520,7 +486,6 @@ function Review({
   return (
     <section className="style-review">
       <div className="style-review-head">
-        <span className="style-quiet">{learned}</span>
         <button type="button" className="text-button" disabled={busy} onClick={onRelearn}>
           <RefreshIcon size={13} />
           Learn again
@@ -551,7 +516,7 @@ function Review({
             </button>
           </div>
           <p className="style-quiet">
-            Sent with every draft written as you. You can use {VARIABLES.map((value, index) => (
+            You can use {VARIABLES.map((value, index) => (
               <span key={value}>
                 <code>{value}</code>
                 {index < VARIABLES.length - 1 ? ' ' : ''}
@@ -660,16 +625,14 @@ function Review({
   )
 }
 
-// While the style is learned: what is being read, inside a softly turning ring.
+// While the style is learned: what is being read.
 function LiveView({ run }: { run: StyleRun | null }) {
   const view = run?.view ?? null
   const working = !!run && (run.state === 'reading' || run.state === 'writing')
   return (
-    <div className={`style-live ${working ? 'working' : ''}`}>
-      <div className="style-live-card">
+    <div className="style-live">
         {!view ? (
           <div className="style-live-empty">
-            <SparkleIcon size={18} />
             <span>{working ? 'Looking through your sent mail' : 'Your sent mail shows here while it is read'}</span>
           </div>
         ) : view.kind === 'search' ? (
@@ -699,7 +662,6 @@ function LiveView({ run }: { run: StyleRun | null }) {
             <p className="style-live-text">{view.text}</p>
           </article>
         )}
-      </div>
     </div>
   )
 }
@@ -803,10 +765,9 @@ function Preview({ ai, accountId, fields }: { ai: Ai; accountId: string; fields:
       </div>
       <div className="style-preview-draft" aria-live="polite">
         <header>
-          <span>Draft preview</span>
+          <span>Test reply</span>
           <button type="button" className="text-button accent" disabled={!threadId || writing || !usable(fields)} onClick={write}>
-            {preview ? <RefreshIcon size={13} /> : <SparkleIcon size={13} />}
-            {preview ? 'Write again' : 'Preview my writing style'}
+            {preview ? 'Write again' : 'Write a reply'}
           </button>
         </header>
         <div className="style-preview-text">
@@ -815,7 +776,7 @@ function Preview({ ai, accountId, fields }: { ai: Ai; accountId: string; fields:
           ) : writing ? (
             <p className="style-quiet">Writing…</p>
           ) : (
-            <p className="style-quiet">A reply to this conversation in your style. Nothing here is sent.</p>
+            <p className="style-quiet">A reply in your style shows here. Nothing is sent.</p>
           )}
           {preview?.state === 'cancelled' && (
             <p className="style-quiet">{preview.text ? 'Stopped before it finished.' : 'Stopped.'}</p>

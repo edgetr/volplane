@@ -2429,9 +2429,9 @@ export class AiService {
                   return
                 }
                 if (compacted.state !== 'completed' || compacted.calls?.length || !note.trim())
-                  throw fault('Compaction did not finish. Your original chat is still available.', 'compact_incomplete', 'retry')
+                  throw fault('The earlier questions could not be summarized. The chat is unchanged.', 'compact_incomplete', 'retry')
                 if (!this.repo.saveAiMemory(accountId, asked.chat.id, plan.group.at(-1)!.id, { count: plan.group.length, hash, text: note.trim() }))
-                  throw fault('Could not save conversation memory.', 'compact_unsaved')
+                  throw fault('The summary of earlier questions could not be saved.', 'compact_unsaved')
                 summary = note.trim()
                 current.compacted = plan.group.length
                 current.memory = summary
@@ -2463,7 +2463,7 @@ export class AiService {
           outside = assembled.outside
           conversation.unshift(...assembled.messages)
           if (manual) {
-            if (!summary) throw fault('No earlier turns are ready to compact.', 'nothing_to_compact')
+            if (!summary) throw fault('There are no earlier questions to summarize yet.', 'nothing_to_compact')
             current.contextUsage = { input: estimated(), window: limits.window, measured: false, outside }
             current.state = 'completed'
             if (adapter.cost) this.readCost(current, adapter, record.key, generations)

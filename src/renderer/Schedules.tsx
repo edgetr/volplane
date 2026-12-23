@@ -3,29 +3,32 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { wallTime, type SaveSchedule, type Schedule } from '../shared/schedules'
 import { describeTime, parseTime } from './time-parse'
 import { scheduleCommands } from '../shared/commands'
-import { ClockIcon, CloseIcon } from './icons'
+import { CloseIcon } from './icons'
 import { useItemMenu } from './ItemMenu'
 import { firstItem } from './list-keys'
-import { tip } from './ui'
+import { Hint, tip } from './ui'
 import { thisDevice } from '../shared/platform'
 
-const localTimerPolicy = () =>
-  `Volplane must be open, ${thisDevice()} awake and the mail account connected. Missed timers stay Overdue until you resume them.`
+const localTimerPolicy = () => `Works only while Volplane is open and ${thisDevice()} is awake.`
 const failure = (error: unknown) =>
-  error instanceof Error ? error.message : 'Timer could not be saved.'
+  error instanceof Error ? error.message : 'The time could not be saved.'
 const formatTime = (instant: number, zone: string) =>
   new Intl.DateTimeFormat(undefined, {
     timeZone: zone,
     dateStyle: 'medium',
     timeStyle: 'short'
   }).format(instant)
-// A timer's zone is named only when it is not this Mac's.
+// A timer's zone is named only when it is not this computer's.
 const inZone = (text: string, zone: string) =>
-  zone === Intl.DateTimeFormat().resolvedOptions().timeZone ? text : `${text} (${zone})`
+  zone === Intl.DateTimeFormat().resolvedOptions().timeZone ? text : `${text}, ${zone.split('/').pop()!.replaceAll('_', ' ')} time`
 const when = (value: Schedule) =>
   `${value.dueAt === null ? 'Someday' : inZone(formatTime(value.dueAt, value.zone), value.zone)}${value.condition === 'no-reply' ? ', if no reply' : ''}`
 const stateLabel = (state: Schedule['state']) =>
-  state === 'changed' ? 'Draft changed' : state[0]!.toUpperCase() + state.slice(1)
+  state === 'changed'
+    ? 'Draft changed'
+    : state === 'uncertain'
+      ? 'Delivery uncertain'
+      : state[0]!.toUpperCase() + state.slice(1)
 
 const PRESETS: [string, string][] = [
   ['Later today', 'later today'],
@@ -46,10 +49,13 @@ export function SchedulePicker({
   source,
   previous,
   close,
-  saved
+  saved,
+  inline = false
 }: {
   source: () => Promise<SaveSchedule>
   previous?: Schedule
+  // Shown in the dialog that is already open, in place of its list.
+  inline?: boolean
   close: () => void
   saved?: () => void
 }) {
@@ -157,7 +163,139 @@ export function SchedulePicker({
       setBusy(false)
     }
   }
-  const title = base?.kind === 'send' ? 'Send later' : 'Remind me'
+  const title = (base?.kind ?? previous?.kind) === 'send' ? 'Send later' : 'Remind me'
+  // Inline, Escape goes back to the list instead of closing the dialog around it (window capture
+  // runs before the dialog's own).
+  const leave = useRef(() => {})
+  leave.current = () => {
+    if (!busy) close()
+  }
+  useEffect(() => {
+    if (!inline) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      leave.current()
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [inline])
+  const head = (
+    <div className="schedule-head">
+      {inline ? <h3>{title}</h3> : <Dialog.Title>{title}</Dialog.Title>}
+      {inline ? (
+        <button type="button" className="text-button" disabled={busy} onClick={close}>
+          Back
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Close"
+          {...tip('Close', 'Esc')}
+          disabled={busy}
+          onClick={close}
+        >
+          <CloseIcon />
+        </button>
+      )}
+    </div>
+  )
+  const body = (
+    <>
+      <form
+        className="when-field"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (chosen) void submit(chosen.dueAt)
+          else if (parsed && 'dueAt' in parsed) void submit(parsed.dueAt)
+          else setError(parsed?.error ?? 'Try “tomorrow 9am” or “in 2 hours”.')
+        }}
+      >
+        <input
+          aria-label="When"
+          placeholder="tomorrow 9am, in 2 hours, mon 3pm…"
+          value={text}
+          autoFocus
+          aria-activedescendant={chosen ? `when-preset-${active}` : undefined}
+          onChange={(event) => {
+            setText(event.target.value)
+            setActive(-1)
+            setError('')
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+            event.preventDefault()
+            const step = event.key === 'ArrowDown' ? 1 : -1
+            setActive((index) => Math.max(-1, Math.min(presets.length - 1, index + step)))
+          }}
+        />
+        {base?.threadId && (
+          <button
+            type="button"
+            className="condition-toggle"
+            aria-pressed={condition}
+            onClick={() => setCondition((value) => !value)}
+          >
+            If no reply
+          </button>
+        )}
+      </form>
+      {line &&
+        (invalid ? (
+          <p className="when-preview invalid" role="alert">
+            {line}
+          </p>
+        ) : (
+          <p className="when-preview" role="status">
+            {line}
+          </p>
+        ))}
+      <div className="dialog-list when-presets">
+        {presets.map((preset, index) => (
+          <button
+            key={preset.label}
+            id={`when-preset-${index}`}
+            data-active={index === active}
+            disabled={busy || !base}
+            onMouseMove={() => setActive(index)}
+            onClick={() => void submit(preset.dueAt)}
+          >
+            <strong>{preset.label}</strong>
+            <span>{preset.when}</span>
+          </button>
+        ))}
+      </div>
+      {reminder && (
+        <label className="schedule-toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={snooze}
+            onChange={(event) => setSnooze(event.target.checked)}
+          />
+          Hide from inbox until then
+        </label>
+      )}
+      {reminder && previous?.kind === 'reminder' && (
+        <div className="button-row">
+          <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove()}>
+            Remove reminder
+          </button>
+        </div>
+      )}
+      <p className="schedule-policy" id="local-timer-policy">
+        {localTimerPolicy()}
+        <Hint
+          text={`The mail account must be connected too. A time that passes meanwhile waits under Overdue until you resume it.${condition && base?.kind === 'send' ? '\nA reply that arrives in the last moments may not stop the send.' : ''}`}
+        />
+      </p>
+    </>
+  )
+  if (inline) return <div className="schedule-picker inline">{head}{body}</div>
   return (
     <Dialog.Root
       open
@@ -180,110 +318,8 @@ export function SchedulePicker({
             }
           }}
         >
-          <div className="schedule-head">
-            <ClockIcon size={16} />
-            <Dialog.Title>{title}</Dialog.Title>
-            <button
-              className="icon-button"
-              aria-label="Close"
-              {...tip('Close', 'Esc')}
-              disabled={busy}
-              onClick={close}
-            >
-              <CloseIcon />
-            </button>
-          </div>
-          <form
-            className="when-field"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (chosen) void submit(chosen.dueAt)
-              else if (parsed && 'dueAt' in parsed) void submit(parsed.dueAt)
-              else setError(parsed?.error ?? 'Try “tomorrow 9am” or “in 2 hours”.')
-            }}
-          >
-            <input
-              aria-label="When"
-              placeholder="tomorrow 9am, in 2 hours, mon 3pm…"
-              value={text}
-              autoFocus
-              aria-activedescendant={chosen ? `when-preset-${active}` : undefined}
-              onChange={(event) => {
-                setText(event.target.value)
-                setActive(-1)
-                setError('')
-              }}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return
-                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-                event.preventDefault()
-                const step = event.key === 'ArrowDown' ? 1 : -1
-                setActive((index) => Math.max(-1, Math.min(presets.length - 1, index + step)))
-              }}
-            />
-            {base?.threadId && (
-              <button
-                type="button"
-                className="condition-toggle"
-                aria-pressed={condition}
-                onClick={() => setCondition((value) => !value)}
-              >
-                If no reply
-              </button>
-            )}
-          </form>
-          {line &&
-            (invalid ? (
-              <p className="when-preview invalid" role="alert">
-                {line}
-              </p>
-            ) : (
-              <p className="when-preview" role="status">
-                {line}
-              </p>
-            ))}
-          <div className="dialog-list when-presets">
-            {presets.map((preset, index) => (
-              <button
-                key={preset.label}
-                id={`when-preset-${index}`}
-                data-active={index === active}
-                disabled={busy || !base}
-                onMouseMove={() => setActive(index)}
-                onClick={() => void submit(preset.dueAt)}
-              >
-                <strong>{preset.label}</strong>
-                <span>{preset.when}</span>
-              </button>
-            ))}
-          </div>
-          {reminder && (
-            <label className="schedule-toggle">
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={snooze}
-                onChange={(event) => setSnooze(event.target.checked)}
-              />
-              Hide from inbox until then
-            </label>
-          )}
-          {reminder && previous?.kind === 'reminder' && (
-            <div className="button-row">
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove()}>
-                Remove reminder
-              </button>
-            </div>
-          )}
-          <p className="schedule-policy" id="local-timer-policy">
-            {localTimerPolicy()}
-          </p>
-          {condition && (
-            <p className="schedule-policy">
-              A reply after the final mail check may not stop delivery.
-            </p>
-          )}
+          {head}
+          {body}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -383,11 +419,30 @@ export function Schedules({
     completed: ['cancelled', 'sent']
   }
   const all = values ?? []
+  // The one count worth a look: what waits for the user.
+  const overdue = all.filter((value) => groups.overdue!.includes(value.state)).length
   const shown = all.filter((value) => groups[tab]!.includes(value.state))
   // The dialog opened on Close while the list loaded; its first timer (or, with none in this
   // tab, the tab itself) takes focus once it is there, unless the user has moved on.
   const root = useRef<HTMLDivElement>(null)
   const loaded = values !== null
+  // Back from the time picker, focus returns to the row it was opened from, or, once that row has
+  // left this tab, to the first one.
+  const edited = useRef<string | null>(null)
+  useEffect(() => {
+    if (editing) {
+      edited.current = editing.id
+      return
+    }
+    if (!edited.current) return
+    const id = edited.current
+    edited.current = null
+    ;(
+      root.current?.querySelector<HTMLElement>(`[data-schedule="${CSS.escape(id)}"]`) ??
+      firstItem(root.current) ??
+      root.current?.querySelector<HTMLElement>('.schedule-tabs [aria-pressed="true"]')
+    )?.focus()
+  }, [editing])
   useEffect(() => {
     if (!loaded) return
     const dialog = root.current?.closest('[role="dialog"]')
@@ -398,13 +453,23 @@ export function Schedules({
         root.current?.querySelector<HTMLElement>('.schedule-tabs [aria-pressed="true"]')
       )?.focus()
   }, [loaded])
+  if (editing)
+    return (
+      <SchedulePicker
+        inline
+        previous={editing}
+        source={() => source(editing)}
+        close={() => setEditing(null)}
+        saved={refresh}
+      />
+    )
   return (
     <div className="schedules" ref={root}>
       <div className="segmented schedule-tabs">
         {Object.keys(groups).map((name) => (
           <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
-            {name[0]!.toUpperCase() + name.slice(1)}{' '}
-            <span>{all.filter((value) => groups[name]!.includes(value.state)).length}</span>
+            {name[0]!.toUpperCase() + name.slice(1)}
+            {name === 'overdue' && overdue > 0 && <span>{overdue}</span>}
           </button>
         ))}
       </div>
@@ -417,7 +482,13 @@ export function Schedules({
             key={value.id}
             aria-label={value.subject || '(No subject)'}
             data-list-item
+            data-schedule={value.id}
             tabIndex={-1}
+            onClick={(event) => {
+              if ((event.target as Element).closest('button')) return
+              const open = commands.find((command) => command.id === 'open')
+              if (open?.enabled) open.execute()
+            }}
             {...timerMenu.bind(value)}
           >
             <div>
@@ -433,14 +504,9 @@ export function Schedules({
               </span>
             </div>
             {value.error && <p>{value.error}</p>}
-            {value.finalCheck && (
-              <p className="schedule-cutoff">
-                Last mail check: {formatTime(value.finalCheck.observedAt, value.zone)}
-              </p>
-            )}
             {value.finalCheck && value.handoffAt && (
               <p className="schedule-cutoff">
-                Submitted {formatTime(value.handoffAt, value.zone)}. Cannot recall.
+                Given to Gmail {formatTime(value.handoffAt, value.zone)}. It can’t be recalled.
               </p>
             )}
             <div className="schedule-row-actions">
@@ -464,14 +530,6 @@ export function Schedules({
         <p className="dialog-empty">{tab === 'pending' ? 'Nothing scheduled' : `Nothing ${tab}`}</p>
       )}
       {timerMenu.element}
-      {editing && (
-        <SchedulePicker
-          previous={editing}
-          source={() => source(editing)}
-          close={() => setEditing(null)}
-          saved={refresh}
-        />
-      )}
     </div>
   )
 }

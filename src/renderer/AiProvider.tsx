@@ -10,8 +10,8 @@ import {
 } from '../shared/ai'
 import { aiCommands, type AiCommandId } from '../shared/commands'
 import { ModelPicker } from './ModelPicker'
-import { Segmented, SelectMenu } from './ui'
-import { thisDevice } from '../shared/platform'
+import { BrandMark } from './brands'
+import { Hint, Segmented, SelectMenu } from './ui'
 
 export const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: 'OpenAI',
@@ -84,6 +84,7 @@ export function AiProviderSettings({
     [error, setError] = useState<string | null>(null),
     [chosen, setChosen] = useState<AiProvider | null>(null),
     [key, setKey] = useState(''),
+    [replacing, setReplacing] = useState(false),
     [signingIn, setSigningIn] = useState(false)
   const provider: AiProvider = chosen ?? status?.provider ?? 'openai'
   const state = status?.providers.find((value) => value.provider === provider)
@@ -105,6 +106,7 @@ export function AiProviderSettings({
   useEffect(() => {
     setChosen(null)
     setKey('')
+    setReplacing(false)
     setError(null)
   }, [account])
   const run = async (task: () => Promise<AiStatus>) => {
@@ -136,7 +138,9 @@ export function AiProviderSettings({
     {
       aiSaveKey: () =>
         void run(() => window.volplane.aiSetKey({ provider, key: key.trim(), ...(account ? { accountId: account } : {}) })).then((saved) => {
-          if (saved) setKey('')
+          if (!saved) return
+          setKey('')
+          setReplacing(false)
         }),
       aiRemoveKey: () => void run(() => window.volplane.aiRemoveKey({ provider, ...(account ? { accountId: account } : {}) })),
       aiModels: () => void run(() => window.volplane.aiModels({})),
@@ -164,24 +168,21 @@ export function AiProviderSettings({
   // below edit whichever this account uses.
   const accounts = status?.accountProviders?.length ?? 0
   const scope = status?.keys ?? 'shared'
+  const refused = active && status?.connection === 'reconnect'
   if (part === 'advanced')
     return (
       <section className="settings-section ai-provider" aria-label="AI provider">
         {status?.accountId && accounts > 1 && (
           <div className="setting-row">
-            <div>
-              <strong>Keys</strong>
-              <span>
-                {scope === 'own'
-                  ? 'Only this account uses these keys.'
-                  : 'Every account without keys of its own uses these.'}
-              </span>
-            </div>
+            <span>
+              Use AI keys for
+              <Hint text="Accounts without their own keys use the shared ones." />
+            </span>
             <Segmented
-              label="Keys"
+              label="Use AI keys for"
               value={scope}
               options={[
-                ['shared', 'Shared'],
+                ['shared', 'All accounts'],
                 ['own', 'This account only']
               ]}
               onChange={(next) => {
@@ -223,13 +224,14 @@ export function AiProviderSettings({
                 onClick={() => {
                   setChosen(value)
                   setKey('')
+                  setReplacing(false)
                   setError(null)
                   if (configured && status?.provider !== value)
                     void run(() => window.volplane.aiProvider({ provider: value, ...(account ? { accountId: account } : {}) }))
                 }}
               >
+                <BrandMark brand={value} />
                 {PROVIDER_LABELS[value]}
-                {configured && <i className="dot" aria-label="configured" />}
               </button>
             )
           })}
@@ -238,69 +240,66 @@ export function AiProviderSettings({
       {provider === 'chatgpt' ? (
         // ChatGPT takes no key: the account signed in, Sign out, and Continue with ChatGPT while
         // none is (or its sign-in ended).
-        <>
-          <div className="setting-row">
-            <div>
-              <strong>{state?.account ? `Signed in as ${state.account}` : 'Use your ChatGPT plan'}</strong>
-              {signingIn ? (
-                <span>Finish signing in in your browser.</span>
-              ) : state?.configured && !state.account ? (
-                <span>Your sign-in has ended. Continue with ChatGPT to sign in again.</span>
-              ) : state?.configured && active && status?.connection === 'reconnect' ? (
-                <span>ChatGPT refused this sign-in. Continue with ChatGPT to sign in again.</span>
-              ) : state?.configured && !active ? (
-                <span>Signed in. Select this provider to use it.</span>
-              ) : null}
-            </div>
-            <div className="button-row">
-              {/* Also when the sign-in finished but the model list then failed: the tokens are kept,
-                  so Sign out must stay reachable. */}
-              {(state?.configured || state?.account) && !signingIn && button('aiRemoveKey', 'text-button', 'Sign out')}
-            </div>
+        <div className="setting-row">
+          <span>
+            {signingIn
+              ? 'Finish signing in in your browser.'
+              : state?.configured && !state.account
+                ? 'Your ChatGPT sign-in has ended.'
+                : state?.configured && active && status?.connection === 'reconnect'
+                  ? 'ChatGPT refused this sign-in.'
+                  : state?.account
+                    ? `Signed in as ${state.account}`
+                    : 'Use your ChatGPT plan'}
+          </span>
+          <div className="button-row">
+            {/* Also when the sign-in finished but the model list then failed: the tokens are kept,
+                so Sign out must stay reachable. */}
+            {(state?.configured || state?.account) && !signingIn && button('aiRemoveKey', 'text-button', 'Sign out')}
+            {signingIn ? (
+              <button type="button" onClick={() => void window.volplane.aiChatGptCancel({}).catch(() => {})}>
+                Cancel sign-in
+              </button>
+            ) : !state?.configured || !state.account || (active && status?.connection === 'reconnect') ? (
+              <ChatGptSignIn
+                disabled={pending || !status || status.error?.code === 'protected_storage_unavailable'}
+                onClick={signIn}
+              />
+            ) : null}
           </div>
-          {(!state?.configured || !state.account || (active && status?.connection === 'reconnect') || signingIn) && (
-            <div className="setting-row">
-              <div className="button-row">
-                {signingIn ? (
-                  <button type="button" onClick={() => void window.volplane.aiChatGptCancel({}).catch(() => {})}>
-                    Cancel sign-in
-                  </button>
-                ) : (
-                  <ChatGptSignIn
-                    disabled={pending || !status || status.error?.code === 'protected_storage_unavailable'}
-                    onClick={signIn}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-        </>
+        </div>
       ) : (
         <>
           <div className="setting-row">
-            <div>
-              <strong>
-                {state?.configured
-                  ? `${PROVIDER_LABELS[provider]} key ending in ${state.lastFour}`
-                  : `No ${PROVIDER_LABELS[provider]} key on ${thisDevice()}`}
-              </strong>
-              {/* A working key needs no explanation; the line is for what needs attention. */}
-              {(!state?.configured || !active || status?.connection === 'reconnect') && (
-                <span>
-                  {state?.configured
-                    ? active
-                      ? 'Rejected by the provider. Paste a new key.'
-                      : 'Saved. Select this provider to use it.'
-                    : `Get a key at ${KEY_PAGES[provider]}.`}
-                </span>
-              )}
-            </div>
-            <div className="button-row">
-              {state?.configured && button('aiUsage', 'text-button')}
-              {state?.configured && button('aiRemoveKey', 'text-button')}
-            </div>
+            <span>
+              {!state?.configured
+                ? `Get a key at ${KEY_PAGES[provider]}.`
+                : refused
+                  ? `${PROVIDER_LABELS[provider]} rejected the key ending in ${state.lastFour}.`
+                  : `Key ending in ${state.lastFour}`}
+            </span>
+            {state?.configured && (
+              <div className="button-row">
+                {button('aiUsage', 'text-button')}
+                {button('aiRemoveKey', 'text-button')}
+                {!refused && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={pending}
+                    onClick={() => {
+                      setKey('')
+                      setReplacing(!replacing)
+                    }}
+                  >
+                    {replacing ? 'Keep this key' : 'Replace key'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          <form
+          {/* A working key asks for nothing: the field waits behind Replace key. */}
+          {(!state?.configured || refused || replacing) && <form
             className="setting-row key-entry"
             onSubmit={(event) => {
               event.preventDefault()
@@ -312,8 +311,9 @@ export function AiProviderSettings({
               autoComplete="off"
               spellCheck={false}
               aria-label={`${PROVIDER_LABELS[provider]} API key`}
-              placeholder={state?.configured ? 'Paste a new key to replace it' : 'Paste an API key'}
+              placeholder={state?.configured ? 'Paste a new key' : 'Paste an API key'}
               value={key}
+              autoFocus={replacing}
               disabled={pending}
               onChange={(event) => {
                 setKey(event.target.value)
@@ -323,31 +323,28 @@ export function AiProviderSettings({
               }}
             />
             {button('aiSaveKey', 'primary')}
-          </form>
+          </form>}
         </>
       )}
       {connected && status && (
         <div className="setting-row">
-          {provider === 'chatgpt' ? (
-            <div>
-              <strong>Model</strong>
-              <span>Using ChatGPT plan</span>
-            </div>
-          ) : (
-            <span>Model</span>
-          )}
+          <span>
+            Model
+            {/* OpenAI's sign-in guidelines ask for the plan and Manage usage where the plan is used. */}
+            {provider === 'chatgpt' && <span className="setting-note">Using ChatGPT plan</span>}
+          </span>
           <div className="button-row">
+            {provider === 'chatgpt' && (
+              <button type="button" className="text-button" onClick={usage}>
+                Manage usage
+              </button>
+            )}
             <ModelPicker
               status={status}
               disabled={pending || status.modelState !== 'ready'}
               onSelect={(slug) => void run(() => window.volplane.aiModel({ slug, ...(account ? { accountId: account } : {}) }))}
               onReload={() => commands.find((command) => command.id === 'aiModels')?.execute()}
             />
-            {provider === 'chatgpt' && (
-              <button type="button" className="text-button" onClick={usage}>
-                Manage usage
-              </button>
-            )}
           </div>
         </div>
       )}

@@ -24,11 +24,11 @@ import { variableNames, type WorkflowContent } from '../shared/workflow'
 import { thisDevice } from '../shared/platform'
 import {
   CloseIcon,
+  ComposeIcon,
   MoreIcon,
   PaperclipIcon,
   PopoutIcon,
   SnippetIcon,
-  SparkleIcon,
   TrashIcon
 } from './icons'
 import { AiMeta, generate, liveRequest, type Ai } from './Ai'
@@ -1070,15 +1070,15 @@ export function Composer({
     : dirty.current
       ? 'Unsaved'
       : draft.state === 'uploading'
-        ? 'Saving to mail…'
+        ? 'Saving to Gmail…'
         : draft.state === 'synced' && draft.syncedRevision === draft.revision
-          ? 'Saved to mail'
+          ? 'Saved to Gmail'
           : status.sync === 'offline' || status.connection !== 'connected'
             ? `Offline. Saved on ${thisDevice()}.`
-            : 'Saved locally'
+            : `Saved on ${thisDevice()}`
   // Every label the status can show, laid in one cell so it is always as wide as the longest:
   // typing flips it between them, and its text then starts in the same place each time.
-  const labels = ['Saving…', 'Unsaved', 'Saving to mail…', 'Saved to mail', `Offline. Saved on ${thisDevice()}.`, 'Saved locally']
+  const labels = ['Saving…', 'Unsaved', 'Saving to Gmail…', 'Saved to Gmail', `Offline. Saved on ${thisDevice()}.`, `Saved on ${thisDevice()}`]
   const replying = draft.mode === 'reply' || draft.mode === 'replyAll'
   // The account's label names the sender; its address is the tooltip. Another sending address (an
   // alias) is shown as itself, since the label would hide it.
@@ -1486,12 +1486,16 @@ export function Composer({
           <strong>{draft.error || 'Recovered versions'}</strong>
           <div className="draft-versions">
             <div>
-              <b>Current local version</b>
+              <b>On {thisDevice()}</b>
               <p>{draft.fields.subject}</p>
               <pre>{draft.fields.text}</pre>
               <dl className="recovery-recipients">
-                <dt>To</dt>
-                <dd>{draft.fields.to || '—'}</dd>
+                {draft.fields.to && (
+                  <>
+                    <dt>To</dt>
+                    <dd>{draft.fields.to}</dd>
+                  </>
+                )}
                 {draft.fields.cc && (
                   <>
                     <dt>Cc</dt>
@@ -1507,19 +1511,23 @@ export function Composer({
               </dl>
               <p>{draft.fields.attachments.map((f) => f.filename).join(', ')}</p>
               {draft.state === 'conflict' && (
-                <button onClick={() => void resolve()}>Keep current local version</button>
+                <button onClick={() => void resolve()}>Use this version</button>
               )}
             </div>
             {draft.recoveries
               .filter((r) => r.kind !== 'baseline')
               .map((r) => (
                 <div key={r.id}>
-                  <b>{r.kind === 'gmail' ? 'Remote version' : 'Recovered window edit'}</b>
+                  <b>{r.kind === 'gmail' ? 'In Gmail' : 'Unsaved edit'}</b>
                   <p>{r.fields.subject}</p>
                   <pre>{r.fields.text}</pre>
                   <dl className="recovery-recipients">
-                    <dt>To</dt>
-                    <dd>{r.fields.to || '—'}</dd>
+                    {r.fields.to && (
+                      <>
+                        <dt>To</dt>
+                        <dd>{r.fields.to}</dd>
+                      </>
+                    )}
                     {r.fields.cc && (
                       <>
                         <dt>Cc</dt>
@@ -1546,7 +1554,7 @@ export function Composer({
                           .catch((e) => setError(failure(e)))
                       }
                     >
-                      Open edit as new draft
+                      Open as new draft
                     </button>
                   ) : (
                     <button onClick={() => void resolve(r.id)}>Use this version</button>
@@ -1818,7 +1826,7 @@ export function Composer({
             disabled={closing}
             onClick={() => void confirmDiscard()}
           >
-            Discard draft
+            Discard
           </button>
           <button className="text-button" disabled={closing} onClick={cancelDiscard}>
             Keep editing
@@ -1883,7 +1891,6 @@ export function Composer({
               void writeAi(aiPrompt.action, aiPrompt.text.trim())
           }}
         >
-          <SparkleIcon size={15} />
           <input
             autoFocus
             aria-label={aiPrompt.action === 'draft' ? 'What to write' : 'Translate to'}
@@ -1947,7 +1954,7 @@ export function Composer({
           ))}
         </span>
         {ai && (
-          <Menu label="Write with AI" trigger={<SparkleIcon />} placement="above">
+          <Menu label="Write with AI" trigger={<ComposeIcon />} placement="above">
             {/* Everything but Write works on what the user wrote, so it waits for some. */}
             {writeActions
               .filter(([action]) => action === 'draft' || written)

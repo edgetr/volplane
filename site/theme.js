@@ -1,4 +1,4 @@
-// Every page loads this in <head>: Volplane defaults to the dark obsidian cockpit
+// Every page loads this in <head>: Volplane defaults to dark
 // unless the visitor explicitly chose light mode. OS and device flags are set before
 // paint so nothing flashes.
 ;(() => {
@@ -55,8 +55,6 @@ document.addEventListener('DOMContentLoaded', () => {
     next.hidden = false
     const file = next.querySelector('[data-file]')
     if (file) file.textContent = link.pathname.split('/').pop()
-    const note = place.querySelector('.m-note')
-    if (note) note.hidden = true
   })
 
   // The phone note's button hands this page's address to the phone's share sheet, or copies it.
@@ -71,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
-  // Quick Jump Palette (Cmd+K / Ctrl+K / / outside inputs) available on every page.
+  // Site search (Cmd+K / Ctrl+K / / outside inputs) available on every page.
   const isTypingTarget = (target) => {
     if (!target || !(target instanceof Element)) return false
     if (target.isContentEditable) return true
@@ -81,90 +79,40 @@ document.addEventListener('DOMContentLoaded', () => {
   const isHomePage = () => !!document.querySelector('.m-hero')
 
   const base = document.querySelector('link[href$="flight.css"]').href.replace(/flight.css$/, '')
-  const getCommands = () => {
-    const isDark = root.dataset.shown === 'dark'
-    return [
-      {
-        id: 'inbox',
-        group: 'Sections',
-        title: 'Inbox',
-        detail: 'Try the sample inbox',
-        hint: 'Section',
-        keywords: 'inbox mail desk hero cockpit priority waiting shortcuts j k e z',
-        href: base + 'index.html#inbox',
-        hash: '#inbox'
-      },
-      {
-        id: 'workflows',
-        group: 'Sections',
-        title: 'Workflows',
-        detail: 'Ask AI, Splits & Noise, and 10s Undo',
-        hint: 'Section',
-        keywords: 'workflows ask ai splits noise undo send delay showcase tabs',
-        href: base + 'index.html#workflows',
-        hash: '#workflows'
-      },
-      {
-        id: 'privacy',
-        group: 'Sections',
-        title: 'Privacy',
-        detail: 'Where your mail goes',
-        hint: 'Section',
-        keywords: 'privacy open source local gpl github security data servers',
-        href: base + 'index.html#privacy',
-        hash: '#privacy'
-      },
-      {
-        id: 'docs',
-        group: 'Navigate',
-        title: 'Docs',
-        detail: 'Get help using Volplane',
-        hint: '/docs',
-        keywords: 'docs documentation guide manual setup help',
-        href: base + 'docs.html'
-      },
-      {
-        id: 'shortcuts',
-        group: 'Navigate',
-        title: 'Keyboard shortcuts',
-        detail: 'Complete Mac and Windows key reference',
-        hint: '/docs/shortcuts',
-        keywords: 'keyboard shortcuts keys bindings mac windows reference',
-        href: base + 'docs/shortcuts.html'
-      },
-      {
-        id: 'download',
-        group: 'Navigate',
-        title: 'Download',
-        detail: 'Installers for Mac (Apple silicon) and Windows',
-        hint: '/download',
-        keywords: 'download install dmg exe mac windows release',
-        href: base + 'download.html'
-      },
-      {
-        id: 'github',
-        group: 'Navigate',
-        title: 'GitHub',
-        detail: 'Public GPL-3.0 repository at edgetr/volplane',
-        hint: 'External',
-        keywords: 'github source code repository open source gpl issues',
-        href: 'https://github.com/edgetr/volplane',
-        external: true
-      },
-      {
-        id: 'theme',
-        group: 'Appearance',
-        title: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-        detail: isDark ? 'Use light mode' : 'Use dark mode',
-        hint: 'Theme',
-        keywords: 'toggle theme dark light mode appearance switch color',
-        action: toggleTheme
-      }
-    ]
-  }
+  const guides = [
+    ['getting-started', 'Getting started', 'install sign in google credentials first sync'],
+    ['inbox', 'Inbox and triage', 'mark done undo labels waiting unread reading'],
+    ['reminders', 'Reminders and send later', 'snooze schedule timers'],
+    ['search', 'Search', 'syntax operators offline'],
+    ['writing', 'Writing and sending', 'compose reply attachments signatures snippets outbox'],
+    ['accounts', 'Accounts', 'add remove reconnect all inboxes'],
+    ['splits', 'Splits and Noise', 'tabs sorting cleanup'],
+    ['ai', 'Set up AI', 'chatgpt api key openai anthropic openrouter model'],
+    ['ask-ai', 'Ask AI', 'summarize draft replies writing style coding agents'],
+    ['shortcuts', 'Keyboard shortcuts', 'keys bindings mac windows'],
+    ['settings', 'Settings', 'theme density zoom notifications'],
+    ['mac-and-windows', 'Mac and Windows', 'requirements updates uninstall'],
+    ['privacy-and-data', 'Your data', 'privacy storage delete'],
+    ['support', 'Support', 'help contact fixes release notes']
+  ]
+  const getCommands = () => [
+    { id: 'demo', title: 'Demo', keywords: 'inbox sample try', href: base + 'index.html#inbox', hash: '#inbox' },
+    { id: 'download', title: 'Download', keywords: 'install dmg exe mac windows', href: base + 'download.html' },
+    { id: 'guides', title: 'All guides', keywords: 'docs documentation help manual', href: base + 'docs.html' },
+    ...guides.map(([page, title, keywords]) => ({ id: page, title, keywords: `${keywords} guide docs`, href: `${base}docs/${page}.html` })),
+    { id: 'privacy', title: 'Privacy policy', keywords: 'data security servers', href: base + 'privacy.html' },
+    { id: 'terms', title: 'Terms of service', keywords: 'legal license', href: base + 'terms.html' },
+    { id: 'github', title: 'GitHub', keywords: 'source code repository open source gpl issues', href: 'https://github.com/edgetr/volplane', external: true },
+    {
+      id: 'theme',
+      title: root.dataset.shown === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+      keywords: 'dark light mode appearance color',
+      action: toggleTheme
+    }
+  ]
 
   const trigger = document.getElementById('cmd-trigger')
-  trigger?.setAttribute('aria-label', isMac ? 'Jump ⌘K' : 'Jump Ctrl K')
+  trigger?.setAttribute('aria-label', isMac ? 'Search the site ⌘K' : 'Search the site Ctrl K')
   trigger?.setAttribute('aria-keyshortcuts', isMac ? 'Meta+k' : 'Control+k')
 
   const backdrop = document.createElement('div')
@@ -176,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
   dialog.className = 'palette'
   dialog.setAttribute('role', 'dialog')
   dialog.setAttribute('aria-modal', 'true')
-  dialog.setAttribute('aria-label', 'Quick jump palette')
+  dialog.setAttribute('aria-label', 'Search the site')
 
   const head = document.createElement('div')
   head.className = 'palette-head'
@@ -197,8 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
   input.type = 'text'
   input.className = 'palette-input'
   input.id = 'palette-input'
-  input.setAttribute('aria-label','Find a page or action')
-  input.placeholder = 'Jump to a section, page, or action…'
+  input.setAttribute('aria-label', 'Search the site')
+  input.placeholder = 'Search the site'
   input.setAttribute('autocomplete', 'off')
   input.setAttribute('spellcheck', 'false')
   input.setAttribute('role', 'combobox')
@@ -210,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
   escChip.type = 'button'
   escChip.className = 'palette-esc'
   escChip.textContent = 'Esc'
-  escChip.setAttribute('aria-label', 'Close quick jump palette')
+  escChip.setAttribute('aria-label', 'Close search')
 
   head.append(iconSvg, input, escChip)
 
@@ -218,30 +166,9 @@ document.addEventListener('DOMContentLoaded', () => {
   list.className = 'palette-list'
   list.id = 'palette-list'
   list.setAttribute('role', 'listbox')
-  list.setAttribute('aria-label', 'Commands')
+  list.setAttribute('aria-label', 'Pages')
 
-  const foot = document.createElement('div')
-  foot.className = 'palette-foot'
-
-  const footLeft = document.createElement('div')
-  footLeft.className = 'palette-hints'
-  const addHint = (key, label) => {
-    const span = document.createElement('span')
-    const kbd = document.createElement('kbd')
-    kbd.textContent = key
-    span.append(kbd, document.createTextNode(` ${label}`))
-    footLeft.append(span)
-  }
-  addHint('↑↓', 'Move')
-  addHint('↵', 'Open')
-  addHint('Esc', 'Close')
-
-  const footRight = document.createElement('span')
-  footRight.className = 'palette-brand'
-  footRight.textContent = isMac ? '⌘K anywhere' : 'Ctrl+K anywhere'
-  foot.append(footLeft, footRight)
-
-  dialog.append(head, list, foot)
+  dialog.append(head, list)
   backdrop.append(dialog)
   document.body.append(backdrop)
 
@@ -256,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const all = getCommands()
     filtered = all.filter((cmd) => {
       if (!terms.length) return true
-      const hay = `${cmd.title} ${cmd.detail} ${cmd.group} ${cmd.keywords}`.toLowerCase()
+      const hay = `${cmd.title} ${cmd.keywords}`.toLowerCase()
       return terms.every((term) => hay.includes(term))
     })
 
@@ -276,16 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return
     }
 
-    let lastGroup = null
     filtered.forEach((cmd, index) => {
-      if (cmd.group !== lastGroup) {
-        lastGroup = cmd.group
-        const heading = document.createElement('div')
-        heading.className = 'palette-group'
-        heading.textContent = cmd.group
-        list.append(heading)
-      }
-
       const item = document.createElement('button')
       item.type = 'button'
       item.className = 'palette-item'
@@ -294,21 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
       item.setAttribute('aria-selected', String(index === activeIndex))
       item.dataset.index = String(index)
 
-      const copy = document.createElement('span')
-      copy.className = 'palette-item-copy'
-      const title = document.createElement('span')
-      title.className = 'palette-item-title'
-      title.textContent = cmd.title
-      const detail = document.createElement('span')
-      detail.className = 'palette-item-detail'
-      detail.textContent = cmd.detail
-      copy.append(title, detail)
-
-      const hint = document.createElement('span')
-      hint.className = 'palette-item-hint'
-      hint.textContent = cmd.hint
-
-      item.append(copy, hint)
+      item.textContent = cmd.title
       list.append(item)
     })
 

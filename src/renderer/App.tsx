@@ -115,6 +115,7 @@ import {
   Menu,
   MenuItem,
   MenuSeparator,
+  Spinner,
   compactCount,
   displaySender,
   errorMessage,
@@ -149,7 +150,7 @@ import {
   SearchIcon,
   SentIcon,
   SpamIcon,
-  SparkleIcon,
+  SuggestIcon,
   StarIcon,
   TagIcon,
   TrashIcon
@@ -4822,7 +4823,7 @@ export function App() {
     status.sync === 'offline'
         ? 'Offline'
         : status.sync === 'error'
-          ? 'Sync error'
+          ? 'Could not sync'
           : status.connection === 'expired'
             ? 'Session expired'
             : status.connection === 'connecting'
@@ -5029,14 +5030,14 @@ export function App() {
       `Downloading mail: ${status.backfill.done.toLocaleString()} of ~${status.backfill.total.toLocaleString()}`,
     // The one-time compaction of a cache an earlier version stored (1.1), with its own count.
     status.compaction &&
-      `Compacting mail: ${status.compaction.done.toLocaleString()} of ${status.compaction.total.toLocaleString()}`
+      `Reducing the space your mail takes: ${status.compaction.done.toLocaleString()} of ${status.compaction.total.toLocaleString()}`
   ].filter((value): value is string => !!value)
   const syncing = status.sync === 'syncing'
   // The bar fills by the count it names first: the download's, else the compaction's.
   const download =
     background[0]?.startsWith('Downloading mail')
       ? status.backfill
-      : background[0]?.startsWith('Compacting mail')
+      : background[0]?.startsWith('Reducing the space')
         ? status.compaction
         : null
   useEffect(() => {
@@ -5098,10 +5099,10 @@ export function App() {
       </button>
     </>
   )
-  const iconCommand = (id: CommandId, icon: ReactNode, pressed?: boolean) => (
+  const iconCommand = (id: CommandId, icon: ReactNode, pressed?: boolean, label = command(id).label) => (
     <IconButton
       key={id}
-      label={command(id).label}
+      label={label}
       binding={command(id).binding}
       disabled={!command(id).enabled}
       aria-pressed={pressed}
@@ -5145,7 +5146,7 @@ export function App() {
         {iconCommand('forward', <ForwardIcon />)}
         {iconCommand(
           'suggestReplies',
-          // Pulses in the accent from the click until the suggestions are written.
+          // Turns from the click until the suggestions are written.
           startingReplies === thread.id ||
             (status.account &&
               liveRequest(
@@ -5155,15 +5156,14 @@ export function App() {
                   request.source?.threadId === thread.id &&
                   request.source.accountId === status.account!.id
               )?.state === 'streaming') ? (
-            <span className="ai-working"><SparkleIcon /></span>
+            <Spinner />
           ) : (
-            <SparkleIcon />
+            <SuggestIcon />
           )
         )}
         {iconCommand('askAi', <AskIcon />)}
       </QuickReply>
     )
-  // The hidden bold copy reserves the active weight's width, so tabs never shift.
   // A view's count is every cached conversation in it, less those an action on its way removed
   // from the rows loaded.
   const inboxCount =
@@ -5183,9 +5183,7 @@ export function App() {
   )
   const tabLabel = (name: string, count?: number) => (
     <>
-      <span className="tab-label" data-label={name}>
-        {name}
-      </span>
+      <span>{name}</span>
       {!!count && (
         <span className="tab-count" title={count < 1000 ? undefined : exactCount(count)}>
           {compactCount(count)}
@@ -5295,7 +5293,7 @@ export function App() {
   )
   const shownLabels: { id: string; name: string }[] = (
     pickerMode === 'split'
-      ? [...splits.filter((split) => split.kind === 'custom'), { id: '', name: 'No Split' }]
+      ? [...splits.filter((split) => split.kind === 'custom'), { id: '', name: 'No split' }]
       : labels.filter(
           (label) =>
             label.type === 'user' && (pickerMode !== 'removeLabel' || targetLabels.has(label.id))
@@ -5507,18 +5505,7 @@ export function App() {
                     // underline), and not a button, since the navigation is the way there. The top
                     // bar's arrows stop here.
                     <span className="tab active view-title" tabIndex={-1} data-bar-item>
-                      {tabLabel(
-                        viewTitle,
-                        listAll
-                          ? allCount
-                          : mailboxView
-                            ? mailboxView === 'DONE'
-                              ? undefined
-                              : mailboxCount
-                            : searchActive
-                              ? undefined
-                              : inboxCount
-                      )}
+                      {viewTitle}
                     </span>
                   )}
                   <Indicator
@@ -5599,26 +5586,11 @@ export function App() {
                   <span className="waiting-names">{waitingNames}</span>
                 </button>
               )}
-              {/* One line from the moment a search runs, so results neither drop under it when it
-                  comes nor jump as Offline and Loading… come and go (the counts give way). */}
-              {searchActive && (
-                <div className="list-meta" role="status">
-                  {searchResult && searchResult.rows.length > 0 ? (
-                    <>
-                      <span className="list-meta-counts">
-                        {searchResult.rows.length} conversations, {searchResult.messageIds.length} matching
-                        messages.
-                      </span>
-                      {(searchSource === 'cache' || searchBusy) && (
-                        <span className="list-meta-state">
-                          {[searchSource === 'cache' && 'Offline.', searchBusy && 'Loading…'].filter(Boolean).join(' ')}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    '\u00a0'
-                  )}
-                </div>
+              {/* Results announced to a screen reader; on screen the list itself says it. */}
+              {searchActive && !!searchResult?.rows.length && (
+                <p className="visually-hidden" role="status">
+                  {searchResult.rows.length} conversations found
+                </p>
               )}
               {/* Keyed apart, so the list is never the loading note's element moved into place. */}
               {!loaded || !listLayoutKnown || (opening && !thread && !sideBySide) ? (
@@ -5887,8 +5859,8 @@ export function App() {
                         iconCommand(primaryAction, <InboxIcon />)
                       )}
                       {iconCommand('remind', <ClockIcon />)}
-                      {iconCommand('toggleRead', anyUnread ? <EnvelopeOpenIcon /> : <MailIcon />)}
-                      {iconCommand('toggleStar', <StarIcon />, starred)}
+                      {iconCommand('toggleRead', anyUnread ? <EnvelopeOpenIcon /> : <MailIcon />, undefined, command(anyUnread ? 'read' : 'unread').label)}
+                      {iconCommand('toggleStar', <StarIcon />, starred, command(starred ? 'unstar' : 'star').label)}
                       {iconCommand('labels', <TagIcon />)}
                       {/* Summarize, while no summary is on screen (ThreadSummary draws it here). */}
                       <span className="summary-slot" ref={setSummarySlot} />
@@ -6300,9 +6272,9 @@ export function App() {
                     >
                       <strong>{recipientNames(draft.fields.to) || 'No recipient'}</strong>
                       <small>{shortDate(draft.updatedAt)}</small>
-                      <span>
-                        {draft.fields.subject || '(No subject)'}
-                        {draft.fields.text.trim() && ` — ${draft.fields.text.trim().slice(0, 140)}`}
+                      <span className="draft-line">
+                        <span>{draft.fields.subject || '(No subject)'}</span>
+                        <span className="draft-text">{draft.fields.text.trim().slice(0, 140)}</span>
                       </span>
                     </button>
                   ))
@@ -6570,7 +6542,6 @@ export function App() {
         onActed={aiActed}
         request={askRequest}
         sheet={askRoom.dock === 'sheet'}
-        name={(status.account?.name ?? '').trim().split(/\s+/)[0] ?? ''}
       /></Suspense>
       <Dialog.Root open={help} onOpenChange={setHelp}>
         <Dialog.Portal>
@@ -6684,9 +6655,7 @@ export function App() {
                     }}
                   >
                     <strong>{attachment.filename}</strong>
-                    <span>
-                      {connected || attachment.downloaded ? 'Attachment' : 'Reconnect to load'}
-                    </span>
+                    {!connected && !attachment.downloaded && <span>Reconnect to load</span>}
                   </button>
                 ))}
               </div>

@@ -95,3 +95,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Simple Icons
+
+`src/renderer/brands.tsx` (OpenAI, Anthropic, OpenRouter and Claude) and the GitHub mark in `site/` use icon paths from [Simple Icons](https://github.com/simple-icons/simple-icons), released under CC0 1.0. The marks belong to their owners and name the service they stand for.

@@ -111,7 +111,7 @@ export function AddAccount({
               {own
                 ? 'Use your own Google credentials'
                 : replaceAccountId
-                  ? 'Use the built-in Google client'
+                  ? 'Use Volplane’s Google sign-in'
                   : 'Add account'}
             </Dialog.Title>
             <Dialog.Close asChild>
@@ -129,8 +129,8 @@ export function AddAccount({
           )}
           {existing && (file || !own) && (
             <p className="setting-note">
-              This changes sign-in on this computer only. To revoke previous access on all devices,
-              review your{' '}
+              This changes sign-in on this computer only. To remove Volplane’s earlier access
+              everywhere, open your{' '}
               <button
                 type="button"
                 className="text-button accent"
@@ -227,7 +227,7 @@ export function AddAccount({
                   <button
                     type="button"
                     ref={action}
-                    className="primary"
+                    className="secondary"
                     onClick={() =>
                       visit(
                         file.project
@@ -252,7 +252,7 @@ export function AddAccount({
                 >
                   {own
                     ? replaceAccountId
-                      ? 'Use the built-in Google client'
+                      ? 'Use Volplane’s Google sign-in'
                       : 'Back'
                     : 'Use your own Google credentials'}
                 </button>

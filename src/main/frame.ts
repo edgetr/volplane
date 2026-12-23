@@ -25,7 +25,7 @@ export function windowFrame(theme: Settings['theme']): BrowserWindowConstructorO
 // screen, takes no clicks or focus, and stays out of Mission Control, the Dock and the Window menu.
 // Windows has the notification-area icon for that (tray.ts), and there it stays hidden. Quit
 // destroys it once everything is saved: a shown window with no page doesn't always answer a close.
-// Restart to Update keeps it longer (releaseKeeper).
+// Restart to update keeps it longer (releaseKeeper).
 export function keepAliveWindow() {
   const keeper = new BrowserWindow({
     show: false,

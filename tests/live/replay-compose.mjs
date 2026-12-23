@@ -113,7 +113,7 @@ if (durable) {
   await page.keyboard.press('Meta+k'); await page.waitForSelector('[cmdk-input]'); await page.keyboard.type('Drafts'); await page.keyboard.press('Enter'); await page.waitForTimeout(800)
   await page.getByText(`${marker} durable`).first().click(); await page.waitForSelector('.composer .ProseMirror')
   const windowsBefore = (await app.windows()).length
-  await page.keyboard.press('Meta+k'); await page.waitForSelector('[cmdk-input]'); await page.keyboard.type('Pop out'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500)
+  await page.keyboard.press('Meta+k'); await page.waitForSelector('[cmdk-input]'); await page.keyboard.type('Open in new window'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500)
   const windows = app.windows()
   record('F021', 'pop-out opens the same draft in its own window', windows.length === windowsBefore + 1)
   const popup = windows.find((w) => w !== page)

@@ -458,7 +458,7 @@ it('Up from the first row enters the top bar at the view’s tab; arrows cross i
   await screen.findByRole('button', { name: /^Important/ })
   const name = () =>
     document.activeElement?.getAttribute('aria-label') ??
-    document.activeElement?.querySelector('.tab-label')?.textContent
+    document.activeElement?.firstChild?.textContent
   await user.keyboard('j{ArrowUp}')
   expect(focusedRow()).toBe('r0')
   // A held Up stops at the first row.
@@ -492,7 +492,7 @@ it('an update acknowledged in Settings remains visible in the drawer if its fina
   await waitFor(() => expect(focusedRow()).toBe('r0'))
   await user.keyboard('{Meta>},{/Meta}')
   const settings = await screen.findByRole('dialog', { name: 'Settings' })
-  await user.click(within(settings).getByRole('button', { name: 'Check for Updates' }))
+  await user.click(within(settings).getByRole('button', { name: 'Check for updates' }))
   await waitFor(() => expect(within(settings).getByText('0.2.0 is available')).toBeTruthy())
   await user.click(within(settings).getByRole('button', { name: 'Close settings' }))
   await user.keyboard('{Shift>}{Meta>}m{/Meta}{/Shift}')
@@ -521,7 +521,7 @@ it('a sidebar download acknowledged as ready stays restartable when revisited th
   await user.keyboard('{Meta>},{/Meta}')
   const settings = await screen.findByRole('dialog', { name: 'Settings' })
   await waitFor(() => expect(within(settings).getByText('0.2.0 is ready to install')).toBeTruthy())
-  await user.click(within(settings).getByRole('button', { name: 'Restart to Update' }))
+  await user.click(within(settings).getByRole('button', { name: 'Restart to update' }))
   expect(bridge.updateInstall).toHaveBeenCalledOnce()
   expect(bridge.updateDownload).toHaveBeenCalledOnce()
 })
@@ -1382,7 +1382,7 @@ it('Outbox lists sends needing a decision first, and Enter edits a cancelled one
     send('sent', { providerThreadId: 'r1' }),
     send('cancelled', {
       state: 'cancelled',
-      error: 'Not submitted. The draft is ready to edit.'
+      error: 'Not sent. The draft is ready to edit.'
     }),
     send('unsure', { state: 'uncertain' })
   ]
@@ -1410,7 +1410,7 @@ it('Outbox lists sends needing a decision first, and Enter edits a cancelled one
   ])
   await waitFor(() => expect(document.activeElement).toBe(items[0]))
   await user.keyboard('{End}')
-  await waitFor(() => expect(within(items[2]!).getByRole('button', { name: 'Edit' })).toBeTruthy())
+  await waitFor(() => expect(within(items[2]!).getByRole('button', { name: 'Edit draft' })).toBeTruthy())
   expect(document.activeElement).toBe(items[2])
   await user.keyboard('{Enter}')
   expect(showDraft).toHaveBeenCalledWith({ accountId: 'flow-account', id: 'draft-cancelled' })

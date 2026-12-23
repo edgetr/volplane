@@ -552,7 +552,7 @@ export function MessageCard({
                               ? 'Reconnect to load'
                               : attachment.size
                                 ? `${Math.ceil(attachment.size / 1024)} KB`
-                                : 'File'}
+                                : ''}
                         </small>
                       </div>
                       <IconButton
@@ -657,18 +657,10 @@ function AttachmentSurface({
     )
   if (value?.kind === 'text')
     return <pre>{expanded ? value.content : value.content.slice(0, 1200)}</pre>
-  const extension = filename.split('.').pop()
   const archive = /\.(zip|rar|7z|tar|gz|tgz)$/i.test(filename)
   return (
     <span className="attachment-file">
       {archive ? <FolderIcon size={36} /> : <FileIcon size={36} />}
-      <span>
-        {archive
-          ? 'Archive'
-          : extension && extension !== filename
-            ? extension.slice(0, 8).toUpperCase()
-            : 'File'}
-      </span>
     </span>
   )
 }

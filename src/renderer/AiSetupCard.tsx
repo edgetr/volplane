@@ -87,7 +87,7 @@ export function AiSetupCard({
       <div className="ai-card-heading">
         <strong>Set up AI</strong>
       </div>
-      <p>Optional. AI sorts your Inbox and drafts replies. It runs on your ChatGPT plan, or on an API key: a code you create on the website of OpenAI, Anthropic or OpenRouter, which bills you for what AI uses.</p>
+      <p>AI sorts your Inbox and drafts replies. It uses your ChatGPT plan, or an API key from OpenAI, Anthropic or OpenRouter, which bills you for use.</p>
       <div className="button-row">
         {signingIn ? (
           <>
@@ -122,7 +122,7 @@ export function AiSetupCard({
             setError(null)
           }}
         />
-        <button type="submit" className="primary" disabled={pending || signingIn || key.trim().length < 8}>
+        <button type="submit" className="secondary" disabled={pending || signingIn || key.trim().length < 8}>
           {pending ? 'Checking…' : 'Continue'}
         </button>
       </form>

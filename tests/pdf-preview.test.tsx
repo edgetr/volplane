@@ -99,7 +99,7 @@ it('turns pages with ← and →, within bounds, but leaves a field its own arro
 it('releases the document and worker on close and ignores a pending attachment after unmount', async () => {
   const { destroy, workerDestroy, terminate } = setup()
   const view = render(<PdfPreview resource={resource} />)
-  await screen.findByText('1 / 3')
+  await screen.findByText('Page 1 of 3')
   view.unmount()
   await waitFor(() => expect(terminate).toHaveBeenCalledOnce())
   expect(destroy).toHaveBeenCalledOnce()

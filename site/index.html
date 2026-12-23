@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Volplane — Gmail at typing speed</title>
+  <title>Volplane, a keyboard-first Gmail app</title>
   <meta name="description" content="A free, open-source Gmail app for Mac and Windows. Move through threads, reply, and archive from the keyboard.">
-  <meta property="og:title" content="Volplane — Gmail at typing speed">
+  <meta property="og:title" content="Volplane, a keyboard-first Gmail app">
   <meta property="og:description" content="A free, open-source, keyboard-first Gmail app for Mac and Windows, with optional AI on your ChatGPT plan or your own API key.">
   <meta property="og:url" content="https://volplane.me">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://volplane.me">
   <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -29,15 +29,14 @@
   <header class="nav">
     <a class="nav-brand" href="index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="index.html#inbox">Inbox</a>
+      <a href="index.html#inbox">Demo</a>
       <a href="docs.html">Guides</a>
       <a href="privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch theme">
@@ -51,14 +50,13 @@
   <main id="top">
     <section class="m-hero">
       <div class="m-wrap">
-        <h1 class="m-display">Gmail at<br><em>typing speed.</em></h1>
-        <p class="m-lede">A free, open-source Gmail app for Mac and Windows. Read, reply, and clear your inbox without reaching for the mouse.</p>
+        <h1 class="m-display">Gmail by<br><em>keyboard</em></h1>
+        <p class="m-lede">A free, open-source Gmail app for Mac and Windows. Read, reply and archive without the mouse.</p>
         <div class="m-cta">
           <a class="m-button os-mac" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Download for Mac</span></a>
           <a class="m-button os-win" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg><span>Download for Windows</span></a>
-          <a href="#inbox" class="try">Try the inbox <span aria-hidden="true">↓</span></a>
-          <p class="m-note"><a href="download.html">All downloads</a></p>
-          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. For help, <a href="download.html#first-open">read the quick guide</a>.</p>
+          <a href="#inbox" class="try">Try the demo</a>
+          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. <a href="docs/getting-started.html">How to install it</a></p>
           <p class="m-phone"><button type="button" class="m-share" data-share hidden>Share link</button></p>
         </div>
       </div>
@@ -69,35 +67,14 @@
       <div class="m-band-in">
         <div class="cockpit" tabindex="-1">
           <div class="cockpit-bar">
-            <div class="cockpit-win" aria-hidden="true">
-              <span class="win-dot"></span>
-              <span class="win-dot"></span>
-              <span class="win-dot"></span>
-              <span class="cockpit-acct">All inboxes</span>
-            </div>
             <div class="cockpit-splits" role="tablist" aria-label="Inbox splits">
-              <button type="button" class="split-tab" role="tab" aria-selected="true" data-split-tab="priority">Priority <span class="split-count" data-split-count="priority">7</span></button>
-              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="other">Other <span class="split-count" data-split-count="other">4</span></button>
-              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="waiting">Waiting <span class="split-count" data-split-count="waiting">3</span></button>
-            </div>
-            <div class="cockpit-sync" aria-hidden="true">
-              <span class="sync-dot"></span>
-              <span>Synced</span>
+              <button type="button" class="split-tab" role="tab" aria-selected="true" data-split-tab="priority">Priority</button>
+              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="other">Other</button>
+              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="waiting">Waiting</button>
             </div>
           </div>
 
           <div class="cockpit-body">
-            <aside class="cockpit-rail" aria-hidden="true">
-              <span class="rail-icon active" title="Inbox"><svg viewBox="0 0 20 20"><path d="M3 10.5l2-6h10l2 6v5H3v-5z"/><path d="M3 10.5h4.2l1.3 2h3l1.3-2H17"/></svg></span>
-              <span class="rail-icon" title="Starred"><svg viewBox="0 0 20 20"><path d="M10 3.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 14l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/></svg></span>
-              <span class="rail-icon" title="Reminders"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg></span>
-              <span class="rail-icon" title="Done"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M7.2 10.2l2 2 3.8-4.2"/></svg></span>
-              <span class="rail-icon" title="Sent"><svg viewBox="0 0 20 20"><path d="M3.2 9.6l13.6-5.8-4.4 13.2-2.6-4.8-6.6-2.6z"/></svg></span>
-              <span class="rail-icon" title="Drafts"><svg viewBox="0 0 20 20"><path d="M5 3.5h7l3 3v10H5v-13z"/><path d="M12 3.5v3h3"/></svg></span>
-              <span class="rail-spacer"></span>
-              <span class="rail-avatar">E</span>
-            </aside>
-
             <div class="cockpit-main">
               <ul class="mail" data-split-list="priority" aria-label="Priority inbox threads">
                 <li class="mail-row unread selected" data-sender="Lena Hoffmann" data-subject="Lisbon: Thursday works">
@@ -105,7 +82,6 @@
                   <span class="avatar av-a" aria-hidden="true">L</span>
                   <span class="who">Lena Hoffmann</span>
                   <span class="msg"><span class="what">Lisbon: Thursday works</span><span class="snip">Flight lands at 11:20, I can meet near Chiado after lunch.</span></span>
-                  <span class="badge" aria-label="2 messages">2</span>
                   <time>9:12</time>
                 </li>
                 <li class="mail-row unread" data-sender="Yusuf Demir" data-subject="Notice period in clause 7">
@@ -113,7 +89,6 @@
                   <span class="avatar av-b" aria-hidden="true">Y</span>
                   <span class="who">Yusuf Demir</span>
                   <span class="msg"><span class="what">Notice period in clause 7</span><span class="snip">Attached the updated draft for section 7.2. Thirty days works on our side.</span></span>
-                  <span class="pill">Waiting</span>
                   <time>8:41</time>
                 </li>
                 <li class="mail-row unread" data-sender="Marta Kowalska" data-subject="Hiring loop on Monday">
@@ -121,7 +96,6 @@
                   <span class="avatar av-c" aria-hidden="true">M</span>
                   <span class="who">Marta Kowalska</span>
                   <span class="msg"><span class="what">Hiring loop on Monday</span><span class="snip">Three finalists confirmed for the morning portfolio review.</span></span>
-                  <span class="badge" aria-label="3 messages">3</span>
                   <time>8:05</time>
                 </li>
                 <li class="mail-row" data-sender="Priya Natarajan" data-subject="Workshop slides, final">
@@ -129,7 +103,6 @@
                   <span class="avatar av-d" aria-hidden="true">P</span>
                   <span class="who">Priya Natarajan</span>
                   <span class="msg"><span class="what">Workshop slides, final</span><span class="snip">Swapped the chart on slide 14 and exported the clean PDF.</span></span>
-                  <span class="badge" aria-label="4 messages">4</span>
                   <time>Yesterday</time>
                 </li>
                 <li class="mail-row" data-sender="Tomasz Nowak" data-subject="Friday dinner at Lokanta">
@@ -137,7 +110,6 @@
                   <span class="avatar av-e" aria-hidden="true">T</span>
                   <span class="who">Tomasz Nowak</span>
                   <span class="msg"><span class="what">Friday dinner at Lokanta</span><span class="snip">Booked a table for four at 20:00 under my name.</span></span>
-                  <span class="meta-empty" aria-hidden="true"></span>
                   <time>Yesterday</time>
                 </li>
                 <li class="mail-row" data-sender="Claire Dubois" data-subject="Studio lease renewal">
@@ -145,7 +117,6 @@
                   <span class="avatar av-a" aria-hidden="true">C</span>
                   <span class="who">Claire Dubois</span>
                   <span class="msg"><span class="what">Studio lease renewal</span><span class="snip">Landlord confirmed the same monthly terms through December.</span></span>
-                  <span class="meta-empty" aria-hidden="true"></span>
                   <time>Tue</time>
                 </li>
                 <li class="mail-row" data-sender="Kenji Sato" data-subject="Design review notes">
@@ -153,7 +124,6 @@
                   <span class="avatar av-b" aria-hidden="true">K</span>
                   <span class="who">Kenji Sato</span>
                   <span class="msg"><span class="what">Design review notes</span><span class="snip">Short list of spacing tweaks from this morning's walkthrough.</span></span>
-                  <span class="meta-empty" aria-hidden="true"></span>
                   <time>Mon</time>
                 </li>
               </ul>
@@ -164,7 +134,6 @@
                   <span class="avatar av-d" aria-hidden="true">H</span>
                   <span class="who">Harbour Supply</span>
                   <span class="msg"><span class="what">Order 4471 has shipped</span><span class="snip">Courier picked up your parcel. Expected Thursday afternoon.</span></span>
-                  <span class="pill">Receipt</span>
                   <time>8:18</time>
                 </li>
                 <li class="mail-row" data-sender="Linear" data-subject="Weekly cycle summary">
@@ -172,7 +141,6 @@
                   <span class="avatar av-c" aria-hidden="true">L</span>
                   <span class="who">Linear</span>
                   <span class="msg"><span class="what">Weekly cycle summary</span><span class="snip">19 issues wrapped up across Desktop, Sync, and Shortcuts.</span></span>
-                  <span class="meta-empty" aria-hidden="true"></span>
                   <time>Yesterday</time>
                 </li>
                 <li class="mail-row" data-sender="Stripe" data-subject="Payout settled">
@@ -180,7 +148,6 @@
                   <span class="avatar av-e" aria-hidden="true">S</span>
                   <span class="who">Stripe</span>
                   <span class="msg"><span class="what">Payout settled</span><span class="snip">Monthly transfer sent to account ending 4819.</span></span>
-                  <span class="pill">Receipt</span>
                   <time>Tue</time>
                 </li>
                 <li class="mail-row" data-sender="KLM" data-subject="Check-in opens tomorrow">
@@ -188,7 +155,6 @@
                   <span class="avatar av-a" aria-hidden="true">K</span>
                   <span class="who">KLM</span>
                   <span class="msg"><span class="what">Check-in opens tomorrow</span><span class="snip">Flight KL1614 to Lisbon departs at 08:15 from Gate D24.</span></span>
-                  <span class="meta-empty" aria-hidden="true"></span>
                   <time>Mon</time>
                 </li>
               </ul>
@@ -199,7 +165,6 @@
                   <span class="avatar av-b" aria-hidden="true">Y</span>
                   <span class="who">Yusuf Demir</span>
                   <span class="msg"><span class="what">Notice period in clause 7</span><span class="snip">Can you confirm thirty days before I send the final copy?</span></span>
-                  <span class="pill">Waiting</span>
                   <time>8:41</time>
                 </li>
                 <li class="mail-row unread" data-sender="Lena Hoffmann" data-subject="Lisbon: Thursday works">
@@ -207,7 +172,6 @@
                   <span class="avatar av-a" aria-hidden="true">L</span>
                   <span class="who">Lena Hoffmann</span>
                   <span class="msg"><span class="what">Lisbon: Thursday works</span><span class="snip">Should I book the table near Chiado for 13:30 or 14:00?</span></span>
-                  <span class="pill">Waiting</span>
                   <time>9:12</time>
                 </li>
                 <li class="mail-row" data-sender="Marta Kowalska" data-subject="Hiring loop on Monday">
@@ -215,14 +179,12 @@
                   <span class="avatar av-c" aria-hidden="true">M</span>
                   <span class="who">Marta Kowalska</span>
                   <span class="msg"><span class="what">Hiring loop on Monday</span><span class="snip">Let me know if you want to lead the 10:00 round.</span></span>
-                  <span class="pill">Waiting</span>
                   <time>8:05</time>
                 </li>
               </ul>
 
               <div class="cockpit-reply" data-cockpit-reply hidden>
                 <div class="cockpit-reply-copy">
-                  <span class="cockpit-reply-tag">Quick reply</span>
                   <strong data-reply-to>Reply to Lena Hoffmann</strong>
                   <span class="cockpit-reply-subj" data-reply-subj>Re: Lisbon: Thursday works</span>
                 </div>
@@ -232,41 +194,23 @@
           </div>
 
           <div class="cockpit-foot">
-            <div class="cockpit-status" role="status" aria-live="polite">
-              <span class="cockpit-pos" data-cockpit-pos>1 / 7</span>
-              <span class="cockpit-msg" data-cockpit-msg>Priority</span>
-            </div>
             <div class="cockpit-keys" aria-label="Interactive inbox shortcuts">
               <button type="button" class="ck-btn" data-ck="move"><kbd>J</kbd><kbd>K</kbd><span>Move</span></button>
               <button type="button" class="ck-btn" data-ck="e"><kbd>E</kbd><span>Done</span></button>
               <button type="button" class="ck-btn" data-ck="r"><kbd>R</kbd><span>Reply</span></button>
               <button type="button" class="ck-btn" data-ck="z"><kbd>Z</kbd><span>Undo</span></button>
             </div>
+            <span class="cockpit-msg" data-cockpit-msg role="status"></span>
+            <a class="cockpit-more" href="docs/shortcuts.html">All shortcuts</a>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="m-section reveal" id="keyboard" aria-labelledby="keyboard-title">
-      <div class="m-wrap">
-        <div class="m-intro">
-          <h2 class="m-heading" id="keyboard-title">Five keys,<br><em>the whole inbox.</em></h2>
-          <p>Try J and K on the sample inbox above. Hit E to mark a thread done, R to reply, or Z to bring it right back. <a href="docs/shortcuts.html">See every shortcut</a>.</p>
-        </div>
-        <dl class="shortcuts">
-          <dt data-live="move"><span class="cap">J</span><span class="cap">K</span></dt><dd>Next and previous thread</dd>
-          <dt data-live="e"><span class="cap">E</span></dt><dd>Mark done</dd>
-          <dt data-live="r"><span class="cap">R</span></dt><dd>Reply in place</dd>
-          <dt data-live="z"><span class="cap">Z</span></dt><dd>Undo</dd>
-        </dl>
       </div>
     </section>
 
     <section class="m-section m-workflows reveal" id="workflows" aria-labelledby="workflows-title">
       <div class="m-wrap">
         <div class="workflows-head">
-          <h2 class="m-heading" id="workflows-title">Find it, file it, <em>take it back.</em></h2>
-          <p>Try all three on sample mail below. Nothing here touches your inbox.</p>
+          <h2 class="m-heading" id="workflows-title">Ask AI, splits and <em>undo send</em></h2>
         </div>
 
         <div class="showcase-frame">
@@ -274,30 +218,23 @@
             <div class="showcase-tabs" role="tablist" aria-label="Volplane workflows">
               <button type="button" class="sc-tab" id="tab-ask" role="tab" aria-selected="true" aria-controls="panel-ask" data-wf-tab="ask">
                 <span class="sc-tab-label">Ask AI</span>
-                <kbd class="sc-tab-key"><span class="os-mac">⌘J</span><span class="os-win">Ctrl+J</span></kbd>
               </button>
               <button type="button" class="sc-tab" id="tab-splits" role="tab" aria-selected="false" aria-controls="panel-splits" tabindex="-1" data-wf-tab="splits">
-                <span class="sc-tab-label">Splits &amp; Noise</span>
-                <kbd class="sc-tab-key">Tab</kbd>
+                <span class="sc-tab-label">Splits</span>
               </button>
               <button type="button" class="sc-tab" id="tab-undo" role="tab" aria-selected="false" aria-controls="panel-undo" tabindex="-1" data-wf-tab="undo">
-                <span class="sc-tab-label">10s Undo</span>
-                <kbd class="sc-tab-key">Z</kbd>
+                <span class="sc-tab-label">Undo send</span>
               </button>
             </div>
 
             <div class="showcase-stage">
               <div class="showcase-panel active" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" data-wf-panel="ask" data-specimen="ask">
                 <div class="sc-copy">
-                  <h3>Ask your mail a plain question</h3>
-                  <p>Search across your accounts in plain English. Answers point back to your conversations, and replies stay as drafts until you click Send.</p>
+                  <h3>Ask questions about your mail</h3>
+                  <p>Answers link to the conversations they came from. Replies stay drafts until you click Send.</p>
                 </div>
                 <div class="sc-visual">
                   <div class="ask">
-                    <div class="ask-head">
-                      <span>Ask AI</span>
-                      <span class="ask-scope">All inboxes</span>
-                    </div>
                     <p class="ask-q">Who needs a reply from me this week?</p>
                     <div class="ask-a">
                       <p><span class="type" data-text="Two threads need an answer. Yusuf is waiting on the notice period in clause 7"></span><span class="cite">1</span><span class="type" data-text=", and Marta wants to confirm Monday's hiring loop"></span><span class="cite">2</span><span class="type" data-text="."></span></p>
@@ -316,24 +253,24 @@
 
               <div class="showcase-panel" id="panel-splits" role="tabpanel" aria-labelledby="tab-splits" data-wf-panel="splits" data-specimen="splits" aria-hidden="true" inert>
                 <div class="sc-copy">
-                  <h3>Sorted before you open it</h3>
-                  <p>Keep people in Priority while receipts and team threads file themselves into tabs. Mark a sender as Noise once and Volplane remembers.</p>
-                  <button type="button" class="sc-replay" data-replay="splits">Replay sort</button>
+                  <h3>Sort incoming mail into tabs</h3>
+                  <p>Rules or AI move mail into the tabs you create. Sales pitches go to Noise.</p>
+                  <button type="button" class="sc-replay" data-replay="splits">Replay</button>
                 </div>
                 <div class="sc-visual">
                   <div class="sort-card">
                     <div class="tabs" role="presentation">
-                      <span class="tab on" data-tab="inbox">Inbox <b>5</b></span>
-                      <span class="tab" data-tab="team">Team <b>1</b></span>
-                      <span class="tab" data-tab="receipts">Receipts <b>2</b></span>
-                      <span class="tab" data-tab="noise">Noise <b>6</b></span>
+                      <span class="tab on" data-tab="inbox">Inbox</span>
+                      <span class="tab" data-tab="team">Team</span>
+                      <span class="tab" data-tab="receipts">Receipts</span>
+                      <span class="tab" data-tab="noise">Noise</span>
                     </div>
                     <div class="rows">
                       <div class="srow" data-to="team"><b>Priya Natarajan</b><span>Workshop slides, final</span><span class="srow-dest">Team</span></div>
                       <div class="srow" data-to="receipts"><b>Harbour Supply</b><span>Order 4471 has shipped</span><span class="srow-dest">Receipts</span></div>
                       <div class="srow" data-to="noise"><b>Growth Partners</b><span>Quick question about your pipeline</span><span class="srow-dest">Noise</span></div>
-                      <div class="srow stays"><b>Lena Hoffmann</b><span>Lisbon: Thursday works</span><span class="srow-dest">Priority</span></div>
-                      <div class="srow stays"><b>Yusuf Demir</b><span>Notice period in clause 7</span><span class="srow-dest">Priority</span></div>
+                      <div class="srow stays"><b>Lena Hoffmann</b><span>Lisbon: Thursday works</span><span class="srow-dest">Inbox</span></div>
+                      <div class="srow stays"><b>Yusuf Demir</b><span>Notice period in clause 7</span><span class="srow-dest">Inbox</span></div>
                     </div>
                   </div>
                 </div>
@@ -341,9 +278,9 @@
 
               <div class="showcase-panel" id="panel-undo" role="tabpanel" aria-labelledby="tab-undo" data-wf-panel="undo" data-specimen="undo" aria-hidden="true" inert>
                 <div class="sc-copy">
-                  <h3>Ten seconds to catch a typo</h3>
-                  <p>Every message waits ten seconds on your computer before Gmail sends it. Notice a missing attachment? Hit Z and it reopens right back in Drafts.</p>
-                  <button type="button" class="sc-replay" data-replay="undo">Replay countdown</button>
+                  <h3>Undo a send for 10 seconds</h3>
+                  <p>Every message waits 10 seconds on your computer before Gmail sends it. Press Z in that time and it goes back to Drafts.</p>
+                  <button type="button" class="sc-replay" data-replay="undo">Replay</button>
                 </div>
                 <div class="sc-visual">
                   <div class="undo-stage">
@@ -368,12 +305,10 @@
 
     <section class="m-section reveal" id="privacy" aria-labelledby="privacy-title">
       <div class="m-wrap">
-        <h2 class="m-heading" id="privacy-title">Direct to <em>Gmail.</em></h2>
-        <p>Your computer talks directly to Gmail. Volplane runs no mail servers and collects no analytics. If you use AI, the provider you choose gets the context it needs.</p>
-        <p>Use the built-in Google sign-in or connect through a Google project you control. You can also build Volplane from source.</p>
+        <h2 class="m-heading" id="privacy-title">Your mail and <em>privacy</em></h2>
+        <p>The app connects your computer directly to Gmail. It has no mail servers and collects no analytics. If you use AI, the provider you choose receives the mail it needs to answer.</p>
         <p class="privacy-links">
           <a href="docs/getting-started.html#personal">Use your own Google credentials</a>
-          <a href="https://github.com/edgetr/volplane">Volplane on GitHub</a>
           <a href="privacy.html">Privacy policy</a>
         </p>
       </div>
@@ -381,14 +316,13 @@
 
     <section class="m-section m-get reveal" id="download" aria-labelledby="download-title">
       <div class="m-wrap">
-
-        <h2 class="m-heading" id="download-title">Try it on <em>your morning mail.</em></h2>
-        <p>Free for Apple silicon Macs and Windows PCs.</p>
+        <h2 class="m-heading" id="download-title">Download <em>Volplane</em></h2>
+        <p>Mac needs Apple silicon and macOS 13 or later. Windows needs 64-bit Windows 10 or later.</p>
         <div class="m-cta">
           <a class="m-button" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span>Download for Mac</span></a>
           <a class="m-button" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg><span>Download for Windows</span></a>
-          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. For help, <a href="download.html#first-open">read the quick guide</a>.</p>
-          <p class="m-phone">Available on Mac and Windows. <button type="button" class="m-share" data-share hidden>Share link</button></p>
+          <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. <a href="docs/getting-started.html">How to install it</a></p>
+          <p class="m-phone"><button type="button" class="m-share" data-share hidden>Share link</button></p>
         </div>
       </div>
     </section>
@@ -400,25 +334,23 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>A free, open-source Gmail app for Mac and Windows. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h3>Volplane</h3>
           <a href="download.html">Download</a>
           <a href="docs.html">Guides</a>
-          <a href="#keyboard">Keyboard</a>
-          <a href="#workflows">Workflows</a>
           <a href="privacy.html">Privacy policy</a>
           <a href="terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h3>Edgetr</h3>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>
           <a href="https://farside-six.vercel.app">Farside</a>
+          <a href="https://drop-mac.vercel.app">Drop</a>
         </div>
         <div>
           <h3>Contact</h3>

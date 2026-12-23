@@ -4,6 +4,7 @@ import { Kbd } from './ui'
 // Names icon-only controls on hover. Elements opt in with data-tip (label) and data-tip-kbd
 // (binding, same format as Kbd), so the native title delay never decides whether an icon has a name.
 // data-tip-detail adds a quieter line under the label (what a control is doing on its own).
+// data-tip-press (Hint) also shows it on a click and on keyboard focus.
 // data-tip-side="right" on a control or its container places the bubble beside stacked controls.
 const SHOW_DELAY = 400
 const WARM_WINDOW = 600
@@ -114,9 +115,25 @@ export function TooltipLayer() {
       if (still) over(event)
       pointer = { x: event.clientX, y: event.clientY }
     }
+    const reveal = (element: HTMLElement) => {
+      hide()
+      dismissed = null
+      still = null
+      anchor = element
+      show()
+    }
     const press = (event: PointerEvent) => {
       pointer = { x: event.clientX, y: event.clientY }
-      dismiss()
+      const next = anchorOf(event.target)
+      if (next?.dataset.tipPress) reveal(next)
+      else dismiss()
+    }
+    const focus = (event: FocusEvent) => {
+      const next = anchorOf(event.target)
+      if (next?.dataset.tipPress && next.matches(':focus-visible')) reveal(next)
+    }
+    const blurred = (event: FocusEvent) => {
+      if (anchor && event.target === anchor && anchor.dataset.tipPress) hide()
     }
     const out = (event: PointerEvent) => {
       if (event.relatedTarget) return
@@ -132,6 +149,8 @@ export function TooltipLayer() {
     window.addEventListener('wheel', dismiss, { capture: true, passive: true })
     window.addEventListener('scroll', dismiss, true)
     window.addEventListener('blur', dismiss)
+    window.addEventListener('focusin', focus)
+    window.addEventListener('focusout', blurred)
     return () => {
       window.clearTimeout(timer)
       window.clearTimeout(exit)
@@ -144,6 +163,8 @@ export function TooltipLayer() {
       window.removeEventListener('wheel', dismiss, true)
       window.removeEventListener('scroll', dismiss, true)
       window.removeEventListener('blur', dismiss)
+      window.removeEventListener('focusin', focus)
+      window.removeEventListener('focusout', blurred)
     }
   }, [])
 

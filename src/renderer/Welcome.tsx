@@ -135,7 +135,7 @@ export function Tour({
     ) : step === 'archive' ? (
       <>Press <Keys binding="E" /> when you're done with a conversation. It leaves the Inbox.</>
     ) : step === 'undo' ? (
-      <>Press <Keys binding="Z" /> to bring it back. Undo works right after every action.</>
+      <>Press <Keys binding="Z" /> to bring it back.</>
     ) : step === 'reply' ? (
       readerShown ? (
         <>Press <Keys binding="R" /> to reply. You write in the bar below the conversation.</>
@@ -145,7 +145,7 @@ export function Tour({
     ) : step === 'palette' ? (
       <>Press <Keys binding="⌘K" /> to find any command.</>
     ) : (
-      <>Start with a clean Inbox? Archive everything before a date. Undo brings it all back.</>
+      <>Archive everything before a date to start with a clean Inbox. You can undo it.</>
     )
   const shown = !hidden && !!at
   return (

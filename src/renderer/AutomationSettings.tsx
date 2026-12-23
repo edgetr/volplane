@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { WorkflowState } from '../shared/workflow'
 import { accountAiReady, costLabel, modelName, type Ai } from './Ai'
 import { PROVIDER_LABELS } from './AiProvider'
+import { Hint } from './ui'
 
 type Props = {
   accountId: string
@@ -22,6 +23,8 @@ export function SortInboxSetting(props: Props & { email: string }) {
   return <AccountSortInbox key={props.accountId} {...props} />
 }
 function AccountSortInbox({ email, ...props }: Props & { email: string }) {
+  // Names the switch: the hint beside its label is a button of its own.
+  const id = useId()
   const { state } = props
   const owner = useAutomation(props)
   // Without a key it shows off, whatever is saved: nothing sorts until a key is in.
@@ -29,12 +32,13 @@ function AccountSortInbox({ email, ...props }: Props & { email: string }) {
   const on = ready && (state.autoOrganize || state.topicOrganize || state.noiseSorting)
   return (
     <section className="settings-section" aria-label="Sorting">
-      <label className="setting-row">
+      <label className="setting-row" htmlFor={id}>
         <span>
           Sort my inbox
-          <span className="setting-note">Sorts new mail in {email} into topic splits and Noise.</span>
+          <Hint text={`Sorts new mail in ${email} into topic splits and Noise.`} />
         </span>
         <input
+          id={id}
           className="switch"
           role="switch"
           type="checkbox"
@@ -151,23 +155,34 @@ function useAutomation({ accountId, ai, onChange }: Props) {
   }
   return { busy, message, setMessage, run, save, organize, organization, running, topics }
 }
+// The mail a run read, closed until opened.
+function MailUsed({ source }: { source: { messageIds: string[]; messages: { id: string; subject: string; from: string }[] } }) {
+  return (
+    <details className="setting-note mail-used">
+      <summary>
+        Mail used ({source.messageIds.length})
+      </summary>
+      <ul>
+        {source.messages.map((item) => (
+          <li key={item.id}>
+            <span>{item.subject || '(No subject)'}</span>
+            <span>{item.from}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
 function AccountAutomationSettings(props: Props) {
   const { accountId, state, ai } = props
   const { busy, setMessage, message, run, save, organize, organization, running, topics } = useAutomation(props)
-  // What Organize now will run on (the provider and model chosen for this account), whatever
-  // the last run used.
-  const selected = ai.status
-  const using =
-    selected?.connection === 'connected' &&
-    selected.provider &&
-    selected.selectedModel &&
-    (!selected.accountId || selected.accountId === accountId)
-      ? `${PROVIDER_LABELS[selected.provider]} ${modelName(selected, selected.selectedModel)}`
-      : null
   const used = (record: { provider: keyof typeof PROVIDER_LABELS; model: string; cost: number | null }) =>
-    `${PROVIDER_LABELS[record.provider]} ${modelName(selected ?? null, record.model)}${record.cost === null ? '' : `, ${costLabel(record.cost)}`}`
+    `${PROVIDER_LABELS[record.provider]} ${modelName(ai.status, record.model)}${record.cost === null ? '' : `, ${costLabel(record.cost)}`}`
   const sorting = state.autoOrganize && state.topicOrganize
   const cleanup = state.autoCleanupResult
+  const unchanged = cleanup ? cleanup.unsubmitted + cleanup.queued + cleanup.missing : 0
+  // Names the switch: the hint beside its label is a button of its own.
+  const id = useId()
   const [undone, setUndone] = useState<string | null>(null)
   return (
     <section className="settings-section" aria-label="Mail organization">
@@ -180,7 +195,7 @@ function AccountAutomationSettings(props: Props) {
                 : topics.state === 'failed'
                   ? topics.error
                   : `Sorted ${topics.sorted} ${topics.sorted === 1 ? 'conversation' : 'conversations'}${topics.added ? `, added ${topics.added} ${topics.added === 1 ? 'split' : 'splits'}` : ''}.`}
-              <span className="setting-note">{used(topics)}</span>
+              <Hint text={used(topics)} />
             </span>
             {topics.state === 'running' && (
               <div className="button-row">
@@ -193,26 +208,14 @@ function AccountAutomationSettings(props: Props) {
             )}
           </div>
           {topics.source && (
-            <details className="setting-note">
-              <summary>
-                {topics.source.messageIds.length}{' '}
-                {topics.source.messageIds.length === 1 ? 'message' : 'messages'} used
-              </summary>
-              <ul>
-                {topics.source.messages.map((item) => (
-                  <li key={item.id}>
-                    {item.subject || '(No subject)'} — {item.from}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <MailUsed source={topics.source} />
           )}
         </>
       )}
       <div className="setting-row">
         <span>
           AI splits
-          {using && <span className="setting-note">{using}</span>}
+          <Hint text={`Reads recent inbox mail and adds splits for its topics.${organization?.source ? `\nLast run: ${used(organization)}` : ''}`} />
           {running && (
             <span className="setting-note" role="status">
               Organizing…
@@ -234,33 +237,20 @@ function AccountAutomationSettings(props: Props) {
         </div>
       </div>
       {organization?.source && (
-        <details className="setting-note">
-          <summary>
-            {`Last run: ${organization.source.messageIds.length} inbox ${organization.source.messageIds.length === 1 ? 'message' : 'messages'}, ${used(organization)}`}
-          </summary>
-          <ul>
-            {organization.source.messages.map((item) => (
-              <li key={item.id}>
-                {item.subject || '(No subject)'} — {item.from}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <MailUsed source={organization.source} />
       )}
       {organization?.error && (
         <p className="setting-note" role="status">
           {organization.error}
         </p>
       )}
-      <label className="setting-row">
+      <label className="setting-row" htmlFor={id}>
         <span>
-          Auto cleanup after 30 days
-          <span className="setting-note">
-            Once a day while open. Moves read Promotions and Social mail to Trash. Keeps starred,
-            important, draft, sent and unread mail, reminders and custom Splits.
-          </span>
+          Move read Promotions and Social mail to Trash after 30 days
+          <Hint text="Runs once a day while Volplane is open. Keeps starred, important, unread, draft and sent mail, and mail with reminders or in your own splits." />
         </span>
         <input
+          id={id}
           className="switch"
           role="switch"
           type="checkbox"
@@ -277,12 +267,16 @@ function AccountAutomationSettings(props: Props) {
           <span role="status">
             {cleanup.error ||
               (cleanup.applied
-                ? `Moved ${cleanup.applied} conversations to Trash.`
-                : 'No eligible mail to clean up.')}
-            {cleanup.failed + cleanup.unsubmitted + cleanup.queued + cleanup.missing > 0 && (
+                ? `Moved ${cleanup.applied} ${cleanup.applied === 1 ? 'conversation' : 'conversations'} to Trash.`
+                : 'Nothing to move to Trash.')}
+            {cleanup.failed + unchanged > 0 && (
               <span className="setting-note">
-                {cleanup.failed} need review;{' '}
-                {cleanup.unsubmitted + cleanup.queued + cleanup.missing} were not changed.
+                {[
+                  cleanup.failed ? `${cleanup.failed} need review.` : '',
+                  unchanged ? `${unchanged} not changed.` : ''
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               </span>
             )}
           </span>

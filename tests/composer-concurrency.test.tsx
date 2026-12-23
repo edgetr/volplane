@@ -90,11 +90,11 @@ it('a dirty composer keeps its original edit revision when another window broadc
   )
   expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toBe('window B unsaved')
   fireEvent.click(screen.getByRole('button', { name: 'More' }))
-  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Save' })))
+  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Save draft' })))
   expect(save).toHaveBeenCalledOnce()
   expect(save.mock.calls[0]![0].revision).toBe(0)
   expect(save.mock.calls[0]![0].fields.subject).toBe('window B unsaved')
-  expect(screen.getByText('Recovered window edit')).toBeTruthy()
+  expect(screen.getByText('Unsaved edit')).toBeTruthy()
   cleanup()
 })
 
@@ -286,9 +286,9 @@ it('confirming discard freezes edits so a late autosave cannot race it', async (
   render(<Composer initial={view} status={status(false)} popup={false} onClose={closed} />)
   const subject = () => screen.getByLabelText('Subject') as HTMLInputElement
   fireEvent.change(subject(), { target: { value: 'saved before discard' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
   expect(save).toHaveBeenCalledOnce()
@@ -302,7 +302,7 @@ it('confirming discard freezes edits so a late autosave cannot race it', async (
   await act(async () => settle!.reject(new Error('Supplemental discard rejection')))
   expect(subject().readOnly).toBe(false)
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
   expect(discard).toHaveBeenCalledTimes(2)
@@ -332,15 +332,15 @@ it('a discard that Gmail edits turned into a conflict leaves the draft editable'
     discardDraft: discard
   } as unknown as Bridge
   render(<Composer initial={view} status={status(false)} popup={false} onClose={closed} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
   expect(discard).toHaveBeenCalledOnce()
   expect(closed).not.toHaveBeenCalled()
   expect((screen.getByLabelText('Subject') as HTMLInputElement).readOnly).toBe(false)
-  expect(screen.queryByRole('button', { name: 'Discard draft' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
   cleanup()
 })
 
@@ -376,7 +376,7 @@ it('pop out saves, hands the draft to its window, then closes this composer', as
   const subject = () => screen.getByLabelText('Subject') as HTMLInputElement
   fireEvent.change(subject(), { target: { value: 'moving to a window' } })
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open in new window' }))
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
   // A window that could not open leaves this composer as it was, editable.
@@ -386,7 +386,7 @@ it('pop out saves, hands the draft to its window, then closes this composer', as
   expect(screen.getByText('Supplemental window failure')).toBeTruthy()
   fail = false
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open in new window' }))
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
   expect(order).toEqual(['save', 'popout', 'popout', 'release'])

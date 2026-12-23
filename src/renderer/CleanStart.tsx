@@ -55,8 +55,8 @@ export function cleanLine(run: CleanStart) {
   if (run.undo === 'done')
     return `Brought back ${count(run.undone)}.${run.left ? ` ${count(run.left)} ${run.left === 1 ? 'is' : 'are'} still archived.` : ''}${run.kept ? ` ${count(run.kept)} changed since and stay as they are.` : ''}`
   if (run.state === 'running') return `Archiving ${run.archived.toLocaleString()} of ${count(total)}…`
-  if (run.state === 'waiting') return `Clean start waits for Gmail. ${run.archived.toLocaleString()} of ${count(total)} archived.`
-  if (run.state === 'stopped') return `Clean start stopped. ${run.archived.toLocaleString()} of ${count(total)} archived.`
+  if (run.state === 'waiting') return `Waiting for Gmail. ${run.archived.toLocaleString()} of ${count(total)} archived.`
+  if (run.state === 'stopped') return `Archiving stopped. ${run.archived.toLocaleString()} of ${count(total)} archived.`
   if (run.state === 'cancelled') return `Cancelled. ${run.archived.toLocaleString()} of ${count(total)} archived.`
   return `Archived ${count(run.archived)} from before ${dayLabel(run.before)}.${run.failed ? ` ${count(run.failed)} could not be archived.` : ''}`
 }
@@ -181,7 +181,7 @@ export function CleanStartDialog({
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="dialog clean-start" aria-describedby={undefined}>
           <div className="dialog-heading">
-            <Dialog.Title>Clean start</Dialog.Title>
+            <Dialog.Title>Archive everything before a date</Dialog.Title>
             <Dialog.Close className="icon-button" aria-label="Close" {...tip('Close', 'Esc')}>
               <CloseIcon />
             </Dialog.Close>
@@ -209,7 +209,7 @@ export function CleanStartDialog({
             </>
           ) : (
             <>
-              <p className="dialog-note">Archive every Inbox conversation from before a date. Nothing is deleted, and Undo brings it all back.</p>
+              <p className="dialog-note">Moves these conversations out of the Inbox. Nothing is deleted, and you can undo it.</p>
               <div className="clean-choice">
                 <Segmented label="Before" value={preset} options={PRESETS} onChange={setPreset} />
                 {preset === 'date' && (

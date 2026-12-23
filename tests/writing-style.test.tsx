@@ -54,7 +54,7 @@ it('lists every account; one whose keys are ready opens the studio, one without 
   window.volplane = { accounts: vi.fn(async () => accounts), onAccounts: () => () => {}, aiStyle: vi.fn(async () => null) } as unknown as Bridge
   const onOpen = vi.fn()
   const view = render(<WritingStyleSettings ai={{ status: status(), setStatus: vi.fn(), setup: vi.fn() }} accountId="work" onOpen={onOpen} />)
-  let buttons = await screen.findAllByRole('button', { name: 'Create my writing style' })
+  let buttons = await screen.findAllByRole('button', { name: /writing style$/ })
   expect(buttons).toHaveLength(2)
   // An entered key is all either account needs.
   expect(buttons.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true)
@@ -62,9 +62,9 @@ it('lists every account; one whose keys are ready opens the studio, one without 
   expect(onOpen).toHaveBeenCalledWith('work')
   const keyless = status({ accountProviders: [{ accountId: 'work', provider: 'openrouter', connected: true }, { accountId: 'home', provider: null, connected: false }] })
   view.rerender(<WritingStyleSettings ai={{ status: keyless, setStatus: vi.fn(), setup: vi.fn() }} accountId="work" onOpen={onOpen} />)
-  buttons = await screen.findAllByRole('button', { name: 'Create my writing style' })
+  buttons = await screen.findAllByRole('button', { name: /writing style$/ })
   expect((buttons[1] as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.getByText('Add an API key in Settings → AI to use a writing style.')).toBeTruthy()
+  expect(screen.getByText('Needs an AI provider')).toBeTruthy()
 })
 
 it('learns, reviews and saves only on Save, with the run it came from', async () => {
@@ -193,7 +193,7 @@ it('a preview that stopped partway says so', async () => {
   const setStatus = vi.fn()
   const view = (value: AiStatus) => <StyleStudio ai={{ status: value, setStatus, setup: vi.fn() }} accountId="work" account={account} onClose={vi.fn()} />
   const { rerender } = render(view(status()))
-  const button = (await screen.findByRole('button', { name: 'Preview my writing style' })) as HTMLButtonElement
+  const button = (await screen.findByRole('button', { name: 'Write a reply' })) as HTMLButtonElement
   await waitFor(() => expect(button.disabled).toBe(false))
   fireEvent.click(button)
   await waitFor(() => expect(setStatus).toHaveBeenCalled())

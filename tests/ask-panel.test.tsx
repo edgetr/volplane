@@ -471,10 +471,8 @@ it('an empty chat beside a conversation offers its prompts and asks one on a cli
       threadId="thread"
       search={null}
       onOpenSource={vi.fn()}
-      name="Gökay"
     />
   )
-  expect(screen.getByRole('heading', { name: 'Hi Gökay' })).toBeTruthy()
   const conversation = screen.getByRole('group', { name: 'This conversation' })
   expect(within(conversation).getAllByRole('button')).toHaveLength(4)
   await userEvent.click(within(conversation).getByRole('button', { name: /Summarize this/ }))
@@ -698,18 +696,18 @@ it('shows the context meter, original history beyond ten turns, manual compactio
   window.volplane = { aiChat: async () => stored, aiGenerate: generate, aiCancel: vi.fn(async () => readyAi) } as unknown as Bridge
   const { view } = panel()
   const { rerender } = render(view(true, readyAi))
-  await userEvent.click(await screen.findByRole('button', { name: /25% context/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Compact conversation' }))
-  expect(await screen.findByText('Compacting conversation…')).toBeTruthy()
+  await userEvent.click(await screen.findByRole('button', { name: /25% full/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Summarize earlier questions' }))
+  expect(await screen.findByText('Summarizing earlier questions…')).toBeTruthy()
   expect(generate).toHaveBeenCalledWith(expect.objectContaining({
     ask: expect.objectContaining({ compact: true, history: turns.map(turn => turn.request.id) })
   }))
   rerender(view(true, { ...readyAi, request: { ...live, state: 'completed', compacting: false, compacted: 12, cost: 0.03, memory: 'Keep the dates', contextUsage: usage } }))
-  expect(await screen.findByText('Compacted 12 earlier turns')).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: /25% context/ }))
-  expect(screen.getByText('Cost $0.03')).toBeTruthy()
-  expect((screen.getByRole('button', { name: 'Compact conversation' }) as HTMLButtonElement).disabled).toBe(true)
-  await userEvent.click(screen.getByText('View memory'))
+  expect(await screen.findByText('Summarized 12 earlier questions')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Cost \$0\.03/ })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: /25% full/ }))
+  expect((screen.getByRole('button', { name: 'Summarize earlier questions' }) as HTMLButtonElement).disabled).toBe(true)
+  await userEvent.click(screen.getByText('Show summary of earlier questions'))
   expect(screen.getByText('Keep the dates')).toBeTruthy()
   expect(screen.getByText('Question 0')).toBeTruthy()
 })

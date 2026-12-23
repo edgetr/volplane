@@ -109,7 +109,7 @@ try {
   await learned.locator(`[data-noise-thread="${threadId}"]`).waitFor()
   assert.deepEqual(await example(), snapshot)
   await learned.getByRole('button', { name: 'Forget all', exact: true }).click()
-  await learned.getByText('No learned examples.', { exact: true }).waitFor()
+  await learned.locator('[data-noise-thread]').first().waitFor({ state: 'detached' })
   assert.equal((await state()).corrections[threadId], 'noise')
   await learned.getByRole('button', { name: 'Undo', exact: true }).click()
   await learned.locator(`[data-noise-thread="${threadId}"]`).waitFor()

@@ -255,15 +255,12 @@ export function WorkflowSettings({
       {error && <p role="alert">{error}</p>}
       {tab === 'splits' ? (
         <>
-          <p className="setting-note">{data.cachedInboxThreads} inbox conversations</p>
           <div className="workflow-list">
             {splits.map((split, index) => (
               <details key={split.id} className="workflow-item" data-item={split.id}>
                 <summary data-focus>
                   <span className="workflow-name">{split.name}</span>
-                  <span className="workflow-count">
-                    {data.splits.find((value) => value.id === split.id)?.count ?? 'Inactive'}
-                  </span>
+                  {!split.active && <span className="workflow-count">Off</span>}
                   <ChevronDownIcon size={14} />
                 </summary>
                 <SplitEditor
@@ -387,9 +384,9 @@ export function WorkflowSettings({
                     <button data-focus onClick={() => setEditing(content)}>
                       <strong>{content.title}</strong>
                       <span>{content.text.slice(0, 110)}</span>
-                      <small>{content.files.length ? `${content.files.length} files` : ''}</small>
                     </button>
                     <button
+                      className="text-button"
                       aria-label={`Delete ${content.title}`}
                       onClick={(event) =>
                         remove(
@@ -557,7 +554,7 @@ function SplitEditor({
             />
             {labelsFailed && (
               <p className="setting-note">
-                Your Gmail labels couldn’t load. Reconnect Google to choose them.
+                Your Gmail labels couldn’t load. Reconnect this account in Settings.
               </p>
             )}
           </div>
@@ -569,12 +566,12 @@ function SplitEditor({
         </>
       )}
       <Switch
-        label="Active"
+        label="Use this split"
         checked={split.active}
         onChange={(active) => setSplit({ ...split, active })}
       />
       <Switch
-        label="Show as a tab, including when empty"
+        label="Show as a tab"
         checked={!split.hidden}
         onChange={(shown) => setSplit({ ...split, hidden: !shown })}
       />
@@ -846,7 +843,8 @@ function ContentEditor({
       <EditorContent editor={editor} />
       {content.kind === 'snippet' && (
         <p className="setting-note">
-          Variables: {'{{recipient.firstName}}'}, {'{{recipient.email}}'}, {'{{sender.name}}'}
+          Variables: <code>{'{{recipient.firstName}}'}</code> <code>{'{{recipient.email}}'}</code>{' '}
+          <code>{'{{sender.name}}'}</code>
         </p>
       )}
       {!!content.files.length && <p>{content.files.map((file) => file.filename).join(', ')}</p>}

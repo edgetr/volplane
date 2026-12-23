@@ -113,7 +113,7 @@ export class CleanStarts {
       throw new AppError('invalid', 'Count again before starting.')
     const current = this.current()
     if (current && (busy(current.state) || busy(current.undo)))
-      throw new AppError('busy', 'A Clean start is already running.')
+      throw new AppError('busy', 'Older mail is already being archived.')
     if (!preview.items.length) throw new AppError('invalid', 'Nothing in the Inbox is older than that.')
     this.previews.delete(token)
     const run: Run = {
@@ -139,7 +139,7 @@ export class CleanStarts {
   }
   control(id: string, action: 'cancel' | 'resume' | 'undo'): Run {
     const run = this.repo.cleanRun(this.accountId, id)
-    if (!run) throw new AppError('invalid', 'This Clean start is no longer available.')
+    if (!run) throw new AppError('invalid', 'This archive run is no longer available.')
     let next: Run
     if (action === 'cancel') {
       if (busy(run.state)) next = { ...run, state: 'cancelled' }
@@ -150,7 +150,7 @@ export class CleanStarts {
         next = { ...run, state: 'running', error: null }
       else if (['stopped', 'waiting'].includes(run.undo)) next = { ...run, undo: 'running', error: null }
       else if (busy(run.state) || busy(run.undo)) return run
-      else throw new AppError('invalid', 'This Clean start has finished.')
+      else throw new AppError('invalid', 'This archive run has finished.')
     } else {
       // Undo stops archiving first; what is archived by then is given back.
       next = { ...run, state: busy(run.state) ? 'cancelled' : run.state, undo: 'running', error: null }

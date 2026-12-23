@@ -1049,13 +1049,13 @@ export class Gmail {
       if (upload && !upload.done) throw new GmailNotSubmitted()
       throw new AppError(
         'uncertain',
-        'Gmail may have received this action. Reconcile before retrying.'
+        'Gmail may have received this action. Check again before retrying.'
       )
     }
     if (response.status === 401) throw new AppError('expired', 'Reconnect Google to change mail.')
     if (response.status === 429 || response.status >= 500) {
       this.cooldown('mutation', 0, retryAfterDelay(response.headers.get('retry-after'), Date.now()))
-      throw new AppError('uncertain', 'Gmail action was not confirmed. Reconcile before retrying.')
+      throw new AppError('uncertain', 'Gmail did not confirm this action. Check again before retrying.')
     }
     if (!response.ok) throw new GmailMutationRejected(response.status)
     // batchModify answers 204 with no body.
@@ -1065,7 +1065,7 @@ export class Gmail {
     } catch {
       throw new AppError(
         'uncertain',
-        'Gmail action response was incomplete. Reconcile before retrying.'
+        'Gmail’s answer was incomplete. Check again before retrying.'
       )
     }
   }
@@ -1132,7 +1132,7 @@ export class Gmail {
     let pages = 0
     do {
       if (++pages > 20)
-        throw new AppError('busy', 'Too many Gmail changes to safely undo. Reconcile instead.')
+        throw new AppError('busy', 'Too much changed in Gmail to undo this safely. Check again instead.')
       const page = await this.history(cursor, token)
       for (const event of page.history)
         for (const [direction, changes] of [
@@ -1203,7 +1203,7 @@ export class Gmail {
     let pages = 0
     do {
       if (++pages > 20)
-        throw new AppError('busy', 'Too many Gmail changes to safely undo. Reconcile instead.')
+        throw new AppError('busy', 'Too much changed in Gmail to undo this safely. Check again instead.')
       const page = await this.history(cursor, token)
       for (const event of page.history)
         for (const change of [...event.labelsAdded, ...event.labelsRemoved])

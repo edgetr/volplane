@@ -208,7 +208,7 @@ export type CommandContext = {
   shown?: boolean
   // This build updates itself (a packaged app with an update feed).
   canUpdate?: boolean
-  // A downloaded update waits for Restart to Update.
+  // A downloaded update waits for Restart to update.
   updateReady?: boolean
   // The last mail action's own account (All inboxes may show another): whether it can change mail
   // and is connected, for its Undo, Retry and Review.
@@ -316,8 +316,8 @@ const actionDefinitions: Definition[] = (
     ['archive', 'Mark done', 'E', (e) => letter(e, 'e')],
     // E in Done, where everything is done already.
     ['moveToInbox', 'Move to Inbox', 'E', (e) => letter(e, 'e')],
-    ['toggleRead', 'Mark read / unread', 'U', (e) => letter(e, 'u')],
-    ['toggleStar', 'Star / unstar', 'S', (e) => letter(e, 's')],
+    ['toggleRead', 'Mark read or unread', 'U', (e) => letter(e, 'u')],
+    ['toggleStar', 'Star or unstar', 'S', (e) => letter(e, 's')],
     ['read', 'Mark read', ''],
     ['unread', 'Mark unread', ''],
     ['star', 'Star', ''],
@@ -347,8 +347,8 @@ const readingDefinitions: Definition[] = (
     ['help', 'Keyboard shortcuts', '?', (e) => symbol(e, '?') && !e.altKey],
     ['nextMessage', 'Next message', 'N', (e) => letter(e, 'n')],
     ['previousMessage', 'Previous message', 'P', (e) => letter(e, 'p')],
-    ['expandMessage', 'Expand / collapse message', 'O', (e) => letter(e, 'o')],
-    ['expandAll', 'Expand / collapse all messages', '⇧O', (e) => shifted(e, 'o')],
+    ['expandMessage', 'Expand or collapse message', 'O', (e) => letter(e, 'o')],
+    ['expandAll', 'Expand or collapse all messages', '⇧O', (e) => shifted(e, 'o')],
     ['quickOpen', 'Open links, dates and attachments', '⌘O', (e) => macCommand(e, 'o')],
     ['scrollDown', 'Scroll down', '↓', (e) => letter(e, 'arrowdown')],
     ['scrollUp', 'Scroll up', '↑', (e) => letter(e, 'arrowup')],
@@ -466,8 +466,8 @@ const definitions: Definition[] = [
   })),
   ...(
     [
-      ['correctImportant', 'Move to Important locally'],
-      ['correctOther', 'Move to Other locally'],
+      ['correctImportant', 'Move to Important'],
+      ['correctOther', 'Move to Other'],
       ['correctNoise', 'Move to Noise'],
       ['correctNotNoise', 'Not Noise'],
       ['correctDefault', 'Use automatic sorting']
@@ -481,7 +481,7 @@ const definitions: Definition[] = [
   })),
   {
     id: 'moveToSplit',
-    label: 'Move to Split',
+    label: 'Move to split',
     binding: '',
     enabled: (context) =>
       context.reading && !!context.hasMessage && !context.busy && !!context.customSplits,
@@ -586,7 +586,7 @@ const definitions: Definition[] = [
   },
   {
     id: 'reconcile',
-    label: 'Reconcile',
+    label: 'Check again',
     binding: '',
     enabled: (context) =>
       (context.actionConnected ?? context.connected) && !!context.hasOperation && !context.busy,
@@ -664,14 +664,14 @@ const definitions: Definition[] = [
   },
   {
     id: 'checkUpdates',
-    label: 'Check for Updates…',
+    label: 'Check for updates',
     binding: '',
     enabled: (context) => !!context.canUpdate,
     matches: never
   },
   {
     id: 'restartUpdate',
-    label: 'Restart to Update',
+    label: 'Restart to update',
     binding: '',
     enabled: (context) => !!context.updateReady,
     matches: never
@@ -803,19 +803,19 @@ const COMPOSER_ENTRIES = [
   ['send', 'Send', '⌘↵'],
   ['sendArchive', 'Send & archive', ''],
   ['include', 'Include original attachments', ''],
-  ['save', 'Save', '⌘S'],
-  ['upload', 'Save online', ''],
-  ['check', 'Check mail', ''],
-  ['attach', 'Attach', ''],
-  ['discard', 'Discard', ''],
-  ['popout', 'Pop out', ''],
-  ['popin', 'Pop in', ''],
-  ['close', 'Close', 'Esc'],
+  ['save', 'Save draft', '⌘S'],
+  ['upload', 'Save draft to Gmail', ''],
+  ['check', 'Check for changes in Gmail', ''],
+  ['attach', 'Attach files', ''],
+  ['discard', 'Discard draft', ''],
+  ['popout', 'Open in new window', ''],
+  ['popin', 'Return to main window', ''],
+  ['close', 'Close draft', 'Esc'],
   ['bold', 'Bold', '⌘B'],
   ['italic', 'Italic', '⌘I'],
   ['quote', 'Quote', ''],
   ['link', 'Link', '⌘K'],
-  ['plain', 'Rich / plain text', ''],
+  ['plain', 'Switch between rich and plain text', ''],
   ['cc', 'Cc', ''],
   ['bcc', 'Bcc', ''],
   ['subject', 'Edit subject', '']
@@ -872,8 +872,8 @@ export function deliveryCommands(
   return (
     [
       ['undo', 'Undo', 'delayed'],
-      ['check', 'Check mail', 'uncertain'],
-      ['retry', 'Retry…', 'uncertain'],
+      ['check', 'Check again', 'uncertain'],
+      ['retry', 'Send again…', 'uncertain'],
       ['returnDraft', 'Return to draft', 'failed']
     ] as const
   ).map(([id, label, state]) => ({
@@ -909,10 +909,10 @@ export function scheduleCommands(
   return (
     [
       ['open', 'Open'],
-      ['edit', 'Edit timer'],
+      ['edit', 'Change time'],
       ['resume', 'Resume now'],
       ['editDraft', 'Edit draft'],
-      ['cancel', context.state === 'returned' ? 'Remove' : 'Cancel timer']
+      ['cancel', context.state === 'returned' ? 'Remove' : 'Cancel']
     ] as const
   ).map(([id, label]) => ({
     id,

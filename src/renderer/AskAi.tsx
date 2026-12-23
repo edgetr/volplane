@@ -3,15 +3,9 @@ import type { AiChatItem, AiChatView, AskView } from '../shared/ai'
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
-  ClockIcon,
   CloseIcon,
   ComposeIcon,
-  EnvelopeOpenIcon,
-  EyeIcon,
   HistoryIcon,
-  PaperclipIcon,
-  QuestionIcon,
-  SparkleIcon,
   TrashIcon
 } from './icons'
 import { errorMessage, IconButton, Kbd, shortDate } from './ui'
@@ -40,16 +34,16 @@ import {
 // What an empty chat offers, as quiet chips: questions about the open conversation, then about
 // the mail. A click asks one like a typed question.
 const CONVERSATION_PROMPTS = [
-  [SparkleIcon, 'Summarize this', 'Summarize this conversation'],
-  [ComposeIcon, 'Draft a reply', 'Draft a reply to this'],
-  [QuestionIcon, 'What do they need from me?', 'What do they need from me here?'],
-  [ClockIcon, 'Remind me if no reply', "Remind me in 3 days if there's no reply"]
+  ['Summarize this', 'Summarize this conversation'],
+  ['Draft a reply', 'Draft a reply to this'],
+  ['What do they need from me?', 'What do they need from me here?'],
+  ['Remind me if no reply', "Remind me in 3 days if there's no reply"]
 ] as const
 const MAIL_PROMPTS = [
-  [EnvelopeOpenIcon, 'Catch me up', 'Catch me up on my unread mail'],
-  [EyeIcon, 'What needs my attention', 'What needs my attention today?'],
-  [HistoryIcon, "Reply to what's waiting", 'Which conversations are waiting on my reply?'],
-  [PaperclipIcon, 'Find attachments', 'Find files people sent me this week']
+  ['Catch me up', 'Catch me up on my unread mail'],
+  ['What needs my attention?', 'What needs my attention today?'],
+  ["Reply to what's waiting", 'Which conversations are waiting on my reply?'],
+  ['Find attachments', 'Find files people sent me this week']
 ] as const
 type Prompt = (typeof CONVERSATION_PROMPTS)[number] | (typeof MAIL_PROMPTS)[number]
 
@@ -65,12 +59,10 @@ function settleEntrances(panel: HTMLElement | null) {
 }
 
 function AskStart({
-  name,
   conversation,
   disabled,
   onAsk
 }: {
-  name: string
   conversation: boolean
   disabled: boolean
   onAsk: (question: string) => void
@@ -83,10 +75,9 @@ function AskStart({
   let order = 0
   return (
     <div className="ask-start">
-      <h3>{name ? `Hi ${name}` : 'Hi'}</h3>
       {groups.map(([label, prompts]) => (
         <div key={label} className="ask-prompts" role="group" aria-label={label}>
-          {prompts.map(([Icon, title, question]) => (
+          {prompts.map(([title, question]) => (
             <button
               key={title}
               type="button"
@@ -95,7 +86,6 @@ function AskStart({
               disabled={disabled}
               onClick={() => onAsk(question)}
             >
-              <Icon size={14} />
               {title}
             </button>
           ))}
@@ -118,8 +108,7 @@ export function AskAi({
   onRestoreFocus,
   onActed,
   request = null,
-  sheet = false,
-  name = ''
+  sheet = false
 }: {
   open: boolean
   onClose: () => void
@@ -141,8 +130,6 @@ export function AskAi({
   request?: { key: number; accountId: string; chat: string; question?: string } | null
   // Too little room to dock beside the mail: a sheet over the reader from the right instead.
   sheet?: boolean
-  // The user's first name, for the empty chat's greeting.
-  name?: string
 }) {
   // Opening and closing are one state machine. `open` is where the panel is heading; it is
   // mounted (`present`) from the moment it opens until its closing transition ends. Opening
@@ -596,10 +583,7 @@ export function AskAi({
           </>
         ) : (
           <>
-            <span className="ask-title">
-              <SparkleIcon size={14} />
-              Ask AI
-            </span>
+            <span className="ask-title">Ask AI</span>
             <IconButton label="Chat history" disabled={!accountId} onClick={() => void showHistory()}>
               <HistoryIcon size={15} />
             </IconButton>
@@ -684,7 +668,6 @@ export function AskAi({
               {gate}
               {empty && !keying && ready && (
                 <AskStart
-                  name={name}
                   conversation={!!threadId}
                   disabled={!accountId || !chat.idle}
                   onAsk={(question) => {

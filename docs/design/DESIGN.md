@@ -6,15 +6,15 @@ Decided 2026-10-17 by the owner. Edgetr is a design-first studio in Istanbul, T�
 
 Every surface is quiet. The one memorable thing on a page is the product itself, working. Spend boldness in one place and keep the rest plain.
 
-**Volplane app: simple first (owner, 2026-10-30).** Volplane should feel like a mail app made for someone with ADHD: a screen shows only what needs the user's attention or action, and everything else waits one level down (a menu, Advanced, a hover). No status the user didn't ask for (a read needs no toast), no setting shown that most people never change, no two-step detour where one click in place would do. When unsure, hide it. But everything the user does answers at once: a control whose work takes time shows that it is working (the AI sparkle pulses, a spinner turns, a bar fills) until the result appears where the user is looking, so nothing ever seems frozen.
+**Volplane app: simple first (owner, 2026-10-30).** Volplane should feel like a mail app made for someone with ADHD: a screen shows only what needs the user's attention or action, and everything else waits one level down (a menu, Advanced, a hover). No status the user didn't ask for (a read needs no toast), no setting shown that most people never change, no two-step detour where one click in place would do. When unsure, hide it. But everything the user does answers at once: a control whose work takes time shows that it is working (a spinner turns, a bar fills) until the result appears where the user is looking, so nothing ever seems frozen.
 
 Each product owns a **paper** (the background family) and an **instrument** (the typeface), and one **signature** element that carries its character.
 
 | | Volplane | FitLink | Edgetr studio |
 | --- | --- | --- | --- |
 | Paper | cool | warm | neutral |
-| Instrument | Funnel Display + Funnel Sans (site); system UI font, SF Pro (app) | editorial serif stack | Geist (statements and text) + Geist Mono (labels) |
-| Signature | the keycap in the app; on volplane.me, one short inbox frame | the week (plan cards, day marks) | the fold engraving, and specimens of its products |
+| Instrument | Funnel Display + Funnel Sans, with Georgia italic for one phrase of a headline (site); system UI font, SF Pro (app) | editorial serif stack | Geist (statements and text) + Geist Mono (labels) |
+| Signature | the keycap in the app; on volplane.me, the paper plane and the inbox demo | the week (plan cards, day marks) | the fold engraving, and specimens of its products |
 | Accent | indigo | its own | none; the products bring colour |
 | Buttons | 12px radius | dark pills | pills |
 
@@ -84,7 +84,7 @@ The app has one drawing, the icon's paper envelope, and it appears twice. On the
 
 ## Selection and focus (Volplane app)
 
-The selected row is a rounded inset highlight: tint background, 8px radius, a 1px ring of the stronger tint, inset 8px from the list edge. Never use a coloured side bar. Keyboard focus adds a 2px focus ring (`#6F61E6`, light and dark). Checked (multi-select) rows use the check tint. Selection stays stable during sync. The marketing frame may show one row in that same highlight. That frame is not a mail client.
+The selected row is a rounded inset highlight: tint background, 8px radius, a 1px ring of the stronger tint, inset 8px from the list edge. Never use a coloured side bar. Keyboard focus adds a 2px focus ring (`#6F61E6`, light and dark). Checked (multi-select) rows use the check tint. Selection stays stable during sync. The website’s inbox demo uses the tint without the ring.
 
 ## Type scale
 
@@ -112,11 +112,25 @@ The owner likes motion (2026-10-17: "transitions, hover, cute and cozy things"),
 - Animate only transform and opacity; no layout shift. The one exception is Ask AI's column in the app, which eases its width open and closed while the mail gives way beside it.
 - `prefers-reduced-motion` disables entrances, autoplay and transforms and keeps colour transitions.
 
+## Interface rules (owner, 2026-12-23)
+
+These cover the app and volplane.me, and win over an older rule that disagrees.
+
+**Text.** Delete all text the user can act without, sublabels first. Use words customers understand and one term per thing; no codebase words. Put a helpful but secondary explanation in a tooltip (`Hint` in the app). Show a fact once per page. An input has one label, and only an error goes under it. Copy is plain and literal: no slogans, cute headings or "X, not Y". A button names its exact action. No eyebrow labels, zero-padded numbers or all caps. Never join words with a separator character; use layout.
+
+**Less UI.** Leave out data the user can't act on: counts, timestamps, version numbers, KPI tiles. Use the fewest borders and never nest them. No coloured left border. A badge marks only an exception the user must notice. Colour carries meaning. No glows, gradients, pulsing dots or decorative icons, and never a sparkle for AI: pick the icon of what the button does. Hide a section that doesn't apply, and give an empty state a button only when the user can add what is missing.
+
+**Layout.** A control sits next to what it changes. The main content is above the fold on a 14-inch laptop; check narrow widths. One element dominates a view. Use the available width before wrapping or truncating. Sibling controls are the same size. Nothing shifts, and selection never changes font weight.
+
+**Behaviour.** A row is clickable across its width and shows it before hover. Summary first; a long list stops at a few rows with Show more. One loading state in the shape of the result, never an empty state first. One filled button per view. A dialog never opens over a dialog. A tab or filter is remembered.
+
+**Consistency.** Reuse the component that exists and change every sibling screen with it. A brand is shown by its logo where one exists (`BrandMark` in the app). Monospace is for literal machine text, such as keys, code and paths.
+
 ## Writing
 
 - Sentence case. Plain verbs. Name actions by what the user understands.
 - Status lines are plain sentences. Errors say what happened and what to do.
-- No taglines, eyebrow labels, numbered markers, middle-dot meta strings, trailing arrows on links, reassurance paragraphs, fake calls to action or invented statistics.
+- No taglines, trailing arrows on links, reassurance paragraphs, fake calls to action or invented statistics.
 - An unreleased product is "in development", not "download".
 - The public contact on every site is `founder@edgetr.tech`. Git authorship uses `founder@edgetr.tech` too.
 
@@ -129,36 +143,22 @@ The owner likes motion (2026-10-17: "transitions, hover, cute and cozy things"),
 - Header with wordmark and nav. Footer with wordmark, product links, contact and © line.
 - Every page gets an `og:image` without transparency (link previews fill transparency with white).
 
-### volplane.me (owner, 2026-10-29)
+### volplane.me (owner, 2026-12)
 
-Quiet indigo marketing for `site/` (volplane.me and `/download`). This is the marketing surface. The app keeps its own language above, including the keycap. This replaces the bolder homepage of 2026-10-24 (flight path, keycaps, indigo grain stages) and the shorter note of 2026-10-28.
+`site/` is volplane.me: the home page, `/download`, `/docs` and the legal pages. The app keeps its own language above.
 
-**Principle.** Type, the mail desk, and the real download buttons. Flat indigo is the contrast behind that desk, not a shared Edgetr panel template. Light and dark are the site's own. Sayzen's accent swatches and FitLink's plan cards are not this page.
+**Look.** An illustrated dusk sky with a paper plane (`site/art/glider.webp`, `site/art/dawn.webp`), Funnel Display and Funnel Sans, and Georgia italic for one phrase of each home page headline. Dark by default, with a light mode the visitor switches on (`theme.js`). `flight.css` holds the final colours for both. The illustrations are the only place with a gradient, the shade that keeps the text over them readable.
 
-**What the pages are.**
+**Pages.**
 
-- Funnel Display and Funnel Sans, on the type scale above. Headline letter-spacing stays around −0.03em and never goes to the old −0.055em or −0.07em.
-- Homepage: the headline, a download for this computer (Mac or Windows), then a flat indigo band whose inbox list steps, archives, and undoes while it is on screen. Shortcuts stay plain text and light as that motion runs. Command on Mac, Ctrl on Windows.
-- That frame has no folder rail, search field, command palette, shortcut sheet, or row of keys. The Ask, sort, and send desks beside it are the specimens from the homepage on main (`site/home.js`), playing while on screen.
-- Download: lead with this computer's build. Link the real files, `Volplane.dmg` and `Volplane-Setup.exe`. The first open is written out: Mac builds are signed and notarized with Apple (drag to Applications and open); on Windows, More info, then Run anyway. Linux is in development, not a download.
-- A floating top bar stays at the top of every page, with no shadow under it. It is a compact centered pill: wordmark, Docs, Privacy, the theme switch, and Download. It does not link to a section on the same page.
-- Docs (owner, 2026-11-25): `/docs` and `/docs/*`, modeled on Sayzen's structure in Volplane's own look. An overview with a card per page, then one page per area, each with a side list of pages (the current one in the selection tint, never a side bar), a Previous and Next link at the end, and Docs in the top bar and footer. Keys are flat chips, not keycaps; shortcut tables give the Mac and Windows key side by side. The text documents only shipped behaviour.
-- Homepage sections are a fixed rail of dots along the side. One dot per section, and the dot for the section in view is marked. That mark is not a scroll-driven animation.
-- Sections ease in as they arrive. That entrance is not tied to scroll position. `prefers-reduced-motion` leaves everything at rest.
-- FAQ rows sit between horizontal rules. A plus at the end of the question turns a quarter turn into a cross when the row is open. Answers open over 280ms and close over 180ms, height and opacity together, with cubic-bezier(0.2, 0, 0, 1), and the answer settles in from 6px above and a light blur. Reduced motion opens and closes them at once.
-- Still not used: numbered or eyebrow labels, and scroll-linked motion. The section rail's current dot is the exception, and it only marks which section is in view.
+- **Top bar**, on every page: wordmark, Demo, Guides, Privacy, the GitHub mark, site search (`⌘K`, `Ctrl K` on Windows), the theme switch and Download. Download is outlined on the home page, whose own download button is the filled one, and absent on the download page. Site search lists every page by name and nothing else.
+- **Home:** the headline, the download for this computer and Try the demo; the inbox demo; Ask AI, splits and undo send as one tabbed demo; privacy; both downloads. The keys are taught on the demo itself, so no section lists them again.
+- **Inbox demo:** tabs, rows, and one bar with the four keys it answers to (J K, E, R, Z) as buttons. No window dots, icon rail, sync state, position or counts. A line beside the keys says what the last key did.
+- **Download:** this computer's build first, then the other one, then links to the guides. `Volplane.dmg` and `Volplane-Setup.exe` are the real files. Linux is mentioned only to a Linux visitor.
+- **Guides** (`/docs`): the index is the grouped list of guides with Getting started first. Each guide has the list at its side (one All guides link on a phone), and Previous and Next at the end. Shortcut tables give the Mac and Windows key side by side. The text covers only what ships, in the app's own labels: a label renamed in the app is renamed here in the same change.
+- Frames are flat: a demo sits straight on the page or the illustration, with no frame inside a frame.
 
-**Banned on the marketing site.** Do not put these back:
-
-- A fake full Gmail client, or any of its chrome: folder rail, search field, command palette, shortcut sheet, ten-key bar.
-- Keycap chips as decoration in copy, feature lists, or the nav. The one exception is the homepage shortcut list, where the keys are keycaps. The app still uses the keycap.
-- A flight-path engraving or keyboard diagram.
-- Grain as a required stage, gradient indigo, or a purple tint stacked on it.
-- Citation marks, split counts, and Send / Edit / Undo as decoration in marketing copy. They belong only inside the Ask, sort, and send desks restored from main.
-- A giant wordmark with crushed tracking.
-- Install theater on the download page: drag-to-Applications scenes, fake macOS alerts, glowing icon trails, sheen, halo, or shimmer.
-
-**What fills the colour.** Body copy is about 52 characters wide, and the gap between sections is larger than the gap inside them. Indigo panels are solid `#5A4BD6` with no gradient or grain, and they are not empty: one holds the moving inbox, the next holds the Ask, sort, and send desks. Those motions are the ones from main, not a new illustration, and not the Superhuman screens linked from `docs/design/references/`. The download page's indigo is only the lead (`Volplane.dmg`, `Volplane-Setup.exe`, the version line). It fades in. The install steps stay written on the paper. Do not replace this desk with the flat-panel layout used on the other Edgetr sites, and do not bring back keycaps, the flight engraving, grain, or the drag-to-Applications scenes.
+**Not used:** eyebrow or numbered labels, scroll-linked motion, install scenes, fake alerts, grain, glows and invented numbers.
 
 The shared website rules above (static files, self-hosted fonts, CSP, a header and footer, an `og:image`) still apply.
 

@@ -64,17 +64,16 @@ it('Settings → Account has no AI switch: an entered key is for every account',
 it('lists every account in place and marks the current one; its rows are not a way to switch', async () => {
   Object.defineProperty(window, 'volplane', { configurable: true, value: {} })
   const onSwitch = vi.fn(async () => {})
-  const props = settingsProps({ onSwitch, state: 'Synced 9:41 AM' })
+  const props = settingsProps({ onSwitch, state: 'Read-only access' })
   const view = render(<AccountsSettings {...props} />)
   expect(screen.queryByRole('dialog')).toBeNull()
   const [work, personal] = [...view.container.querySelectorAll<HTMLElement>('.account-identity')]
   expect(work!.tagName).toBe('DIV')
   expect(work!.getAttribute('aria-current')).toBe('true')
   expect(personal!.getAttribute('aria-current')).toBeNull()
-  // The unread count is its own line; how the account last synced is its own chip.
-  expect(work!.textContent).toBe('Workowner@work.invalid4 unread')
-  expect(screen.getAllByText('Current')).toHaveLength(1)
-  expect(screen.getByText('Synced 9:41 AM').classList.contains('chip')).toBe(true)
+  // Its name and address, nothing to read past; only what is off gets a chip.
+  expect(work!.textContent).toBe('Workowner@work.invalid')
+  expect(screen.getByText('Read-only access').classList.contains('chip')).toBe(true)
   fireEvent.click(personal!)
   expect(onSwitch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
@@ -112,15 +111,15 @@ it('each row has a More menu with Edit label and Remove, and no always-visible R
   expect(props.onAdd).toHaveBeenCalledWith('work')
 })
 
-it('the unread count has grouped digits and the connection state is its own chip, never joined', () => {
+it('the connection state is its own chip, never joined to the address', () => {
   Object.defineProperty(window, 'volplane', { configurable: true, value: {} })
   const view: AccountsView = {
     ...accounts,
-    accounts: [{ ...accounts.accounts[0]!, unread: 13476, connection: 'disconnected' }, accounts.accounts[1]!]
+    accounts: [{ ...accounts.accounts[0]!, connection: 'disconnected' }, accounts.accounts[1]!]
   }
   const container = render(<AccountsSettings {...settingsProps({ accounts: view, state: 'Not connected' })} />).container
   const [work, personal] = [...container.querySelectorAll<HTMLElement>('.account-identity')]
-  expect(work!.textContent).toBe(`Workowner@work.invalid${(13476).toLocaleString()} unread`)
+  expect(work!.textContent).toBe('Workowner@work.invalid')
   expect(personal!.textContent).toBe('Personalowner@personal.invalid')
   expect(screen.getByText('Not connected').classList.contains('chip')).toBe(true)
   expect(container.textContent).not.toContain('·')
@@ -171,7 +170,7 @@ it('Remove says what only this computer holds and would be lost, and waits while
   expect(screen.queryByRole('group', { name: /^Remove/ })).toBeNull()
   accountRemoval.mockResolvedValueOnce({ sending: false, scheduled: 0, outbox: 1, drafts: 0, clean: true })
   choose('Personal', 'Remove')
-  expect((await screen.findByRole('group', { name: 'Remove owner@personal.invalid' })).textContent).toContain('1 send in the Outbox and an unfinished Clean start will be lost.')
+  expect((await screen.findByRole('group', { name: 'Remove owner@personal.invalid' })).textContent).toContain('1 send in the Outbox and an unfinished archive run will be lost.')
 })
 
 it('the window decides what follows a removal when it provides onRemove', async () => {

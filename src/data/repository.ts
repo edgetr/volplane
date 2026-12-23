@@ -1495,10 +1495,10 @@ export class MailRepository {
   saveSchedule(value: Schedule, expectedGeneration?: number) {
     return this.db.transaction(() => {
       const current = this.schedule(value.accountId, value.id)
-      if (expectedGeneration !== undefined && current?.generation !== expectedGeneration) throw new Error('This timer changed. Reopen it and try again.')
+      if (expectedGeneration !== undefined && current?.generation !== expectedGeneration) throw new Error('This scheduled time changed. Reopen it and try again.')
       const parsed = Schedule.parse(value)
       if (parsed.kind === 'send' && parsed.draftId && ['pending', 'someday', 'checking', 'queued', 'overdue', 'changed'].includes(parsed.state)) {
-        if (this.schedules(parsed.accountId).some((other) => other.id !== parsed.id && other.draftId === parsed.draftId && ['pending', 'someday', 'checking', 'queued', 'overdue', 'changed'].includes(other.state))) throw new Error('This draft already has a timer. Edit the existing timer.')
+        if (this.schedules(parsed.accountId).some((other) => other.id !== parsed.id && other.draftId === parsed.draftId && ['pending', 'someday', 'checking', 'queued', 'overdue', 'changed'].includes(other.state))) throw new Error('This draft is already scheduled. Change its time instead.')
       }
       this.db.prepare('INSERT INTO schedules(account_id,id,data) VALUES(?,?,?) ON CONFLICT(account_id,id) DO UPDATE SET data=excluded.data').run(parsed.accountId, parsed.id, JSON.stringify(parsed))
       return parsed
@@ -1892,7 +1892,7 @@ export class MailRepository {
       // The timer is handed over with the first attempt; a deliberate retry of that send has none left to hand over.
       if (operation.scheduleId && previous.attempts === 0) {
         const current = this.schedule(operation.accountId, operation.scheduleId)
-        if (!schedule || !current || current.generation !== operation.scheduleGeneration || current.state !== 'queued' || current.sendId !== operation.id || current.handoffAt !== null || JSON.stringify(current.finalCheck) !== JSON.stringify(schedule.finalCheck)) throw new Error('Timer changed before submission.')
+        if (!schedule || !current || current.generation !== operation.scheduleGeneration || current.state !== 'queued' || current.sendId !== operation.id || current.handoffAt !== null || JSON.stringify(current.finalCheck) !== JSON.stringify(schedule.finalCheck)) throw new Error('The scheduled time changed before sending.')
         this.saveSchedule(schedule)
       }
       this.saveSend(operation)
@@ -1965,7 +1965,7 @@ export class MailRepository {
         throw new Error('Draft changed. Review it before sending.')
       if (operation.scheduleId) {
         const schedule = this.schedule(operation.accountId, operation.scheduleId)
-        if (!schedule || schedule.generation !== operation.scheduleGeneration || schedule.state !== 'checking' || schedule.sendId || schedule.draftId !== draft.id || schedule.draftRevision !== draft.revision) throw new Error('Scheduled send changed. Review its timer.')
+        if (!schedule || schedule.generation !== operation.scheduleGeneration || schedule.state !== 'checking' || schedule.sendId || schedule.draftId !== draft.id || schedule.draftRevision !== draft.revision) throw new Error('The scheduled send changed. Review it in Scheduled.')
         schedule.sendId = operation.id
         schedule.state = 'queued'
         schedule.updatedAt = Date.now()
@@ -2075,11 +2075,11 @@ export class MailRepository {
         for (const item of operation.items) {
           if (item.state === 'submitting') {
             item.state = 'uncertain'
-            item.error = 'Action interrupted. Reconcile before retrying.'
+            item.error = 'Action interrupted. Check again before retrying.'
             item.undoable = false
           } else if (item.state === 'queued') {
             item.state = 'failed'
-            item.error = 'Action interrupted before this message was submitted.'
+            item.error = 'Action interrupted before it reached this message.'
           }
         }
         operation.state = operation.items.some((item) => item.state === 'uncertain')

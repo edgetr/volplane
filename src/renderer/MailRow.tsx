@@ -11,7 +11,7 @@ import {
   BellIcon,
   CheckIcon,
   ClockIcon,
-  DraftedIcon,
+  DraftsIcon,
   EnvelopeOpenIcon,
   InboxIcon,
   MailIcon,
@@ -148,7 +148,7 @@ export const MailRow = memo(function MailRow({
           ) : (
             drafted && (
               <span className="row-drafted" title="Reply drafted">
-                <DraftedIcon size={13} />
+                <DraftsIcon size={13} />
               </span>
             )
           )}

@@ -440,13 +440,14 @@ it('Advanced shows learned examples with sorting off and hides the previous acco
     </Dialog.Root>
   )
   const view = render(page('account'))
-  expect(screen.getByRole('switch', { name: /^Auto cleanup/ })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: /^Move read Promotions/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Forget Subject 1' })).toBeTruthy()
   view.rerender(page('other'))
   expect(screen.queryByRole('button', { name: 'Forget Subject 1' })).toBeNull()
-  expect(screen.getByRole('status')).toBeTruthy()
+  // Nothing is shown for the other account until its own examples are read, and nothing without any.
+  expect(screen.queryByRole('region', { name: 'Noise corrections' })).toBeNull()
   await act(async () => held.resolve(workflow(defaultWorkflow())))
-  await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  expect(screen.queryByRole('region', { name: 'Noise corrections' })).toBeNull()
 })
 
 it('does not trust an unowned workflow on initial Settings mount for another account', async () => {

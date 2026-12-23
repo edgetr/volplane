@@ -129,7 +129,7 @@ export function PdfPreview({ resource }: { resource: Request<'previewAttachment'
   }, [pdf])
   return (
     <div className="pdf-preview" ref={container}>
-      {pdf && (
+      {pdf && pdf.numPages > 1 && (
         <div className="pdf-pages" aria-label="PDF pages">
           <button
             className="text-button"
@@ -140,7 +140,7 @@ export function PdfPreview({ resource }: { resource: Request<'previewAttachment'
             Previous page
           </button>
           <span aria-live="polite">
-            {page} / {pdf.numPages}
+            Page {page} of {pdf.numPages}
           </span>
           <button
             className="text-button"

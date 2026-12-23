@@ -70,7 +70,7 @@ export class LocalTimers {
     this.account(accountId)
     const value = this.repo.schedule(accountId, id)
     if (!value || (generation !== undefined && value.generation !== generation))
-      throw new AppError('busy', 'This timer changed. Reopen it and try again.')
+      throw new AppError('busy', 'This scheduled time changed. Reopen it and try again.')
     return value
   }
   // A From that names no address of the account's own counts as a reply, one that names none at
@@ -105,7 +105,7 @@ export class LocalTimers {
       this.account(value.accountId, true)
       if (this.repo.changedSince(value.accountId, [value.threadId], revision)) {
         if (attempt < 2 && !this.stopped) continue
-        throw new AppError('busy', 'Conversation changed while checking. Review the timer.')
+        throw new AppError('busy', 'The conversation changed while checking. Review it in Scheduled.')
       }
       const messageIds = observed.thread.messages
         .filter((message) => !message.labels.includes('DRAFT'))
@@ -127,9 +127,9 @@ export class LocalTimers {
     const aiAuthorization = authorization ? AiMailAuthorization.parse(authorization) : previous?.aiAuthorization
     this.authorize(input.accountId, aiAuthorization)
     if (previous && !ACTIVE.includes(previous.state) && previous.state !== 'returned')
-      throw new AppError('invalid', 'This timer has finished.')
+      throw new AppError('invalid', 'This has already finished.')
     if (previous?.handoffAt)
-      throw new AppError('invalid', 'Submission started. A sent message cannot be recalled.')
+      throw new AppError('invalid', 'Sending has started. A sent message can’t be recalled.')
     if (input.dueAt !== null && input.dueAt <= Date.now())
       throw new AppError('invalid', 'Choose a future time.')
     if (input.condition === 'no-reply' && !input.threadId)
@@ -144,7 +144,7 @@ export class LocalTimers {
         previous.threadId !== input.threadId ||
         previous.draftId !== input.draftId)
     )
-      throw new AppError('invalid', 'The timer source cannot be changed.')
+      throw new AppError('invalid', 'The conversation or draft can’t be changed.')
     let subject = this.repo.thread(account.id, input.threadId || '')?.messages.at(-1)?.subject || ''
     if (input.kind === 'send') {
       const draft = this.repo.draft(account.id, input.draftId!)
@@ -168,7 +168,7 @@ export class LocalTimers {
               ACTIVE.includes(value.state)
           )
       )
-        throw new AppError('busy', 'Edit the existing timer for this draft.')
+        throw new AppError('busy', 'This draft is already scheduled. Change its time instead.')
       subject = draft.fields.subject
     }
     const now = Date.now()
@@ -199,10 +199,10 @@ export class LocalTimers {
     })
     // Keep the original baseline when editing: rearming cannot erase a reply.
     if (!value.baseline) value.baseline = await this.run((gmail) => this.observe(gmail, value))
-    if (this.stopped) throw new AppError('cancelled', 'Timer creation cancelled.')
+    if (this.stopped) throw new AppError('cancelled', 'Scheduling was cancelled.')
     if (previous) {
       const latest = this.get(account.id, previous.id, previous.generation)
-      if (latest.handoffAt) throw new AppError('busy', 'Submission already started.')
+      if (latest.handoffAt) throw new AppError('busy', 'Sending has already started.')
       this.cancelLinked(latest)
     }
     if (input.kind === 'send') {
@@ -227,14 +227,14 @@ export class LocalTimers {
     if (!send || !['delayed', 'failed', 'cancelled'].includes(send.state) || send.attempts)
       throw new AppError(
         'busy',
-        'Submission may have started. Check Outbox; it cannot be recalled.'
+        'Sending may have started. Check Outbox; a sent message can’t be recalled.'
       )
     if (send.state !== 'cancelled') this.sends.cancel(value.accountId, send.id)
   }
   cancel(accountId: string, id: string, generation: number) {
     const value = this.get(accountId, id, generation)
     if (value.handoffAt || ['sent', 'uncertain'].includes(value.state))
-      throw new AppError('invalid', 'Submission started. Check Outbox; it cannot be recalled.')
+      throw new AppError('invalid', 'Sending has started. Check Outbox; a sent message can’t be recalled.')
     this.cancelLinked(value)
     value.generation++
     value.state = 'cancelled'
@@ -245,12 +245,12 @@ export class LocalTimers {
     const value = this.get(accountId, id, generation)
     this.authorize(accountId, value.aiAuthorization)
     if (!['overdue', 'changed'].includes(value.state) || value.handoffAt)
-      throw new AppError('invalid', 'Edit this timer to choose another time.')
+      throw new AppError('invalid', 'Choose Change time to pick another time.')
     if (
       value.kind === 'send' &&
       this.repo.draft(accountId, value.draftId!).revision !== value.draftRevision
     )
-      throw new AppError('busy', 'Draft changed. Edit the timer to approve its current revision.')
+      throw new AppError('busy', 'The draft changed. Choose Change time to send the current version.')
     this.cancelLinked(value)
     value.generation++
     value.sendId = null
@@ -348,7 +348,7 @@ export class LocalTimers {
         value.state = state
         value.error =
           state === 'overdue'
-            ? 'Not submitted. Review and resume, edit or cancel.'
+            ? 'Not sent. Resume it, change its time or cancel it.'
             : state === 'failed'
               ? send?.state === 'cancelled'
                 ? 'Not sent. The draft is ready to edit.'
@@ -370,7 +370,7 @@ export class LocalTimers {
       }
       if (!draft || draft.state === 'discarded') {
         value.state = 'cancelled'
-        value.error = 'Draft discarded. Timer cancelled.'
+        value.error = 'Draft discarded. Not scheduled any more.'
         this.save(value)
         return
       }
@@ -381,14 +381,14 @@ export class LocalTimers {
       this.repo.draft(accountId, value.draftId!).revision !== value.draftRevision
     ) {
       value.state = 'changed'
-      value.error = 'Draft changed. Edit the timer to approve the current revision.'
+      value.error = 'The draft changed. Choose Change time to send the current version.'
       this.save(value)
       return
     }
     const thread = value.threadId && this.repo.thread(accountId, value.threadId)
     if (value.condition === 'no-reply' && thread && this.replyIds(value, thread).length) {
       value.state = 'cancelled'
-      value.error = 'Reply received. Timer cancelled.'
+      value.error = 'Reply received. Not scheduled any more.'
       this.save(value)
     }
   }
@@ -458,7 +458,7 @@ export class LocalTimers {
       current.finalCheck = observed
       if (current.condition === 'no-reply' && observed.replyIds.length) {
         current.state = 'cancelled'
-        current.error = 'Reply received. Timer cancelled.'
+        current.error = 'Reply received. Not scheduled any more.'
         this.save(current)
         return
       }
@@ -471,7 +471,7 @@ export class LocalTimers {
       this.save(current)
       const draft = this.repo.draft(current.accountId, current.draftId!)
       if (draft.revision !== current.draftRevision)
-        throw new AppError('busy', 'Draft changed. Edit the timer to approve its current revision.')
+        throw new AppError('busy', 'The draft changed. Choose Change time to send the current version.')
       await this.sends.queue(
         {
           accountId: current.accountId,
@@ -518,7 +518,7 @@ export class LocalTimers {
       latest.state = 'cancelled'
       latest.error = 'Reply received. Scheduled send cancelled.'
       this.save(latest)
-      throw new AppError('cancelled', 'Reply received before submission.')
+      throw new AppError('cancelled', 'A reply arrived before sending.')
     }
     this.save(latest)
   }
@@ -544,7 +544,7 @@ export class LocalTimers {
     )
       throw new AppError(
         'cancelled',
-        'Timer or draft changed before submission. Review it in Scheduled.'
+        'The time or draft changed before sending. Review it in Scheduled.'
       )
     value.handoffAt = Date.now()
     return value

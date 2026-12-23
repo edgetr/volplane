@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Keyboard shortcuts — Volplane docs</title>
-  <meta name="description" content="Complete Volplane keyboard shortcut reference for Mac and Windows, plus zoom keys, sequences and command palette actions.">
+  <title>Volplane guides: Keyboard shortcuts</title>
+  <meta name="description" content="Every Volplane keyboard shortcut for Mac and Windows.">
   <link rel="canonical" href="https://volplane.me/docs/shortcuts">
-  <meta property="og:title" content="Keyboard shortcuts — Volplane docs">
-  <meta property="og:description" content="Complete Volplane keyboard shortcut reference for Mac and Windows, plus zoom keys, sequences and command palette actions.">
+  <meta property="og:title" content="Volplane guides: Keyboard shortcuts">
+  <meta property="og:description" content="Every Volplane keyboard shortcut for Mac and Windows.">
   <meta property="og:url" content="https://volplane.me/docs/shortcuts">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://volplane.me/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Volplane: Gmail at typing speed.">
+  <meta property="og:image:alt" content="Volplane: Gmail by keyboard.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="48x48">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -27,15 +27,14 @@
   <header class="nav">
     <a class="nav-brand" href="../index.html" aria-label="Volplane"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
     <nav class="nav-links" aria-label="Volplane">
-      <a href="../index.html#inbox">Inbox</a>
+      <a href="../index.html#inbox">Demo</a>
       <a href="../docs.html">Guides</a>
       <a href="../privacy.html">Privacy</a>
-      <a href="https://github.com/edgetr/volplane">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
     <div class="nav-actions">
-      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Jump to a page or action" aria-haspopup="dialog" aria-expanded="false">
+      <a class="nav-github" href="https://github.com/edgetr/volplane" aria-label="Volplane on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <button type="button" class="nav-cmd" id="cmd-trigger" aria-label="Search the site" aria-haspopup="dialog" aria-expanded="false">
         <svg class="cmd-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
-        <span class="cmd-label">Jump</span>
         <kbd class="cmd-key" aria-hidden="true"><span class="os-mac">⌘K</span><span class="os-win">Ctrl K</span></kbd>
       </button>
       <button type="button" class="nav-theme" id="theme" aria-label="Switch between light and dark">
@@ -47,9 +46,9 @@
   </header>
   <div class="wrap">
     <div class="docs">
-      <nav class="docs-side" aria-label="Docs">
+      <nav class="docs-side" aria-label="Guides">
         <h4>Start</h4>
-        <a href="../docs.html">Overview</a>
+        <a href="../docs.html">All guides</a>
         <a href="../docs/getting-started.html">Getting started</a>
         <h4>Mail</h4>
         <a href="../docs/inbox.html">Inbox and triage</a>
@@ -71,31 +70,13 @@
       </nav>
       <main class="docs-page">
         <h1>Keyboard shortcuts</h1>
-        <p class="intro">Press ? anywhere outside a text field to open the Keyboard shortcuts sheet inside Volplane. On Mac you can also open it from Help › Keyboard shortcuts, and on both platforms from the navigation footer.</p>
+        <p class="intro">Press <kbd>?</kbd> in Volplane to see the shortcuts for what is on screen.</p>
         <h2 id="how-keys-work">How keys work</h2>
         <ul>
-          <li><strong>Typing guard:</strong> single-letter mail shortcuts never fire while you are typing in a field or using an input method (IME). While typing, only <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>), <kbd>⌘,</kbd> (<kbd>Ctrl+,</kbd>) and <kbd>⌘J</kbd> (<kbd>Ctrl+J</kbd>) stay active.</li>
+          <li><strong>While you type:</strong> single-letter shortcuts are off. Only <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>), <kbd>⌘,</kbd> (<kbd>Ctrl+,</kbd>) and <kbd>⌘J</kbd> (<kbd>Ctrl+J</kbd>) work.</li>
           <li><strong>Keyboard layouts:</strong> letters and symbols match the character your layout produces, so <kbd>#</kbd> and <kbd>!</kbd> work even where they require Shift or AltGr. On Windows, <kbd>Ctrl+Alt</kbd> is treated as AltGr and never triggers a <kbd>⌘</kbd> command.</li>
-          <li><strong>Sequences:</strong> two-key navigation shortcuts start with <kbd>G</kbd> followed by the second letter within 1 second (written <kbd>G</kbd> then <kbd>I</kbd>).</li>
-          <li><strong>Context-aware sheet:</strong> the in-app sheet reflects what is on screen—for example, while reading, <kbd>J</kbd> and <kbd>K</kbd> move between conversations while arrow keys scroll, and Back to inbox reads Back to list side by side or Back to results in search.</li>
+          <li><strong>Two-key shortcuts:</strong> press <kbd>G</kbd>, then the second letter within 1 second.</li>
         </ul>
-
-        <h2 id="mac-win-keys">Mac keys on Windows</h2>
-        <p>On Windows, modifier chords are ordered Ctrl, Win, Alt, Shift (for example <kbd>⇧⌘M</kbd> becomes <kbd>Ctrl+Shift+M</kbd>).</p>
-        <table>
-          <thead>
-            <tr><th>Mac</th><th>Windows</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><kbd>⌘</kbd></td><td><kbd>Ctrl</kbd></td></tr>
-            <tr><td><kbd>⇧</kbd></td><td><kbd>Shift</kbd></td></tr>
-            <tr><td><kbd>⌥</kbd></td><td><kbd>Alt</kbd></td></tr>
-            <tr><td><kbd>↵</kbd></td><td><kbd>Enter</kbd></td></tr>
-            <tr><td><kbd>⌫</kbd></td><td><kbd>Backspace</kbd></td></tr>
-            <tr><td><kbd>⌦</kbd></td><td><kbd>Delete</kbd></td></tr>
-            <tr><td><kbd>⎋</kbd></td><td><kbd>Esc</kbd></td></tr>
-          </tbody>
-        </table>
 
         <h2 id="move">Move</h2>
         <table>
@@ -103,15 +84,15 @@
             <tr><th>Action</th><th>Mac</th><th>Windows</th></tr>
           </thead>
           <tbody>
-            <tr><td>Next conversation</td><td><kbd>J</kbd> / <kbd>↓</kbd></td><td><kbd>J</kbd> / <kbd>↓</kbd></td></tr>
-            <tr><td>Previous conversation</td><td><kbd>K</kbd> / <kbd>↑</kbd></td><td><kbd>K</kbd> / <kbd>↑</kbd></td></tr>
-            <tr><td>Open conversation</td><td><kbd>↵</kbd> / <kbd>→</kbd></td><td><kbd>Enter</kbd> / <kbd>→</kbd></td></tr>
-            <tr><td>Back to inbox</td><td><kbd>Esc</kbd> / <kbd>←</kbd></td><td><kbd>Esc</kbd> / <kbd>←</kbd></td></tr>
+            <tr><td>Next conversation</td><td><kbd>J</kbd> or <kbd>↓</kbd></td><td><kbd>J</kbd> or <kbd>↓</kbd></td></tr>
+            <tr><td>Previous conversation</td><td><kbd>K</kbd> or <kbd>↑</kbd></td><td><kbd>K</kbd> or <kbd>↑</kbd></td></tr>
+            <tr><td>Open conversation</td><td><kbd>↵</kbd> or <kbd>→</kbd></td><td><kbd>Enter</kbd> or <kbd>→</kbd></td></tr>
+            <tr><td>Back to inbox</td><td><kbd>Esc</kbd> or <kbd>←</kbd></td><td><kbd>Esc</kbd> or <kbd>←</kbd></td></tr>
             <tr><td>Next tab</td><td><kbd>Tab</kbd></td><td><kbd>Tab</kbd></td></tr>
             <tr><td>Previous tab</td><td><kbd>⇧Tab</kbd></td><td><kbd>Shift+Tab</kbd></td></tr>
             <tr><td>Select conversation</td><td><kbd>X</kbd></td><td><kbd>X</kbd></td></tr>
-            <tr><td>Extend selection down</td><td><kbd>⇧J</kbd> / <kbd>⇧↓</kbd></td><td><kbd>Shift+J</kbd> / <kbd>Shift+↓</kbd></td></tr>
-            <tr><td>Extend selection up</td><td><kbd>⇧K</kbd> / <kbd>⇧↑</kbd></td><td><kbd>Shift+K</kbd> / <kbd>Shift+↑</kbd></td></tr>
+            <tr><td>Extend selection down</td><td><kbd>⇧J</kbd> or <kbd>⇧↓</kbd></td><td><kbd>Shift+J</kbd> or <kbd>Shift+↓</kbd></td></tr>
+            <tr><td>Extend selection up</td><td><kbd>⇧K</kbd> or <kbd>⇧↑</kbd></td><td><kbd>Shift+K</kbd> or <kbd>Shift+↑</kbd></td></tr>
             <tr><td>Select all</td><td><kbd>⌘A</kbd></td><td><kbd>Ctrl+A</kbd></td></tr>
             <tr><td>Clear selection</td><td><kbd>Esc</kbd></td><td><kbd>Esc</kbd></td></tr>
           </tbody>
@@ -127,8 +108,8 @@
             <tr><td>Mark done</td><td><kbd>E</kbd></td><td><kbd>E</kbd></td></tr>
             <tr><td>Move to Inbox</td><td><kbd>E</kbd></td><td><kbd>E</kbd></td></tr>
             <tr><td>Undo</td><td><kbd>Z</kbd></td><td><kbd>Z</kbd></td></tr>
-            <tr><td>Mark read / unread</td><td><kbd>U</kbd></td><td><kbd>U</kbd></td></tr>
-            <tr><td>Star / unstar</td><td><kbd>S</kbd></td><td><kbd>S</kbd></td></tr>
+            <tr><td>Mark read or unread</td><td><kbd>U</kbd></td><td><kbd>U</kbd></td></tr>
+            <tr><td>Star or unstar</td><td><kbd>S</kbd></td><td><kbd>S</kbd></td></tr>
             <tr><td>Remind me</td><td><kbd>H</kbd></td><td><kbd>H</kbd></td></tr>
             <tr><td>Labels</td><td><kbd>L</kbd></td><td><kbd>L</kbd></td></tr>
             <tr><td>Move to label</td><td><kbd>V</kbd></td><td><kbd>V</kbd></td></tr>
@@ -146,14 +127,14 @@
           <tbody>
             <tr><td>New message</td><td><kbd>C</kbd></td><td><kbd>C</kbd></td></tr>
             <tr><td>Reply</td><td><kbd>R</kbd></td><td><kbd>R</kbd></td></tr>
-            <tr><td>Reply all</td><td><kbd>↵</kbd> / <kbd>⇧R</kbd></td><td><kbd>Enter</kbd> / <kbd>Shift+R</kbd></td></tr>
+            <tr><td>Reply all</td><td><kbd>↵</kbd> or <kbd>⇧R</kbd></td><td><kbd>Enter</kbd> or <kbd>Shift+R</kbd></td></tr>
             <tr><td>Forward</td><td><kbd>F</kbd></td><td><kbd>F</kbd></td></tr>
-            <tr><td>Send (composer open)</td><td><kbd>⌘↵</kbd></td><td><kbd>Ctrl+Enter</kbd></td></tr>
-            <tr><td>Save (composer open)</td><td><kbd>⌘S</kbd></td><td><kbd>Ctrl+S</kbd></td></tr>
-            <tr><td>Close (composer open)</td><td><kbd>Esc</kbd></td><td><kbd>Esc</kbd></td></tr>
-            <tr><td>Bold (composer, rich text)</td><td><kbd>⌘B</kbd></td><td><kbd>Ctrl+B</kbd></td></tr>
-            <tr><td>Italic (composer, rich text)</td><td><kbd>⌘I</kbd></td><td><kbd>Ctrl+I</kbd></td></tr>
-            <tr><td>Link (composer, cursor in body)</td><td><kbd>⌘K</kbd></td><td><kbd>Ctrl+K</kbd></td></tr>
+            <tr><td>Send (while writing)</td><td><kbd>⌘↵</kbd></td><td><kbd>Ctrl+Enter</kbd></td></tr>
+            <tr><td>Save draft (while writing)</td><td><kbd>⌘S</kbd></td><td><kbd>Ctrl+S</kbd></td></tr>
+            <tr><td>Close draft (while writing)</td><td><kbd>Esc</kbd></td><td><kbd>Esc</kbd></td></tr>
+            <tr><td>Bold</td><td><kbd>⌘B</kbd></td><td><kbd>Ctrl+B</kbd></td></tr>
+            <tr><td>Italic</td><td><kbd>⌘I</kbd></td><td><kbd>Ctrl+I</kbd></td></tr>
+            <tr><td>Link</td><td><kbd>⌘K</kbd></td><td><kbd>Ctrl+K</kbd></td></tr>
           </tbody>
         </table>
         <p>Inside a composer’s message body, <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) adds a link; in any other composer field it opens <strong>Find a command</strong>. From a list, Reply all uses <kbd>⇧R</kbd> (<kbd>Shift+R</kbd> on Windows).</p>
@@ -166,8 +147,8 @@
           <tbody>
             <tr><td>Next message</td><td><kbd>N</kbd></td><td><kbd>N</kbd></td></tr>
             <tr><td>Previous message</td><td><kbd>P</kbd></td><td><kbd>P</kbd></td></tr>
-            <tr><td>Expand / collapse message</td><td><kbd>O</kbd></td><td><kbd>O</kbd></td></tr>
-            <tr><td>Expand / collapse all messages</td><td><kbd>⇧O</kbd></td><td><kbd>Shift+O</kbd></td></tr>
+            <tr><td>Expand or collapse message</td><td><kbd>O</kbd></td><td><kbd>O</kbd></td></tr>
+            <tr><td>Expand or collapse all messages</td><td><kbd>⇧O</kbd></td><td><kbd>Shift+O</kbd></td></tr>
             <tr><td>Scroll down</td><td><kbd>↓</kbd></td><td><kbd>↓</kbd></td></tr>
             <tr><td>Scroll up</td><td><kbd>↑</kbd></td><td><kbd>↑</kbd></td></tr>
             <tr><td>Page down</td><td><kbd>Space</kbd></td><td><kbd>Space</kbd></td></tr>
@@ -225,7 +206,7 @@
           </thead>
           <tbody>
             <tr><td>Actual Size (100%)</td><td><kbd>⌘0</kbd></td><td><kbd>Ctrl+0</kbd></td></tr>
-            <tr><td>Zoom In</td><td><kbd>⌘+</kbd> / <kbd>⌘=</kbd></td><td><kbd>Ctrl++</kbd> / <kbd>Ctrl+=</kbd></td></tr>
+            <tr><td>Zoom In</td><td><kbd>⌘+</kbd> or <kbd>⌘=</kbd></td><td><kbd>Ctrl++</kbd> or <kbd>Ctrl+=</kbd></td></tr>
             <tr><td>Zoom Out</td><td><kbd>⌘-</kbd></td><td><kbd>Ctrl+-</kbd></td></tr>
             <tr><td>Select All (Edit menu)</td><td><kbd>⌘A</kbd></td><td><kbd>Ctrl+A</kbd></td></tr>
             <tr><td>Show main window</td><td><kbd>⇧⌘0</kbd></td><td>Tray icon</td></tr>
@@ -233,7 +214,7 @@
         </table>
         <p>Zoom steps through 100%, 125%, 150% and 200% and applies across all Volplane windows.</p>
 
-        <h2 id="dialogs-lists">Dialogs, bars and Escape</h2>
+        <h2 id="dialogs-lists">Menus, dialogs and Escape</h2>
         <ul>
           <li>In dialogs and the left navigation, <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>J</kbd> and <kbd>K</kbd> move between items, <kbd>Home</kbd> and <kbd>End</kbd> jump to the ends and <kbd>↵</kbd> (<kbd>Enter</kbd> on Windows) activates the item.</li>
           <li>In the top bar or an open conversation’s control bar, <kbd>←</kbd> and <kbd>→</kbd> move across controls and <kbd>↓</kbd> returns to the list or thread.</li>
@@ -241,16 +222,16 @@
           <li><kbd>Esc</kbd> closes only the topmost open layer, in this order: menu, dialog, navigation drawer, Ask AI, composer, view.</li>
         </ul>
 
-        <h2 id="palette">Command palette and palette-only commands</h2>
-        <p>Press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open <strong>Find a command</strong>. Before you type, it lists up to 3 recent commands, actions for the current conversation and general commands. Typing filters everything (including unavailable commands below) and offers to search mail for your text.</p>
-        <p>Commands available from the palette without a dedicated key include:</p>
+        <h2 id="palette">Commands without a shortcut</h2>
+        <p>Press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open <strong>Find a command</strong>. You can also type a search and choose <strong>Search mail for “…”</strong>.</p>
+        <p>These commands have no shortcut of their own:</p>
         <ul>
           <li><strong>Views and filters:</strong> Outbox, Scheduled, Spam, All conversations.</li>
-          <li><strong>Conversation and AI:</strong> Summarize, Suggest replies, Save as PDF…, Print…, Move to Split, Move to Important locally, Move to Other locally, Move to Noise, Not Noise, Use automatic sorting.</li>
+          <li><strong>Conversation and AI:</strong> Summarize, Suggest replies, Save as PDF…, Print…, Move to split, Move to Important, Move to Other, Move to Noise, Not Noise, Use automatic sorting.</li>
           <li><strong>Mail and labels:</strong> Mark read, Mark unread, Star, Remove star, Remove from Trash, Remove from Spam, Apply label, Remove label, Create label, Choose another label.</li>
-          <li><strong>Sending and recovery:</strong> Retry failed, Reconcile, Cancel.</li>
-          <li><strong>Composer:</strong> Insert snippet, Save as snippet, Save as signature, Send later, Send &amp; archive, Include original attachments, Save online, Check mail, Attach, Discard, Pop out, Pop in, Quote, Rich / plain text, Cc, Bcc, Edit subject.</li>
-          <li><strong>App:</strong> AI settings, Archive everything before a date…, Show the basics again, Check for Updates…, Restart to Update.</li>
+          <li><strong>Sending and recovery:</strong> Retry failed, Check again, Cancel.</li>
+          <li><strong>Composer:</strong> Insert snippet, Save as snippet, Save as signature, Send later, Send &amp; archive, Include original attachments, Save draft to Gmail, Check for changes in Gmail, Attach files, Discard draft, Open in new window, Return to main window, Quote, Switch between rich and plain text, Cc, Bcc, Edit subject.</li>
+          <li><strong>App:</strong> AI settings, Archive everything before a date…, Show the basics again, Check for updates, Restart to update.</li>
         </ul>
         <nav class="docs-next" aria-label="Previous and next">
           <a href="../docs/ask-ai.html">Previous: Ask AI</a>
@@ -262,25 +243,23 @@
       <div class="foot-grid">
         <div class="foot-brand">
           <a class="brand" href="../index.html"><svg class="paper-logo" viewBox="0 0 48 44" aria-hidden="true"><path d="M1 15 46 2 18 23Z" fill="currentColor"/><path d="M46 2 28 42 19 24Z" fill="currentColor"/><path d="M18 25 21 34 13 38Z" fill="currentColor" opacity=".75"/></svg>Volplane</a>
-          <p>An email app for Gmail. Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
+          <p>Made by <a href="https://edgetr.tech">Edgetr</a> in Istanbul.</p>
         </div>
         <div>
           <h4>Volplane</h4>
           <a href="../download.html">Download</a>
           <a href="../docs.html">Guides</a>
-          <a href="../index.html#keyboard">Keyboard</a>
-          <a href="../index.html#workflows">Workflows</a>
           <a href="../privacy.html">Privacy policy</a>
           <a href="../terms.html">Terms of service</a>
           <a href="https://github.com/edgetr/volplane">Source code</a>
         </div>
         <div>
           <h4>Edgetr</h4>
-          <a href="https://edgetr.tech">Edgetr</a>
           <a href="https://sayzen-app.vercel.app">Sayzen</a>
           <a href="https://fitlink.page">FitLink</a>
           <a href="https://petal.codes">Petal</a>
           <a href="https://farside-six.vercel.app">Farside</a>
+          <a href="https://drop-mac.vercel.app">Drop</a>
         </div>
         <div>
           <h4>Contact</h4>

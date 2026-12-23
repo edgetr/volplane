@@ -221,7 +221,7 @@ it('Choose a date at the end opens Clean start', async () => {
   await user.keyboard('{Escape}')
   await waitFor(() => expect(coach()?.textContent).toContain('Archive everything before a date'))
   await user.click(screen.getByRole('button', { name: 'Choose a date' }))
-  expect(await screen.findByRole('dialog', { name: 'Clean start' })).toBeTruthy()
+  expect(await screen.findByRole('dialog', { name: 'Archive everything before a date' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: 'Archive 12 conversations' })).toBeTruthy()
 })
 

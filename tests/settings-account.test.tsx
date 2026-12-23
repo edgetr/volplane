@@ -95,8 +95,6 @@ it('the Account section manages every account in place, with no dialog of its ow
   show({}, view, perform)
   expect(screen.queryByRole('dialog', { name: 'Accounts' })).toBeNull()
   expect(document.querySelector('.accounts-settings .account-identity[aria-current="true"]')?.textContent).toMatch(/^person@example.invalid/)
-  expect(screen.getByText('Current')).toBeTruthy()
-  expect(screen.getByText('3 unread')).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /^More for / })).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
   // Reconnect is the same Google sign-in the section offers, for the account whose row it is in.
@@ -163,7 +161,7 @@ it('Up and Down select sections, Right enters the page and Left returns unless t
   expect(nav('AI')).toBeTruthy()
 })
 
-it('the update button follows the update: Update downloads it, Restart to Update installs it, Try Again retries', async () => {
+it('the update button follows the update: Update downloads it, Restart to update installs it, Try again retries', async () => {
   const idle: UpdateStatus = {
     current: '0.1.0',
     enabled: true,

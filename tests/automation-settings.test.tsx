@@ -70,7 +70,7 @@ it('Sort my inbox shows on while any sorting is on, and turns all of it off toge
   })
 })
 
-it('the organize line names what Organize now will use; the last run, with its own model and cost, sits in its summary', () => {
+it('the last run’s own model and cost sit in the hints, and its mail in a closed list', () => {
   const run = (provider: 'openrouter' | 'openai', model: string, cost: number | null) => ({
     id: '00000000-0000-4000-8000-000000000001',
     accountId: 'account',
@@ -99,14 +99,10 @@ it('the organize line names what Organize now will use; the last run, with its o
       onChange={() => {}}
     />
   )
-  const { rerender } = render(view({}))
-  // The note under "AI splits" is the provider and model chosen now, never the last run's.
+  render(view({}))
   const row = screen.getByText('AI splits').closest('.setting-row')!
-  expect(row.textContent).toContain('OpenAI GPT-6.1 Terra')
-  expect(row.textContent).not.toContain('openrouter')
-  expect(screen.getByText('Last run: 2 inbox messages, OpenRouter openrouter/free, $0')).toBeTruthy()
-  expect(screen.getByText('OpenRouter openrouter/free, $0.0042')).toBeTruthy()
-  // Without a connected provider there is no note.
-  rerender(view({ connection: 'disconnected', provider: null, selectedModel: null }))
-  expect(screen.getByText('AI splits').closest('.setting-row')!.textContent).toBe('AI splitsOrganize now')
+  expect(row.textContent).toBe('AI splitsOrganize now')
+  expect(screen.getByRole('button', { name: /Last run: OpenRouter openrouter\/free, \$0$/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'OpenRouter openrouter/free, $0.0042' })).toBeTruthy()
+  expect(screen.getAllByText('Mail used (2)').every((summary) => !(summary.parentElement as HTMLDetailsElement).open)).toBe(true)
 })

@@ -319,7 +319,7 @@ it('provider settings verify a pasted key, clear it on success and keep it on re
   expect(field.value).toBe('')
 })
 
-it('provider settings sign in with ChatGPT, then show the account, Using ChatGPT plan and Manage usage by the model', async () => {
+it('provider settings sign in with ChatGPT, then show the account and Manage usage by the model', async () => {
   let finish!: (value: AiStatus) => void
   const signedIn: AiStatus = {
     ...ready,
@@ -348,10 +348,9 @@ it('provider settings sign in with ChatGPT, then show the account, Using ChatGPT
   expect(onChange).toHaveBeenCalledWith(signedIn)
   rerender(<AiProviderSettings status={signedIn} onChange={onChange} />)
   expect(screen.getByText('Signed in as person@example.com')).toBeTruthy()
-  expect(screen.getByText('Using ChatGPT plan')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Continue with ChatGPT' })).toBeNull()
-  // One Manage usage, by the model.
+  // One usage button, by the model.
   expect(screen.getAllByRole('button', { name: 'Manage usage' })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Manage usage' }))
   expect(aiUsage).toHaveBeenCalled()

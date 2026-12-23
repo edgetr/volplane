@@ -104,7 +104,7 @@ export function updateResult(status: UpdateStatus) {
     case 'error':
       return update.message
     case 'idle':
-      return status.checkedAt ? 'Volplane is up to date' : null
+      return status.checkedAt ? 'Up to date' : null
   }
 }
 
@@ -119,23 +119,23 @@ export function updateRun(update: UpdateState, actions: UpdateActions = bridgeAc
   return null
 }
 
-// The button beside the version in Settings: Check for Updates until a check finds an update,
+// The button beside the version in Settings: Check for updates until a check finds an update,
 // then the navigation control's own action. `run` is null while the button is disabled.
 export function updateButton(status: UpdateStatus, actions: UpdateActions = bridgeActions) {
   const update = status.update
   switch (update.state) {
     case 'idle':
       return {
-        label: 'Check for Updates',
+        label: 'Check for updates',
         run: status.checking ? null : actions.check
       }
     case 'available':
     case 'downloading':
       return { label: 'Update', run: updateRun(update, actions) }
     case 'ready':
-      return { label: 'Restart to Update', run: updateRun(update, actions) }
+      return { label: 'Restart to update', run: updateRun(update, actions) }
     case 'error':
-      return { label: 'Try Again', run: status.checking ? null : updateRun(update, actions) }
+      return { label: 'Try again', run: status.checking ? null : updateRun(update, actions) }
   }
 }
 

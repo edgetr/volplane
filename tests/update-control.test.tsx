@@ -77,7 +77,7 @@ it('Escape closes the focused card first and only then reaches the layer below',
   window.removeEventListener('keydown', below)
 })
 
-it('Check for Updates needs an updating build; Restart to Update a downloaded update', () => {
+it('Check for updates needs an updating build; Restart to update a downloaded update', () => {
   const context: CommandContext = {
     connected: true,
     busy: false,

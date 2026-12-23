@@ -439,7 +439,7 @@ it('a reply with writing in it is kept on Escape, and Discard takes it at once w
   // Discard asks nothing: the composer closes and the draft waits out its Undo untouched.
   await state.popIn('written')
   await waitFor(() => expect(body().textContent).toContain('Kept'))
-  await user.click(screen.getByRole('button', { name: 'Discard' }))
+  await user.click(screen.getByRole('button', { name: 'Discard draft' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Composer' })).toBeNull())
   expect(state.discardDraft).not.toHaveBeenCalled()
   // Z brings it back, before any mail action.
