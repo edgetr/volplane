@@ -279,7 +279,7 @@ it('sync removing the selected ID leaves a reachable survivor and actions target
   first.focus()
   state.update()
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /focus-a.*messages/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /focus-a.*1 message\.$/ })).toBeNull()
   )
   const survivor = await screen.findByRole('button', { name: /Selected.*focus-b/ })
   expect(survivor.tabIndex).toBe(0)

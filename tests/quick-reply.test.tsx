@@ -348,7 +348,7 @@ function mount(
 }
 const openThread = async (subject = 'Engine notes', signal?: AbortSignal) => {
   signal?.throwIfAborted()
-  const row = await screen.findByRole('button', { name: new RegExp(`${subject}\\. 1 messages`) })
+  const row = await screen.findByRole('button', { name: new RegExp(`${subject}\\. 1 message\\.$`) })
   signal?.throwIfAborted()
   await userEvent.click(row)
   signal?.throwIfAborted()
@@ -1005,7 +1005,7 @@ it('Escape closes an inline reply while focus is elsewhere in the reader; its sh
 
 it('a mailto link opens a new message with the fields main parsed, starting at Subject', async () => {
   const state = mount()
-  const row = await screen.findByRole('button', { name: /Engine notes\. 1 messages/ })
+  const row = await screen.findByRole('button', { name: /Engine notes\. 1 message\.$/ })
   row.focus()
   await state.compose({
     to: 'ada@example.test',
@@ -1042,7 +1042,7 @@ it('a draft is discarded on close only by the composer it was made for', async (
   const state = mount({ drafts: true })
   const user = userEvent.setup()
   const blank = { ...draft('blank').fields, to: '', subject: '', html: '<p></p>', text: '' }
-  const row = await screen.findByRole('button', { name: /Engine notes\. 1 messages/ })
+  const row = await screen.findByRole('button', { name: /Engine notes\. 1 message\.$/ })
   row.focus()
   // A new message whose only change is its recipient.
   await user.keyboard('c')
@@ -1081,7 +1081,7 @@ it('a draft is discarded on close only by the composer it was made for', async (
 it('focus returns to where a composer was opened from, even when a frame runs before it leaves', async () => {
   const state = mount()
   const user = userEvent.setup()
-  const row = await screen.findByRole('button', { name: /Engine notes\. 1 messages/ })
+  const row = await screen.findByRole('button', { name: /Engine notes\. 1 message\.$/ })
   row.focus()
   await user.keyboard('c')
   await state.resolve('new-message', { mode: 'new', threadId: null })
@@ -1141,7 +1141,7 @@ it('a reply kept as a draft shows in its conversation, and Reply opens it again 
 
 it('a mailto link followed with unsaved text in the composer replaces it only once that text is saved', async () => {
   const state = mount()
-  const row = await screen.findByRole('button', { name: /Engine notes\. 1 messages/ })
+  const row = await screen.findByRole('button', { name: /Engine notes\. 1 message\.$/ })
   row.focus()
   const fields = { to: 'ada@example.test', cc: '', bcc: '', subject: '', text: '' }
   await state.compose(fields)
@@ -1205,7 +1205,7 @@ it('Reply waits for the lookup of a kept reply draft rather than making a second
 })
 
 const rowFor = (subject: string) =>
-  screen.getByRole('button', { name: new RegExp(`${subject}\\. 1 messages`) })
+  screen.getByRole('button', { name: new RegExp(`${subject}\\. 1 message\\.$`) })
 
 // The owner's report: a reply typed while offline, then another conversation clicked, showed a
 // conflict between the typed reply and an empty one in the next conversation. The reply's

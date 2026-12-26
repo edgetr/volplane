@@ -80,7 +80,7 @@ function mount(ids = ['menu-a', 'menu-b', 'menu-c']) {
   }
   return { prepare, bulk, thread, syncWithout }
 }
-const row = (id: string) => screen.getByRole('button', { name: new RegExp(`${id}\\. 1 messages`) })
+const row = (id: string) => screen.getByRole('button', { name: new RegExp(`${id}\\. 1 message\\.$`) })
 
 it('right-click selects the row without opening it and acts on it', async () => {
   const state = mount()
@@ -166,7 +166,7 @@ it('an open menu acts only on checked rows still in the list', async () => {
   await user.keyboard('xjx')
   fireEvent.contextMenu(row('menu-a'), { clientX: 10, clientY: 10 })
   state.syncWithout('menu-b')
-  await waitFor(() => expect(screen.queryByRole('button', { name: /menu-b\. 1 messages/ })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('button', { name: /menu-b\. 1 message\.$/ })).toBeNull())
   expect(screen.getByRole('menu', { name: 'Conversation actions' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: /Remind me/ }).hasAttribute('disabled')).toBe(false)
   await user.click(screen.getByRole('menuitem', { name: /Move to Trash/ }))

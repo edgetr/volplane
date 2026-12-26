@@ -193,7 +193,7 @@ it('j and k move between conversations across date headers', async () => {
   const selected = async (id: string) =>
     (
       await screen.findByRole('button', {
-        name: new RegExp(`^Selected\\. .*\\b${id}\\. 1 messages`)
+        name: new RegExp(`^Selected\\. .*\\b${id}\\. 1 message\\.$`)
       })
     ).dataset.thread
   expect(await selected('today')).toBe('today')
