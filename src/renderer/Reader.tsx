@@ -378,75 +378,72 @@ export function MessageCard({
       data-message={message.id}
       onFocusCapture={onFocus}
     >
-      {open ? (
-        // The header collapses the message from anywhere but its sender and Unsubscribe: the toggle
-        // lies under the header's text, which lets clicks through to it.
-        <div className="message-head">
-          <button
-            className="message-header"
-            aria-expanded={open}
-            aria-controls={`body-${message.id}`}
-            onFocus={onFocus}
-            onClick={onToggle}
-            aria-label={headerLabel}
-          />
-          <span className="message-from">
-            <SenderMark logo={logo} name={sender} size="medium" initial />
-            {senderOwner && address ? (
-              <SenderPopover
-                accountId={accountId}
-                threadId={message.threadId}
-                name={sender}
-                address={address}
-                logo={logo}
-                open={senderOwner.open}
-                onOpenChange={senderOwner.onOpenChange}
-                actions={senderOwner.actions}
-              >
-                <button type="button" className="sender-button" aria-label={`${sender}, ${address}`}>
-                  <strong>{sender}</strong>
-                  {address !== sender && <span>{address}</span>}
-                </button>
-              </SenderPopover>
-            ) : (
-              <span className="sender-name">
-                <strong>{sender}</strong>
-                {address && address !== sender && <span>{address}</span>}
-              </span>
-            )}
-          </span>
-          <span className="message-meta">
-            {onUnsubscribed && (
-              <UnsubscribeButton
-                accountId={accountId}
-                message={message}
-                done={unsubscribed}
-                onDone={() => address && onUnsubscribed(address)}
-                onError={(text) => onError?.(text)}
-              />
-            )}
-            <time dateTime={new Date(message.date).toISOString()}>
-              {mailDate(message.date, true)}
-            </time>
-          </span>
-          {recipients && <span className="message-to">{recipients}</span>}
-        </div>
-      ) : (
+      {/* Keep the same button focused across expansion. When open, the header text lets
+          clicks through to the toggle except on the sender and Unsubscribe. */}
+      <div className={open ? 'message-head' : undefined}>
         <button
           className="message-header"
           aria-expanded={open}
-          aria-controls={`body-${message.id}`}
+          aria-controls={open ? `body-${message.id}` : undefined}
           onFocus={onFocus}
           onClick={onToggle}
           aria-label={headerLabel}
         >
-          <strong className="message-sender">{sender}</strong>
-          <span className="message-preview">{previewText(message.preview || message.text)}</span>
-          <time dateTime={new Date(message.date).toISOString()}>
-            {mailDate(message.date, true)}
-          </time>
+          {!open && (
+            <>
+              <strong className="message-sender">{sender}</strong>
+              <span className="message-preview">{previewText(message.preview || message.text)}</span>
+              <time dateTime={new Date(message.date).toISOString()}>
+                {mailDate(message.date, true)}
+              </time>
+            </>
+          )}
         </button>
-      )}
+        {open && (
+          <>
+            <span className="message-from">
+              <SenderMark logo={logo} name={sender} size="medium" initial />
+              {senderOwner && address ? (
+                <SenderPopover
+                  accountId={accountId}
+                  threadId={message.threadId}
+                  name={sender}
+                  address={address}
+                  logo={logo}
+                  open={senderOwner.open}
+                  onOpenChange={senderOwner.onOpenChange}
+                  actions={senderOwner.actions}
+                >
+                  <button type="button" className="sender-button" aria-label={`${sender}, ${address}`}>
+                    <strong>{sender}</strong>
+                    {address !== sender && <span>{address}</span>}
+                  </button>
+                </SenderPopover>
+              ) : (
+                <span className="sender-name">
+                  <strong>{sender}</strong>
+                  {address && address !== sender && <span>{address}</span>}
+                </span>
+              )}
+            </span>
+            <span className="message-meta">
+              {onUnsubscribed && (
+                <UnsubscribeButton
+                  accountId={accountId}
+                  message={message}
+                  done={unsubscribed}
+                  onDone={() => address && onUnsubscribed(address)}
+                  onError={(text) => onError?.(text)}
+                />
+              )}
+              <time dateTime={new Date(message.date).toISOString()}>
+                {mailDate(message.date, true)}
+              </time>
+            </span>
+            {recipients && <span className="message-to">{recipients}</span>}
+          </>
+        )}
+      </div>
       {open && message.partial ? (
         // Only the list details are downloaded: the snippet shows while the body downloads, which
         // opening the conversation asks for at once.

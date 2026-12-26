@@ -341,6 +341,14 @@
       }
     }
 
+    // The countdown and Undo both disable the same button. Keep the keyboard in
+    // the demo if it was there, without moving someone who has already left.
+    const finishUndo = (chip, text) => {
+      if (document.activeElement === chip) section.querySelector('[data-replay="undo"]').focus()
+      chip.textContent = text
+      chip.disabled = true
+    }
+
     const runUndo = async (panel, { live, final }) => {
       const bar = panel.querySelector('.sending')
       const label = bar?.querySelector('.sending-label')
@@ -372,8 +380,7 @@
       }
       if (!live() || bar.classList.contains('undone')) return
       bar.classList.add('undone')
-      chip.textContent = 'Done'
-      chip.disabled = true
+      finishUndo(chip, 'Done')
       label.textContent = 'Preview complete.'
     }
 
@@ -495,10 +502,7 @@
       if (!bar || !label) return
       if (runToken) runToken.on = false
       bar.classList.add('undone')
-      if (btn instanceof HTMLButtonElement) {
-        btn.textContent = 'Saved'
-        btn.disabled = true
-      }
+      finishUndo(btn, 'Saved')
       label.textContent = 'Not sent. Back in Drafts.'
     })
     section.querySelectorAll('[data-replay]').forEach((btn) => {

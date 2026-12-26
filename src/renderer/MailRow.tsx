@@ -94,6 +94,13 @@ export const MailRow = memo(function MailRow({
 }: Props) {
   const starred = !!row.labels?.includes('STARRED')
   const sender = displaySender(row.from)
+  const description = [
+    accountTitle,
+    starred && 'Starred',
+    row.attachment && 'Has attachments',
+    drafted && 'Reply drafted',
+    dueAt !== undefined && `Reminder: ${dueDate(dueAt, overdue)}`
+  ].filter(Boolean).join('. ')
   const on = () => handlers.current!
   const primary: [MailAction, ReactNode, 'archive' | 'restore' | 'notSpam' | 'moveToInbox'] =
     view === 'TRASH'
@@ -124,7 +131,8 @@ export const MailRow = memo(function MailRow({
         className={`mail-row ${row.unread ? 'unread' : ''} ${selected ? 'selected' : ''} ${checked ? 'checked' : ''}`}
         data-thread={row.id}
         tabIndex={selected ? 0 : -1}
-        aria-label={`${selected ? 'Selected. ' : ''}${checked ? 'Checked. ' : ''}${row.unread ? 'Unread. ' : ''}${sender}. ${row.subject}. ${row.count} messages.`}
+        aria-label={`${selected ? 'Selected. ' : ''}${checked ? 'Checked. ' : ''}${row.unread ? 'Unread. ' : ''}${sender}. ${row.subject || '(No subject)'}. ${row.count} ${row.count === 1 ? 'message' : 'messages'}.`}
+        aria-description={description || undefined}
         onFocus={() => on().focus(row.id)}
         onBlur={() => on().blur()}
         onKeyDown={(event) => {

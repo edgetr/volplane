@@ -317,6 +317,7 @@ it('at launch and after G S, a filter or Inbox, the view’s selected row has fo
   expect(focusedRow()).toBe('r1')
   await user.keyboard('gs')
   await waitFor(() => expect(focusedRow()).toBe('star-r0'))
+  expect(screen.getByRole('list', { name: 'Starred conversations' }).contains(document.activeElement)).toBe(true)
   // Back in the Inbox, on the row it was left on: each view keeps its place.
   await user.keyboard('gi')
   await waitFor(() => expect(focusedRow()).toBe('r1'))
@@ -324,6 +325,25 @@ it('at launch and after G S, a filter or Inbox, the view’s selected row has fo
   await frame()
   await user.keyboard('{Shift>}u{/Shift}')
   // Under Unread the read r1 left the list, so the selection moved to r0, and stays there.
+  await waitFor(() => expect(focusedRow()).toBe('r0'))
+})
+
+it('an empty mailbox keeps a keyboard destination between the list, navigation and toolbar', async () => {
+  const { user, snapshot, bridge } = mount()
+  await waitFor(() => expect(focusedRow()).toBe('r0'))
+  bridge.mailbox.mockResolvedValue({ status: snapshot.status, rows: [] })
+  await user.keyboard('gt')
+  const empty = await screen.findByRole('heading', { name: 'Trash is empty' })
+  await waitFor(() => expect(document.activeElement).toBe(empty))
+  await user.keyboard('{ArrowLeft}')
+  expect(document.activeElement?.closest('.sidebar')).toBeTruthy()
+  await user.keyboard('{ArrowRight}')
+  expect(document.activeElement).toBe(empty)
+  await user.keyboard('{ArrowUp}')
+  expect(document.activeElement?.closest('.topbar')).toBeTruthy()
+  await user.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(empty)
+  await user.keyboard('gi')
   await waitFor(() => expect(focusedRow()).toBe('r0'))
 })
 
