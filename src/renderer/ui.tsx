@@ -168,8 +168,8 @@ export function Menu({
   const { panel, keyDown } = useMenuPanel(open, close, (target) => {
     if (!button.current?.contains(target)) setOpen(false)
   })
-  // A portaled panel sits at its trigger's corner, kept inside the window, before the first paint
-  // and again as the window resizes.
+  // Position before paint. Keep the panel focusable during measurement, since React can flush
+  // useMenuPanel's focus effect before committing the measured position.
   useLayoutEffect(() => {
     if (!open || !portal) return
     const measure = () => {
@@ -195,7 +195,7 @@ export function Menu({
       role="menu"
       aria-label={label}
       className={`menu menu-${align} menu-${placement} ${portal ? 'menu-portal' : ''} ${panelClassName}`}
-      style={portal ? { left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? undefined : 'hidden' } : undefined}
+      style={portal ? { left: place?.left ?? 0, top: place?.top ?? 0 } : undefined}
       onKeyDown={keyDown}
     >
       <MenuContext.Provider value={close}>{children}</MenuContext.Provider>

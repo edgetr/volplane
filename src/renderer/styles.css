@@ -530,6 +530,15 @@ button.tab:active,
   right: auto;
   bottom: auto;
 }
+.menu-portal,
+.context-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:is(.menu-portal, .context-menu) > * {
+  flex-shrink: 0;
+}
 .context-menu {
   position: fixed;
   z-index: 100;

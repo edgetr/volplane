@@ -21,7 +21,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.documentElement
-  const isMac = root.dataset.os !== 'windows'
+  const isMac = root.dataset.os !== 'windows' && !/linux|cros|x11/i.test(navigator.userAgent)
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const syncThemeButton = () => {
@@ -63,9 +63,26 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!navigator.share && !navigator.clipboard) continue
     button.hidden = false
     if (!navigator.share) button.textContent = 'Copy link'
-    button.addEventListener('click', () => {
-      if (navigator.share) navigator.share({ title: 'Volplane', url }).catch(() => {})
-      else navigator.clipboard.writeText(url).then(() => (button.textContent = 'Link copied'), () => {})
+    button.setAttribute('aria-live', 'polite')
+    let pending = false
+    button.addEventListener('click', async () => {
+      if (pending) return
+      pending = true
+      try {
+        if (navigator.share) {
+          button.textContent = 'Share link'
+          await navigator.share({ title: 'Volplane', url })
+        } else {
+          button.textContent = 'Copy link'
+          await navigator.clipboard.writeText(url)
+          button.textContent = 'Link copied'
+        }
+      } catch (error) {
+        if (!navigator.share) button.textContent = 'Copy failed'
+        else if (error?.name !== 'AbortError') button.textContent = 'Share failed'
+      } finally {
+        pending = false
+      }
     })
   }
 
@@ -112,6 +129,8 @@ document.addEventListener('DOMContentLoaded', () => {
   ]
 
   const trigger = document.getElementById('cmd-trigger')
+  const shortcut = trigger?.querySelector('.cmd-key')
+  if (shortcut && !isMac) shortcut.textContent = 'Ctrl K'
   trigger?.setAttribute('aria-label', isMac ? 'Search the site ⌘K' : 'Search the site Ctrl K')
   trigger?.setAttribute('aria-keyshortcuts', isMac ? 'Meta+k' : 'Control+k')
 
@@ -178,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let previousFocus = null
 
   const renderList = () => {
+    list.scrollTop = 0
     const query = input.value.trim().toLowerCase()
     const terms = query ? query.split(/\s+/) : []
     const all = getCommands()
@@ -267,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return
     }
-    closePalette(false)
+    closePalette(!!cmd.external)
     if (cmd.external) {
       window.open(cmd.href, '_blank', 'noopener,noreferrer')
     } else {
@@ -281,8 +301,8 @@ document.addEventListener('DOMContentLoaded', () => {
     open = true
     input.value = ''
     activeIndex = 0
-    renderList()
     backdrop.hidden = false
+    renderList()
     root.dataset.palette = 'open'
     trigger?.setAttribute('aria-expanded', 'true')
     input.focus()
@@ -319,6 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
   })
 
   dialog.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return
     if (event.key === 'Tab') {
       event.preventDefault()
       if (document.activeElement === input) escChip.focus()
@@ -358,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
   })
 
   document.addEventListener('keydown', (event) => {
-    if (event.isComposing) return
+    if (event.isComposing || event.keyCode === 229) return
     const altGr = event.ctrlKey && event.altKey
     const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
     if (!altGr && mod && event.key.toLowerCase() === 'k') {

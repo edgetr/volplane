@@ -46,6 +46,28 @@ it('the menu lists each account with its unread count and key, switches in one c
   expect(screen.getAllByRole('menuitemradio').map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'false'])
 })
 
+it('focuses the current account on first open, then arrows move and Escape returns', () => {
+  // jsdom normally accepts focus inside visibility:hidden, unlike Chromium.
+  const focus = HTMLElement.prototype.focus
+  const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+    if (getComputedStyle(this).visibility !== 'hidden') focus.call(this)
+  })
+  try {
+    render(<AccountQuickSettings accounts={accounts} activeAccountId="personal" onSwitch={noop} />)
+    const trigger = screen.getByRole('button', { name: /^Account:/ })
+    trigger.focus()
+    fireEvent.click(trigger)
+    const rows = screen.getAllByRole('menuitemradio')
+    expect(document.activeElement).toBe(rows[1])
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(rows[0])
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(document.activeElement).toBe(trigger)
+  } finally {
+    spy.mockRestore()
+  }
+})
+
 it('names an unlabeled account once and keeps reconnect guidance in the menu', () => {
   const account = { id: 'work', email: 'owner@work.invalid', name: 'Owner' }
   const one: AccountsView = {
