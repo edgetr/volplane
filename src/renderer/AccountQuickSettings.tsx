@@ -58,6 +58,11 @@ function AccountRow({ item, hue, active, busy, binding, onSwitch }: {
   const close = useMenuClose()
   const { account, unread, connection } = item
   const title = accountTitle(account)
+  const detail = connection === 'expired'
+    ? 'Reconnect needed'
+    : connection === 'error'
+      ? 'Could not connect'
+      : title !== account.email ? account.email : null
   return (
     <button
       type="button"
@@ -73,13 +78,7 @@ function AccountRow({ item, hue, active, busy, binding, onSwitch }: {
       <AccountMark title={title} hue={hue} size="medium" photo={item.photo} />
       <span className="account-menu-name">
         <strong>{title}</strong>
-        <span>
-          {connection === 'expired'
-            ? 'Reconnect needed'
-            : connection === 'error'
-              ? 'Could not connect'
-              : account.email}
-        </span>
+        {detail && <span>{detail}</span>}
       </span>
       {!!unread && (
         <span className="account-menu-unread" title={exactCount(unread)}>
@@ -101,6 +100,8 @@ export function AccountQuickSettings({ accounts, activeAccountId, allInboxes = f
   const [error, setError] = useState<string | null>(null)
   const activeItem = accounts?.accounts.find((item) => item.account.id === activeAccountId)
   const active = activeItem?.account
+  const title = active ? accountTitle(active) : 'Accounts'
+  const address = active && title !== active.email ? active.email : null
   const items = accounts?.accounts ?? []
   const several = items.length > 1
   const showAll = allInboxes && several
@@ -120,11 +121,11 @@ export function AccountQuickSettings({ accounts, activeAccountId, allInboxes = f
     <Menu
       label="Accounts"
       triggerClassName={compact ? 'account-picker compact' : 'account-picker'}
-      triggerLabel={showAll ? 'Account: All inboxes' : active ? `Account: ${accountTitle(active)} (${active.email})` : 'Accounts'}
+      triggerLabel={showAll ? 'Account: All inboxes' : address ? `Account: ${title} (${address})` : active ? `Account: ${title}` : title}
       panelClassName="account-menu"
       align="start"
       portal
-      {...(compact ? { triggerTip: showAll ? 'All inboxes' : active ? `${accountTitle(active)}\n${active.email}` : 'Accounts' } : {})}
+      {...(compact ? { triggerTip: showAll ? 'All inboxes' : address ? `${title}\n${address}` : title } : {})}
       trigger={
         showAll ? (
           compact ? (
@@ -135,12 +136,12 @@ export function AccountQuickSettings({ accounts, activeAccountId, allInboxes = f
             <ChevronDownIcon size={12} />
           </>
         ) : compact ? (
-          <AccountMark title={active ? accountTitle(active) : '?'} hue={active ? accountHue(accounts, active.id) : 0} size="medium" photo={activeItem?.photo} />
+          <AccountMark title={active ? title : '?'} hue={active ? accountHue(accounts, active.id) : 0} size="medium" photo={activeItem?.photo} />
         ) : <>
-          {active && <AccountMark title={accountTitle(active)} hue={accountHue(accounts, active.id)} size="medium" photo={activeItem?.photo} />}
+          {active && <AccountMark title={title} hue={accountHue(accounts, active.id)} size="medium" photo={activeItem?.photo} />}
           <span className="account-identity">
-            <strong>{active ? accountTitle(active) : 'Accounts'}</strong>
-            {active && <span>{active.email}</span>}
+            <strong title={title}>{title}</strong>
+            {address && <span>{address}</span>}
           </span>
           <ChevronDownIcon size={12} />
         </>
@@ -286,7 +287,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
               {/* Not a way to switch: the account menu is. */}
               <div className="account-identity" aria-current={current ? 'true' : undefined}>
                 <strong>{title}</strong>
-                <span>{account.email}</span>
+                {title !== account.email && <span>{account.email}</span>}
                 {personalClient && <span>Personal Google client</span>}
               </div>
               {stateText && <span className="chip">{stateText}</span>}

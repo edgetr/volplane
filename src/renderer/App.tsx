@@ -982,7 +982,6 @@ export function App() {
   const searchActiveRef = useRef(false)
   searchActiveRef.current = searchActive
   const sequenceAt = useRef(0)
-  const helpList = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const readerRef = useRef<HTMLHeadingElement>(null)
   // The open conversation's scroller, which the scroll keys move wherever focus is in the reader.
@@ -6546,38 +6545,7 @@ export function App() {
       <Dialog.Root open={help} onOpenChange={setHelp}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content
-            className="dialog shortcut-dialog"
-            aria-describedby={undefined}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault()
-              helpList.current?.focus({ preventScroll: true })
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              restoreDialogFocus()
-            }}
-          >
-            <DialogHeading title="Keyboard shortcuts" />
-            <div className="shortcut-groups" ref={helpList} tabIndex={-1}>
-              {/* A reference sheet: every key at full strength, whatever runs right now. */}
-              <div className="shortcut-columns">
-                {shortcutSections(currentCommands).map(({ group, entries }) => (
-                  <section key={group} aria-label={group}>
-                    <h3>{group}</h3>
-                    <div className="shortcut-list">
-                      {entries.map((command) => (
-                        <div key={command.id}>
-                          <span>{command.label}</span>
-                          <Kbd binding={command.binding} cap />
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </div>
-          </Dialog.Content>
+          <ShortcutHelp commands={currentCommands} restoreFocus={restoreDialogFocus} />
         </Dialog.Portal>
       </Dialog.Root>
       <Dialog.Root open={resources} onOpenChange={setResources}>
@@ -6778,13 +6746,92 @@ export function App() {
   )
 }
 
-function DialogHeading({ title }: { title: string }) {
+function DialogHeading({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="dialog-heading">
       <Dialog.Title>{title}</Dialog.Title>
+      {children}
       <Dialog.Close className="icon-button" aria-label="Close" {...tip('Close', 'Esc')}>
         <CloseIcon />
       </Dialog.Close>
     </div>
+  )
+}
+
+// Keep the filter local to the mounted sheet. Opening it again starts with every shortcut.
+function ShortcutHelp({ commands, restoreFocus }: { commands: UiCommand[]; restoreFocus: () => void }) {
+  const [query, setQuery] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const term = query.trim().toLowerCase()
+  const sections = shortcutSections(commands.filter(({ label, binding, id }) =>
+    label.toLowerCase().includes(term) ||
+    (id === 'archive' && 'archive'.includes(term)) ||
+    bindingLabel(binding).toLowerCase().split(' / ').includes(term)
+  ))
+  return (
+    <Dialog.Content
+      className="dialog shortcut-dialog"
+      aria-describedby={undefined}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        input.current?.focus({ preventScroll: true })
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        restoreFocus()
+      }}
+    >
+      <DialogHeading title="Keyboard shortcuts">
+        <input
+          ref={input}
+          className="dialog-input"
+          aria-label="Filter shortcuts"
+          placeholder="Filter shortcuts"
+          spellCheck={false}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            if (list.current) list.current.scrollTop = 0
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+            const group = list.current
+            if (!group) return
+            const distances: Record<string, number> = {
+              ArrowDown: 30,
+              ArrowUp: -30,
+              PageDown: group.clientHeight,
+              PageUp: -group.clientHeight
+            }
+            const step = distances[event.key]
+            if (step) {
+              event.preventDefault()
+              group.scrollTop += step
+            }
+          }}
+        />
+      </DialogHeading>
+      <div className="shortcut-groups" ref={list}>
+        {!sections.length && <p className="dialog-empty" role="status">No matching shortcuts</p>}
+        <div className="shortcut-columns">
+          {sections.map(({ group, entries }) => (
+            <section key={group} aria-label={group}>
+              <h3>{group}</h3>
+              <div className="shortcut-list">
+                {entries.map(({ id, label, binding }) => (
+                  <div key={id}>
+                    <span>{label}</span>
+                    <span className="visually-hidden">{bindingLabel(binding)}</span>
+                    <Kbd binding={binding} cap />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </Dialog.Content>
   )
 }
