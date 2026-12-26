@@ -2984,7 +2984,9 @@ export function App() {
         if (!more && (fromField || origin))
           requestAnimationFrame(() => {
             const active = document.activeElement
-            if (version !== searchVersion.current || focusHeld()) return
+            // A short first page can trigger another page before this frame. It is
+            // still the same search. Editing, cancelling or replacing it changes the ID.
+            if (searchRequest.current?.requestId !== request.requestId || focusHeld()) return
             if (fromField ? active !== searchRef.current : held()) return
             if (
               !fromField &&
