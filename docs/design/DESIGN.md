@@ -28,7 +28,8 @@ Volplane (site and app).
 | surface | `#FFFFFF` | `#20242B` |
 | ink | `#1B2030` | `#ECEEF4` |
 | ink-2 | `#353C4E` | |
-| muted | `#6C7385` | |
+| muted | `#62697B` | `#9AA1B2` |
+| faint | `#666D7E` | `#9299AA` |
 | line | `#EAECF2` | |
 | accent | `#5A4BD6` | `#A39BFF` |
 | tint | `#F2F0FD` | |
