@@ -825,11 +825,13 @@ it('with no account, the window is the first-run screen with one way to sign in'
 it('with no embedded Google client, first run leads straight to personal setup', async () => {
   mount({ connection: 'setup', signedOut: true, unconfigured: true, rows: [], overrides: { identities: async () => [] } })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Set up Google credentials' }))
+  const setup = await screen.findByRole('button', { name: 'Set up Google credentials' })
+  await user.click(setup)
   expect(await screen.findByRole('button', { name: 'Open Google Cloud' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(setup))
 })
 
 it('a signed-out account with an empty Inbox offers only Reconnect', async () => {
@@ -1628,9 +1630,12 @@ it('Tab steps through the split strip only: the whole Inbox, then each split, an
     splits: [{ id: 'split-important', name: 'Important', rows: [row('i0'), row('i1')] }]
   })
   await waitFor(() => expect(focusedRow()).toBe('r0'))
-  await screen.findByRole('button', { name: /^Important/ })
+  const tab = await screen.findByRole('button', { name: /^Important/ })
+  const reveal = vi.fn()
+  tab.scrollIntoView = reveal
   await user.keyboard('{Tab}')
   await waitFor(() => expect(focusedRow()).toBe('i0'))
+  expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ inline: 'nearest' }))
   // Past the last split it comes back to the whole Inbox, never to Starred.
   await user.keyboard('{Tab}')
   await waitFor(() => expect(focusedRow()).toBe('r0'))

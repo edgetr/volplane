@@ -156,6 +156,7 @@ export function AiProviderSettings({
     })
   }
   const usage = () => void window.volplane.aiUsage({}).catch(() => setError('Could not open the usage page.'))
+  const saveKey = commands.find((command) => command.id === 'aiSaveKey')!
   const button = (id: AiCommandId, className?: string, label?: string) => {
     const command = commands.find((command) => command.id === id)!
     return (
@@ -303,7 +304,7 @@ export function AiProviderSettings({
             className="setting-row key-entry"
             onSubmit={(event) => {
               event.preventDefault()
-              commands.find((command) => command.id === 'aiSaveKey')?.execute()
+              saveKey.execute()
             }}
           >
             <input
@@ -322,7 +323,9 @@ export function AiProviderSettings({
                 if (detected && detected !== provider) setChosen(detected)
               }}
             />
-            {button('aiSaveKey', 'primary')}
+            <button type="submit" className="primary" disabled={!saveKey.enabled}>
+              {saveKey.label}
+            </button>
           </form>}
         </>
       )}

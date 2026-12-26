@@ -81,7 +81,7 @@ const ITEMS =
 export const useMenuClose = () => useContext(MenuContext)
 
 // Shared by Menu and ContextMenu: focus the first (or checked) item, Escape and Tab close,
-// arrows move, and a pointer outside the panel dismisses it.
+// arrows and Home/End move focus, and a pointer outside the panel dismisses it.
 function useMenuPanel(open: boolean, close: () => void, dismiss: (target: Node) => void) {
   const panel = useRef<HTMLDivElement>(null)
   const latest = useRef({ close, dismiss })
@@ -120,6 +120,11 @@ function useMenuPanel(open: boolean, close: () => void, dismiss: (target: Node) 
       event.preventDefault()
       event.stopPropagation()
       latest.current.close()
+    } else if (event.key === 'Home' || event.key === 'End') {
+      // Native scrolling alone can leave Enter targeting an item outside the viewport.
+      event.preventDefault()
+      event.stopPropagation()
+      items.at(event.key === 'Home' ? 0 : -1)?.focus()
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       event.stopPropagation()
@@ -168,8 +173,8 @@ export function Menu({
   const { panel, keyDown } = useMenuPanel(open, close, (target) => {
     if (!button.current?.contains(target)) setOpen(false)
   })
-  // A portaled panel sits at its trigger's corner, kept inside the window, before the first paint
-  // and again as the window resizes.
+  // Position before paint. Keep the panel focusable during measurement, since React can flush
+  // useMenuPanel's focus effect before committing the measured position.
   useLayoutEffect(() => {
     if (!open || !portal) return
     const measure = () => {
@@ -195,7 +200,7 @@ export function Menu({
       role="menu"
       aria-label={label}
       className={`menu menu-${align} menu-${placement} ${portal ? 'menu-portal' : ''} ${panelClassName}`}
-      style={portal ? { left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? undefined : 'hidden' } : undefined}
+      style={portal ? { left: place?.left ?? 0, top: place?.top ?? 0 } : undefined}
       onKeyDown={keyDown}
     >
       <MenuContext.Provider value={close}>{children}</MenuContext.Provider>

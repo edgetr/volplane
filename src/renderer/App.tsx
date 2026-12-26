@@ -1280,6 +1280,14 @@ export function App() {
   // while the whole strip fits between the navigation and those controls; otherwise the tabs sit
   // in the bar's flow at its left, as many as fit, and scroll sideways.
   const topBarRef = useRef<HTMLElement>(null)
+  // Tab changes the split while focus stays on the mail. Reveal its name even when the
+  // strip was scrolled away or has just returned after search or a selection.
+  useLayoutEffect(() => {
+    if (!splitStrip || !activeSplit) return
+    topBarRef.current
+      ?.querySelector<HTMLElement>('.tab[aria-current="page"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+  }, [activeSplit, splitStrip, listShown, checked.length > 0, sideBySide, viewWidth])
   useEffect(() => {
     const bar = topBarRef.current
     const right = bar?.querySelector<HTMLElement>('.topbar-right')
@@ -5388,7 +5396,10 @@ export function App() {
           configured={status.configured}
           connecting={!!accounts?.connecting}
           fileVault={fileVault}
-          onPersonal={() => setAccountSetup({ personal: true })}
+          onPersonal={() => {
+            rememberFocus()
+            setAccountSetup({ personal: true })
+          }}
           onConnect={() => connectAccount({ provider: 'gmail' })}
         />
       ) : (
@@ -6469,7 +6480,10 @@ export function App() {
       {accountSetup && <AddAccount
         open
         {...accountSetup}
-        onClose={() => setAccountSetup(null)}
+        onClose={() => {
+          setAccountSetup(null)
+          restoreDialogFocus()
+        }}
         accounts={accounts}
         onConnect={connectAccount}
       />}
