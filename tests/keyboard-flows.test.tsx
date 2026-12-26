@@ -329,9 +329,12 @@ it('at launch and after G S, a filter or Inbox, the view’s selected row has fo
 })
 
 it('an empty mailbox keeps a keyboard destination between the list, navigation and toolbar', async () => {
-  const { user, snapshot, bridge } = mount()
+  const { user } = mount({
+    overrides: {
+      mailbox: vi.fn(async () => ({ status: { connection: 'connected' }, rows: [] }))
+    }
+  })
   await waitFor(() => expect(focusedRow()).toBe('r0'))
-  bridge.mailbox.mockResolvedValue({ status: snapshot.status, rows: [] })
   await user.keyboard('gt')
   const empty = await screen.findByRole('heading', { name: 'Trash is empty' })
   await waitFor(() => expect(document.activeElement).toBe(empty))
