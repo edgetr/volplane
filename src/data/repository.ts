@@ -483,6 +483,14 @@ export class MailRepository {
   changedSince(accountId: string, ids: string[], revision: number) {
     return ids.some((id) => (this.changes.get(`${accountId}\u0000${id}`) ?? 0) > revision)
   }
+  // The account's conversations changed after a revision.
+  changedAfter(accountId: string, revision: number): string[] {
+    if (revision === this.generation) return []
+    const prefix = `${accountId}\u0000`
+    const ids: string[] = []
+    for (const [key, at] of this.changes) if (at > revision && key.startsWith(prefix)) ids.push(key.slice(prefix.length))
+    return ids
+  }
   // Whether messages an earlier build stored are still waiting for the compaction: queries then
   // read them through their JSON too (MESSAGE_SQL) and search the earlier index as well.
   private legacy = false
@@ -891,6 +899,12 @@ export class MailRepository {
     // A new column, not a new version, so an earlier build still opens the cache.
     if (!threadColumns.has('done')) this.db.exec('ALTER TABLE threads ADD COLUMN done INTEGER')
     this.db.exec(DONE_FILL)
+    // Every status counts each account's Inbox, and Splits and Waiting on you read it after every
+    // change: the first index answers the counts and the Inbox's order without reading the rows, the
+    // second the account's own From headers without reading its other mail. New indexes, not a new
+    // version, so an earlier build still opens the cache.
+    this.db.exec(`CREATE INDEX IF NOT EXISTS thread_inbox_keys ON threads(account_id,inbox,date DESC,id,unread) WHERE row IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS message_sent_from ON messages(account_id,sender) WHERE ${hasLabel('labels', 'SENT')}`)
     // A schema-19 cache from before the download's generations.
     if (!(this.db.pragma('table_info(sync_backfill)') as { name: string }[]).some((column) => column.name === 'generation'))
       this.db.exec('ALTER TABLE sync_backfill ADD COLUMN generation INTEGER NOT NULL DEFAULT 0')
@@ -2908,14 +2922,30 @@ export class MailRepository {
     return { rows, rest }
   }
   private count(accountId: string, where: string, hidden: Iterable<string> = []) {
-    return (
-      this.db
-        .prepare(
-          `SELECT count(*) AS total,coalesce(sum(unread),0) AS unread FROM threads WHERE account_id=? AND ${where}
-           AND row IS NOT NULL AND id NOT IN (SELECT value FROM json_each(?))`
-        )
-        .get(accountId, JSON.stringify([...hidden])) as { total: number; unread: number }
+    const out = JSON.stringify([...hidden])
+    return this.counted(
+      `${accountId}\u0000${where}\u0000${out}`,
+      () =>
+        this.db
+          .prepare(
+            `SELECT count(*) AS total,coalesce(sum(unread),0) AS unread FROM threads WHERE account_id=? AND ${where}
+             AND row IS NOT NULL AND id NOT IN (SELECT value FROM json_each(?))`
+          )
+          .get(accountId, out) as { total: number; unread: number }
     )
+  }
+  // Counts asked for again before anything is written: one action publishes many statuses, and each
+  // counts every account's Inbox. SQLite's own count of the rows this connection (the cache's only
+  // one) has changed says when they are out of date.
+  // A count read inside a transaction isn't kept: a rollback isn't a change to SQLite.
+  private counts = { changes: -1, values: new Map<string, { total: number; unread: number }>() }
+  private counted(key: string, read: () => { total: number; unread: number }) {
+    if (this.db.inTransaction) return read()
+    const { changes } = this.db.prepare('SELECT total_changes() AS changes').get() as { changes: number }
+    if (changes !== this.counts.changes) this.counts = { changes, values: new Map() }
+    const value = this.counts.values.get(key) ?? read()
+    this.counts.values.set(key, value)
+    return { ...value }
   }
   // The Inbox as listed: conversations in its projection (`threads.inbox`), newest first.
   inbox(accountId: string, options: ListWindow & { hidden?: Iterable<string> } = {}): Row[] {
@@ -2932,8 +2962,9 @@ export class MailRepository {
   // question: the user has written to its sender before (`correspondents`) or in this conversation,
   // or its own words ask something (`asksSomething`). The user writing last ends it. `hidden`
   // (snoozed or reminded conversations) is left out. Every condition is SQL over the `waiting_*`
-  // columns (indexed by `thread_waiting`) and the correspondents' key, so no limit leaves a waiting
-  // conversation out; conversations an earlier build stored get their columns here first.
+  // columns (indexed by `thread_waiting`, which the query names: left to choose, SQLite reads the whole
+  // Inbox) and the correspondents' key, so no limit leaves a waiting conversation out; conversations
+  // an earlier build stored get their columns here first.
   waiting(accountId: string, own: ReadonlySet<string>, now = Date.now(), hidden: Iterable<string> = []): string[] {
     const since = now - WAITING_DAYS * 86400000
     const unread = this.db
@@ -2962,7 +2993,7 @@ export class MailRepository {
     return (
       this.db
         .prepare(
-          `SELECT id FROM threads t WHERE account_id=@account AND inbox=1 AND waiting_from<>'' AND waiting_at>=@since
+          `SELECT id FROM threads t INDEXED BY thread_waiting WHERE account_id=@account AND inbox=1 AND waiting_from<>'' AND waiting_at>=@since
            AND trash=0 AND spam=0 AND row IS NOT NULL
            AND waiting_from NOT IN (SELECT value FROM json_each(@own))
            AND EXISTS (SELECT 1 FROM json_each(waiting_to) WHERE value IN (SELECT value FROM json_each(@own)))
@@ -2987,20 +3018,33 @@ export class MailRepository {
     )
     return ids.filter((id) => listed.has(id))
   }
-  // Every Inbox conversation's facts, newest first and then by ID, for Splits (which match on them
-  // in JavaScript) without reading a message or parsing a row; `rows` gives the rows a split shows.
-  inboxFacts(
-    accountId: string,
-    hidden: Iterable<string> = []
-  ): { id: string; date: number; unread: boolean; thread: ThreadFacts }[] {
+  // Every Inbox conversation, newest first and then by ID, from the index alone: a large Inbox is
+  // listed without reading its rows.
+  inboxKeys(accountId: string, hidden: Iterable<string> = []): { id: string; date: number; unread: boolean }[] {
     return (
       this.db
         .prepare(
-          `SELECT id,date,unread,facts FROM threads WHERE account_id=? AND inbox=1 AND row IS NOT NULL AND facts IS NOT NULL
+          `SELECT id,date,unread FROM threads INDEXED BY thread_inbox_keys WHERE account_id=? AND inbox=1 AND row IS NOT NULL
            AND id NOT IN (SELECT value FROM json_each(?)) ${ROW_ORDER}`
         )
-        .all(accountId, JSON.stringify([...hidden])) as { id: string; date: number; unread: number; facts: string }[]
-    ).map((value) => ({ id: value.id, date: value.date, unread: !!value.unread, thread: factsThread(value.id, value.facts) }))
+        .all(accountId, JSON.stringify([...hidden])) as { id: string; date: number; unread: number }[]
+    ).map((value) => ({ id: value.id, date: value.date, unread: !!value.unread }))
+  }
+  // These Inbox conversations' facts, by ID, for Splits (which match on them in JavaScript) without
+  // reading a message or parsing a row; `rows` gives the rows a split shows.
+  facts(accountId: string, ids: string[]): Map<string, ThreadFacts> {
+    if (!ids.length) return new Map()
+    // Reading a whole Inbox in turn is faster than finding thousands of conversations by ID.
+    const named = ids.length < 1000
+    return new Map(
+      (
+        this.db
+          .prepare(
+            `SELECT id,facts FROM threads WHERE account_id=? AND facts IS NOT NULL AND ${named ? 'id IN (SELECT value FROM json_each(?))' : 'inbox=1'}`
+          )
+          .all(accountId, ...(named ? [JSON.stringify(ids)] : [])) as { id: string; facts: string }[]
+      ).map((value) => [value.id, factsThread(value.id, value.facts)])
+    )
   }
   // The list rows of these conversations, by ID.
   rows(accountId: string, ids: string[]): Map<string, Row> {
@@ -3171,11 +3215,10 @@ export class MailRepository {
     })()
   }
   cachedMessages(accountId: string): number {
-    return (
-      this.db
-        .prepare('SELECT count(*) AS count FROM messages WHERE account_id=?')
-        .get(accountId) as { count: number }
-    ).count
+    return this.counted(`${accountId}\u0000messages`, () => ({
+      total: (this.db.prepare('SELECT count(*) AS count FROM messages WHERE account_id=?').get(accountId) as { count: number }).count,
+      unread: 0
+    })).total
   }
   private accountEmail(accountId: string) {
     const row = this.db.prepare('SELECT data FROM accounts WHERE id=?').get(accountId) as

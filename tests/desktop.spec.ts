@@ -79,6 +79,13 @@ test('actual Electron runtime: sandbox, narrow bridge, empty real cache and rest
     expect(state.status).toMatchObject({
       account: null, connection: state.status.configured ? 'disconnected' : 'setup', sync: 'idle', canModify: false
     })
+    // The tokenizer's ranks are in the build, beside main, and not loaded until a token count.
+    expect(await app.evaluate(({ app }) => {
+      const { createRequire } = process.getBuiltinModule('node:module')
+      const load = createRequire(`${app.getAppPath()}/`)
+      const path = load.resolve(app.isPackaged ? './out/main/o200k_base.js' : './o200k_base.js')
+      return { atStart: path in load.cache, ranks: (load(path) as { default: unknown[] }).default.length > 199_000 }
+    })).toEqual({ atStart: false, ranks: true })
     const isolation = await page.evaluate(() => ({
       node: typeof (window as unknown as { require?: unknown }).require,
       process: typeof (window as unknown as { process?: unknown }).process,

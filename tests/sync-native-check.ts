@@ -83,7 +83,7 @@ check('schema 19 adds row summaries to an existing schema-18 cache, keeps every 
     // Back to the shape version 18 left: no row columns, indexes, tables or body flag.
     const raw = new Database(path)
     asEarlierBuild(raw)
-    raw.exec(`DROP INDEX thread_inbox_rows; DROP INDEX thread_rows; DROP TABLE sync_backfill; DROP TABLE notify_quiet;
+    raw.exec(`DROP INDEX thread_inbox_rows; DROP INDEX thread_rows; DROP INDEX thread_inbox_keys; DROP TABLE sync_backfill; DROP TABLE notify_quiet;
       ALTER TABLE sync_pending DROP COLUMN body;`)
     for (const column of ['date', 'unread', 'starred', 'trash', 'spam', 'partial', 'row', 'facts'])
       raw.exec(`ALTER TABLE threads DROP COLUMN ${column}`)
@@ -192,7 +192,7 @@ check('list details never replace a downloaded body; rows page newest first with
     assert.equal(repo.inbox(account.id, { limit: 1000, unread: true }).length, 26)
     assert.equal(repo.inbox(account.id, { limit: 1000, hidden: ['n001', 'n002'] }).length, 249)
     assert.deepEqual(repo.inboxCounts(account.id, ['n001']), { total: 250, unread: 26 })
-    assert.equal(repo.inboxFacts(account.id).length, 251)
+    assert.equal(repo.inboxKeys(account.id).length, 251)
     assert.deepEqual(repo.inboxIds(account.id, ['n001', 'nope']), ['n001'])
     assert.deepEqual(repo.partialThreads(account.id, { unreadInbox: true, limit: 3 }).length, 3)
   } finally {
@@ -201,6 +201,46 @@ check('list details never replace a downloaded body; rows page newest first with
   }
 })
 
+check('counts read the Inbox index, once until something is written, and never keep what a rollback takes back', () => {
+  const { directory, path } = fresh('counts')
+  const repo = new MailRepository(path)
+  try {
+    repo.setAccount(account)
+    repo.commit(account.id, [conversation('a', 1000, ['INBOX', 'UNREAD']), conversation('b', 2000), conversation('sent', 3000, ['SENT'], { from: account.email })], [], state())
+    const { db } = repo as unknown as { db: Database.Database }
+    const prepare = db.prepare.bind(db)
+    let read: string[] = []
+    db.prepare = ((sql: string) => (/^SELECT count/.test(sql.trim()) && read.push(sql), prepare(sql))) as typeof db.prepare
+    for (let i = 0; i < 3; i++) assert.deepEqual(repo.inboxCounts(account.id), { total: 2, unread: 1 })
+    assert.equal(read.length, 1, 'the same count is read once')
+    const plan = (prepare(`EXPLAIN QUERY PLAN ${read[0]}`).all(account.id, '[]') as { detail: string }[]).map((step) => step.detail)
+    assert.ok(plan.some((step) => step.includes('INDEX thread_inbox_keys')), plan.join('; '))
+    // Hidden conversations count apart, and a caller's copy is its own.
+    assert.deepEqual(repo.inboxCounts(account.id, ['a']), { total: 1, unread: 0 })
+    repo.inboxCounts(account.id).total = 99
+    assert.deepEqual(repo.inboxCounts(account.id), { total: 2, unread: 1 })
+    assert.equal(repo.cachedMessages(account.id), 3)
+    // A label change, a removal and new mail each show at once.
+    repo.commit(account.id, [listed(conversation('a', 1000), ['INBOX'])], [], state())
+    assert.deepEqual(repo.inboxCounts(account.id), { total: 2, unread: 0 })
+    repo.commit(account.id, [conversation('c', 4000, ['INBOX', 'UNREAD'])], ['b'], state())
+    assert.deepEqual(repo.inboxCounts(account.id), { total: 2, unread: 1 })
+    assert.equal(repo.cachedMessages(account.id), 3)
+    // Counted inside a transaction that fails: the next count is of what was kept.
+    assert.throws(() =>
+      db.transaction(() => {
+        repo.commit(account.id, [], ['c'], state())
+        assert.deepEqual(repo.inboxCounts(account.id), { total: 1, unread: 0 })
+        throw new Error('rolled back')
+      })()
+    )
+    assert.deepEqual(repo.inboxCounts(account.id), { total: 2, unread: 1 })
+    assert.equal(repo.cachedMessages(account.id), 3)
+  } finally {
+    repo.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 check('mail the background download stores never notifies, while new mail from sync does', () => {
   const { directory, path } = fresh('quiet')
   const repo = new MailRepository(path)

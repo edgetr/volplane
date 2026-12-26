@@ -675,6 +675,42 @@ async function run() {
     const view = new PersonalWorkflow(many, own, () => {}).view(account.id)
     assert.equal(view.splits.find((split) => split.id === 'starred')!.count, MAX_THREADS + 1)
     assert.equal(many.mailbox(account.id, 'TRASH', { limit: 1000 }).length, MAX_THREADS + 2)
+    // An owner that keeps its matches between views gives what a new one works out, after every kind
+    // of change a split can see, and reads only the facts of what changed.
+    const kept = new PersonalWorkflow(many, own, () => {})
+    let asked: string[] = []
+    const facts = many.facts.bind(many)
+    const same = (why: string, options: Parameters<PersonalWorkflow['view']>[1] = {}) => {
+      asked = []
+      many.facts = (accountId, ids) => (asked.push(...ids), facts(accountId, ids))
+      const value = kept.view(account.id, options)
+      many.facts = facts
+      assert.deepEqual(value, new PersonalWorkflow(many, own, () => {}).view(account.id, options), why)
+      return value.splits.find((split) => split.id === 'starred')?.count
+    }
+    const next = { cursor: '1', pageToken: null, lastSync: 1, windowSize: MAX_THREADS }
+    assert.equal(same('first view'), MAX_THREADS + 1)
+    assert.equal(asked.length, MAX_THREADS + 1)
+    same('nothing changed')
+    assert.deepEqual(asked, [])
+    many.commit(account.id, [conversation('starred_3', 1003, ['INBOX']), conversation('new', 9000, ['INBOX', 'STARRED', 'UNREAD'])], ['starred_4'], next)
+    assert.equal(same('a star removed, new mail and a removal'), MAX_THREADS)
+    assert.deepEqual(asked.sort(), ['new', 'starred_3'])
+    assert.equal(same('a snoozed conversation', { hidden: ['new'] }), MAX_THREADS - 1)
+    many.commit(account.id, [conversation('starred_5', 1005, ['STARRED'])], [], next)
+    assert.equal(same('archived'), MAX_THREADS - 1)
+    many.commit(account.id, [conversation('starred_5', 1005, ['INBOX', 'STARRED'])], [], next)
+    assert.equal(same('back in the Inbox'), MAX_THREADS)
+    const revision = () => many.workflow(account.id).revision
+    many.editWorkflow(account.id, revision(), (state) => {
+      state.splits.find((split) => split.id === 'starred')!.active = false
+    })
+    assert.equal(same('a split turned off'), undefined)
+    many.editWorkflow(account.id, revision(), (state) => {
+      state.splits.find((split) => split.id === 'starred')!.active = true
+      state.corrections['new'] = 'important'
+    })
+    assert.equal(same('a split back on and a correction'), MAX_THREADS)
     many.close()
     console.log(
       'Workflow native checks passed: snippet insert preserves edits and file bytes, stale insert rejection, signature provenance, inert selected quote MIME, correction Undo revision/restart/account boundaries, immutable Noise learning with atomic SQLite rollback and Forget/Undo, schema 17 switch migration/reopen, Noise and Starred migrations, and a Starred view past 400.'

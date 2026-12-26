@@ -21,7 +21,7 @@ import { NOISE_EXAMPLES, noiseSource, type NoiseExample } from '../../shared/noi
 
 // All criteria in a custom split apply to one delivered inbox message.
 // Distinct saved splits may overlap. Important/Other use a local thread override first.
-// A cached conversation or the facts its list row keeps (repository `inboxFacts`) both do.
+// A cached conversation or the facts its list row keeps (repository `facts`) both do.
 export function splitMatches(
   split: Split,
   thread: Thread | ThreadFacts,
@@ -148,6 +148,38 @@ export class PersonalWorkflow {
     private account: (id: string) => Account,
     private changed: (draft: Draft) => void
   ) {}
+  // Which active splits each Inbox conversation is in, a bit for each (MAX_SPLITS fits), 0 for none
+  // and -1 for one the splits leave out. Kept between views: a view is read again after every
+  // change, and matching a large Inbox whole each time holds every window up. Personal settings
+  // (their revision) drop it all, a changed conversation its own.
+  private matched: { accountId: string; settings: number; revision: number; splits: Map<string, number> } | null = null
+  private match(accountId: string, state: WorkflowState, active: Split[], inbox: { id: string }[]) {
+    const revision = this.repo.revision()
+    if (this.matched?.accountId !== accountId || this.matched.settings !== state.revision)
+      this.matched = { accountId, settings: state.revision, revision, splits: new Map() }
+    const { splits } = this.matched
+    for (const id of this.repo.changedAfter(accountId, this.matched.revision)) splits.delete(id)
+    this.matched.revision = revision
+    const facts = this.repo.facts(accountId, inbox.flatMap(({ id }) => (splits.has(id) ? [] : [id])))
+    for (const [id, thread] of facts) {
+      const listed = thread.messages.some(
+        (message) =>
+          message.labels.includes('INBOX') &&
+          !message.labels.some((label) => ['DRAFT', 'TRASH', 'SPAM'].includes(label))
+      )
+      splits.set(
+        id,
+        listed
+          ? active.reduce(
+              (bits, split, index) =>
+                splitMatches(split, thread, state.corrections[id], state.topics[id]) ? bits | (1 << index) : bits,
+              0
+            )
+          : -1
+      )
+    }
+    return splits
+  }
   // Splits divide the Inbox as listed (`hidden`: snoozed conversations left out), so their counts
   // add up with the Inbox tab's. Matching reads each conversation's facts from the row columns,
   // never its messages; each split returns its first page of rows, `split` its first `limit`.
@@ -157,28 +189,19 @@ export class PersonalWorkflow {
   ): Result<'workflow'> {
     this.account(accountId)
     const state = this.repo.workflow(accountId),
-      threads = this.repo
-        .inboxFacts(accountId, options.hidden)
-        .filter(({ thread }) =>
-          thread.messages.some(
-            (message) =>
-              message.labels.includes('INBOX') &&
-              !message.labels.some((label) => ['DRAFT', 'TRASH', 'SPAM'].includes(label))
-          )
-        )
-    const splits = state.splits
-      .filter((split) => split.active)
-      .map((split) => {
-        const matched = threads.filter(({ thread }) =>
-          splitMatches(split, thread, state.corrections[thread.id], state.topics[thread.id])
-        )
-        return {
-          id: split.id,
-          ...windowRows(matched, split.id === options.split ? (options.window ?? {}) : {}),
-          count: matched.length,
-          unread: matched.filter((value) => value.unread).length
-        }
-      })
+      active = state.splits.filter((split) => split.active),
+      inbox = this.repo.inboxKeys(accountId, options.hidden),
+      matches = this.match(accountId, state, active, inbox),
+      threads = inbox.filter(({ id }) => (matches.get(id) ?? -1) >= 0)
+    const splits = active.map((split, index) => {
+      const matched = threads.filter(({ id }) => matches.get(id)! & (1 << index))
+      return {
+        id: split.id,
+        ...windowRows(matched, split.id === options.split ? (options.window ?? {}) : {}),
+        count: matched.length,
+        unread: matched.filter((value) => value.unread).length
+      }
+    })
     // Only the rows the splits show are read.
     const rows = this.repo.rows(accountId, [...new Set(splits.flatMap((split) => split.rows.map((value) => value.id)))])
     return {

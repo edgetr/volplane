@@ -42,8 +42,19 @@ export default defineConfig({
     define: {
       __VOLPLANE_RELEASE__: JSON.stringify(release),
       __VOLPLANE_GOOGLE_CLIENT__: JSON.stringify(googleClient()),
-      __VOLPLANE_UPDATE_KEY__: JSON.stringify(updateKey)
-    }
+      __VOLPLANE_UPDATE_KEY__: JSON.stringify(updateKey),
+      __VOLPLANE_TOKEN_RANKS__: JSON.stringify('./o200k_base.js')
+    },
+    plugins: [
+      {
+        name: 'token-ranks',
+        // Read at the first token count (src/main/ai/budget.ts), never at startup.
+        generateBundle() {
+          const source = readFileSync(resolve('node_modules/gpt-tokenizer/cjs/bpeRanks/o200k_base.js'))
+          this.emitFile({ type: 'asset', fileName: 'o200k_base.js', source })
+        }
+      }
+    ]
   },
   // Bundle Zod into the sandboxed preload; sandbox require only supports Electron built-ins.
   preload: { build: { externalizeDeps: false } },
