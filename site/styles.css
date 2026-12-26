@@ -291,7 +291,7 @@ article code {
   border-radius: 0 10px 10px 0;
 }
 
-/* Download page. html[data-os] is set by download.js before paint. Mac when it can't tell. */
+/* Download page. html[data-os] is set by theme.js before paint. Mac when it can't tell. */
 .download {
   max-width: none;
   padding: 0 0 8px;
@@ -353,7 +353,8 @@ article code {
 .lead {
   display: none;
 }
-html:not([data-os='windows']):not([data-os='linux']) .lead[data-for='mac'],
+html[data-device='phone'] .lead[data-for='phone'],
+html:not([data-device='phone']):not([data-os='windows']):not([data-os='linux']) .lead[data-for='mac'],
 html[data-os='windows'] .lead[data-for='windows'],
 html[data-os='linux'] .lead[data-for='linux'] {
   display: block;
@@ -401,13 +402,21 @@ html[data-os='linux'] .lead[data-for='linux'] {
   flex: none;
 }
 .also {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: center;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
   margin-top: 24px;
   color: var(--muted);
   font-size: 15px;
+}
+.also p {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.also a {
+  margin-top: 8px;
+  font-weight: 600;
 }
 .also a,
 .later {
@@ -426,21 +435,14 @@ html[data-os='linux'] .lead[data-for='linux'] {
 .get .also a:hover {
   color: #fff;
 }
-html:not([data-os='linux']) .and {
-  display: none;
-}
 .linux-only {
-  display: none;
-}
-html[data-os='linux'] .also-label:not(.linux-only) {
   display: none;
 }
 html[data-os='linux'] .linux-only {
   display: inline;
 }
 html:not([data-os='windows']):not([data-os='linux']) [data-os-chip='mac'],
-html[data-os='windows'] [data-os-chip='windows'],
-html[data-os='linux'] [data-os-chip='linux'] {
+html[data-os='windows'] [data-os-chip='windows'] {
   display: none;
 }
 .later {

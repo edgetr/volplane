@@ -298,7 +298,7 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                 <span data-more={account.id}>
                   <Menu label={`More for ${title}`} align="end" disabled={!idle} trigger={<MoreIcon />}>
                     <MenuItem onSelect={() => setEditing({ id: account.id, label: account.label || '' })}>Edit label</MenuItem>
-                    {onAdd && <MenuItem onSelect={() => onAdd(account.id)}>{personalClient ? 'Change Google credentials…' : 'Use your own Google credentials…'}</MenuItem>}
+                    {onAdd && <MenuItem onSelect={() => onAdd(account.id)}>{personalClient ? 'Change Google credentials…' : 'Use your own Google Cloud project…'}</MenuItem>}
                     <MenuItem danger onSelect={() => askRemove(account.id, account.email)}>Remove</MenuItem>
                   </Menu>
                 </span>

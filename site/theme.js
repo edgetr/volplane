@@ -11,12 +11,14 @@
   root.dataset.theme = active
   root.dataset.shown = active
   const platform = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform ?? ''}`
-  if (/win/i.test(platform) || /windows/i.test(navigator.userAgent)) root.dataset.os = 'windows'
   // A phone or tablet can run neither build: the pages offer the link instead. An iPad's Safari
   // says Macintosh, but a Mac has no touch screen.
   const agent = navigator.userAgent
   if (/android|iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && navigator.maxTouchPoints > 0))
     root.dataset.device = 'phone'
+  else if (/win/i.test(platform) || /windows/i.test(agent)) root.dataset.os = 'windows'
+  else if (/linux|cros|x11/i.test(`${platform} ${agent}`)) root.dataset.os = 'linux'
+  else root.dataset.os = 'mac'
 })()
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -59,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // The phone note's button hands this page's address to the phone's share sheet, or copies it.
   for (const button of document.querySelectorAll('[data-share]')) {
-    const url = 'https://volplane.me'
+    const url = 'https://volplane.me/download'
     if (!navigator.share && !navigator.clipboard) continue
     button.hidden = false
     if (!navigator.share) button.textContent = 'Copy link'
@@ -97,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const base = document.querySelector('link[href$="flight.css"]').href.replace(/flight.css$/, '')
   const guides = [
-    ['getting-started', 'Getting started', 'install sign in google credentials first sync'],
+    ['getting-started', 'Getting started', 'install sign in google cloud project credentials first sync'],
     ['inbox', 'Inbox and triage', 'mark done undo labels waiting unread reading'],
     ['reminders', 'Reminders and send later', 'snooze schedule timers'],
     ['search', 'Search', 'syntax operators offline'],

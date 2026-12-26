@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ORDER, type TourStep } from './tour'
+import type { TourStep } from './tour'
 import { Kbd } from './ui'
 import { escapeFor, layerOpen } from './layers'
 
@@ -79,11 +79,15 @@ function place(anchor: Element | null, height: number, width: number, row = fals
 
 export function Tour({
   step,
+  steps,
+  empty,
   readerShown,
   onSkip,
   onClean
 }: {
   step: TourStep
+  steps: TourStep[]
+  empty: boolean
   // A conversation shows, so R replies to it.
   readerShown: boolean
   onSkip: () => void
@@ -143,7 +147,11 @@ export function Tour({
         <>Open a conversation with <Keys binding="↵" />, then press <Keys binding="R" /> to reply.</>
       )
     ) : step === 'palette' ? (
-      <>Press <Keys binding="⌘K" /> to find any command.</>
+      empty ? (
+        <>Press <Keys binding="C" /> to write a message or <Keys binding="⌘K" /> to find any command.</>
+      ) : (
+        <>Press <Keys binding="⌘K" /> to find any command.</>
+      )
     ) : (
       <>Archive everything before a date to start with a clean Inbox. You can undo it.</>
     )
@@ -174,7 +182,7 @@ export function Tour({
       <p key={step}>{text}</p>
       <div className="coach-actions">
         <span className="coach-steps" aria-hidden="true">
-          {ORDER.map((value) => (
+          {steps.map((value) => (
             <i key={value} data-on={value === step || undefined} />
           ))}
         </span>

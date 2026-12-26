@@ -822,10 +822,54 @@ it('with no account, the window is the first-run screen with one way to sign in'
   expect(cancelAccountConnection).toHaveBeenCalledTimes(1)
 })
 
+it('Escape cancels the browser handoff and returns the keyboard to sign-in for a retry', async () => {
+  let stop: () => void = () => {}
+  const connectAccount = vi.fn(() => new Promise<never>((_, reject) => {
+    stop = () => reject(new Error('Cancelled'))
+  }))
+  const cancelAccountConnection = vi.fn(async () => { stop(); return null })
+  const { user } = mount({
+    connection: 'disconnected',
+    signedOut: true,
+    rows: [],
+    overrides: { connectAccount, cancelAccountConnection, identities: async () => [] }
+  })
+  const signIn = () => screen.findByRole('button', { name: 'Sign in with Google' })
+  await user.click(await signIn())
+  expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Cancel sign-in' }))
+  await user.keyboard('{Escape}')
+  expect(cancelAccountConnection).toHaveBeenCalledOnce()
+  const retry = await signIn()
+  expect(document.activeElement).toBe(retry)
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(connectAccount).toHaveBeenCalledTimes(2))
+  await user.keyboard('{Escape}')
+})
+
+it('cancelling during account preparation never starts Google sign-in afterwards', async () => {
+  let finish: () => void = () => {}
+  const holdInput = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+  const connectAccount = vi.fn()
+  const { user } = mount({
+    connection: 'disconnected',
+    signedOut: true,
+    rows: [],
+    overrides: { holdInput, connectAccount, cancelAccountConnection: async () => null }
+  })
+  await user.click(await screen.findByRole('button', { name: 'Sign in with Google' }))
+  await waitFor(() => expect(holdInput).toHaveBeenCalled())
+  await user.keyboard('{Escape}')
+  finish()
+  await screen.findByRole('button', { name: 'Sign in with Google' })
+  expect(connectAccount).not.toHaveBeenCalled()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 it('with no embedded Google client, first run leads straight to personal setup', async () => {
   mount({ connection: 'setup', signedOut: true, unconfigured: true, rows: [], overrides: { identities: async () => [] } })
   const user = userEvent.setup()
-  const setup = await screen.findByRole('button', { name: 'Set up Google credentials' })
+  const setup = await screen.findByRole('button', { name: 'Set up a Google Cloud project' })
   await user.click(setup)
   expect(await screen.findByRole('button', { name: 'Open Google Cloud' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull()

@@ -64,7 +64,7 @@ const archived = {
   ]
 } as MailOperation
 
-function mount(settings: Partial<Settings> = {}) {
+function mount(settings: Partial<Settings> = {}, count = 3) {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -78,7 +78,7 @@ function mount(settings: Partial<Settings> = {}) {
     configurable: true,
     value: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
   })
-  const rows = ['r0', 'r1', 'r2'].map(row)
+  const rows = ['r0', 'r1', 'r2'].slice(0, count).map(row)
   const snapshot: Snapshot = {
     status: {
       connection: 'connected',
@@ -275,4 +275,32 @@ it('an account that can’t change mail now skips archiving and its Undo rather 
   await waitFor(() => expect(focusedRow()).toBe('r0'))
   await user.keyboard('j')
   await waitFor(() => expect(coach()?.textContent).toContain('to reply'))
+})
+
+it('finishes an empty Inbox welcome from the palette without suggesting a bulk archive', async () => {
+  const { user, saveSettings } = mount({}, 0)
+  await waitFor(() => expect(coach()?.textContent).toContain('write a message'))
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findByRole('dialog', { name: 'Volplane commands' })
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(coach()).toBeNull())
+  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ welcome: 'done' }))
+})
+
+it('offers a new message on an empty Inbox and lets the user start it directly', async () => {
+  const { user, bridge, saveSettings } = mount({}, 0)
+  await waitFor(() => expect(coach()?.textContent).toContain('write a message'))
+  await user.keyboard('c')
+  await waitFor(() => expect(bridge.createDraft).toHaveBeenCalledOnce())
+  expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ welcome: 'done' }))
+})
+
+it('teaches Reply with one conversation, where neither J nor K can move', async () => {
+  const { user } = mount({}, 1)
+  await waitFor(() => expect(coach()?.textContent).toContain('to reply'))
+  await waitFor(() => expect(focusedRow()).toBe('r0'))
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(coach()?.textContent).toContain('You write in the bar below'))
+  await user.keyboard('r')
+  await waitFor(() => expect(coach()?.textContent).toContain('to find any command'))
 })

@@ -79,7 +79,7 @@
         <p>Linux is in development. There are no phone apps.</p>
 
         <h2 id="install">Install and first open</h2>
-        <p><a href="../download.html">Download Volplane</a> for your computer. Mac builds are signed and notarized with Apple. The Windows installer does not have a paid Microsoft developer certificate yet, so Windows SmartScreen asks once before installing it.</p>
+        <p><a href="../download.html">Download Volplane</a> for your computer. Mac builds are signed and notarized with Apple. The Windows installer is unsigned, so SmartScreen may show a warning.</p>
         <h3>Mac</h3>
         <ol>
           <li>Open Volplane.dmg in your Downloads folder and drag Volplane into Applications.</li>
@@ -88,22 +88,22 @@
         <h3>Windows</h3>
         <ol>
           <li>Open Volplane-Setup.exe in your Downloads folder. It installs for your Windows account in one click and needs no administrator rights.</li>
-          <li>If SmartScreen shows “Windows protected your PC”, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Volplane installs and opens.</li>
+          <li>If SmartScreen warns you, check that you downloaded <strong>Volplane-Setup.exe</strong> from the official <a href="https://github.com/edgetr/volplane/releases/latest">Volplane release</a>. Cancel if you’re unsure.</li>
         </ol>
 
         <h2 id="sign-in">Sign in with Google</h2>
         <ol>
-          <li>On the first-run screen, choose <strong>Sign in with Google</strong>. Your browser opens Google’s sign-in page. Choose <strong>Cancel sign-in</strong> in Volplane to stop.</li>
+          <li>On the first-run screen, choose <strong>Sign in with Google</strong>. Your browser opens Google’s sign-in page. To stop, return to Volplane and choose <strong>Cancel sign-in</strong>.</li>
           <li>Google hasn’t verified Volplane yet. Review the permissions and continue only if you trust the app.</li>
           <li>Return to Volplane. Your Inbox opens.</li>
         </ol>
         <p>Volplane asks Google only for the access it needs to read, compose, send and organize mail and show your account name and photo. It never asks to permanently delete mail.</p>
         <p class="note">On a Mac with FileVault turned off, the first-run screen notifies you and offers a button to open System Settings so you can protect the local mailbox with your login password.</p>
 
-        <h2 id="personal">Use your own Google credentials</h2>
+        <h2 id="personal">Use your own Google Cloud project</h2>
         <p>You can use a Google project you control and keep automatic updates. Volplane still needs the same Gmail permissions. Using your project doesn’t verify the app or limit its access to mail.</p>
         <ol>
-          <li>Choose <strong>Use your own Google credentials</strong> on the sign-in screen or in Settings › Account › Add account. If you don’t see it, check for updates. A copy you built yourself may say <strong>Set up Google credentials</strong>.</li>
+          <li>Choose <strong>Use your own Google Cloud project</strong> on the sign-in screen or in Settings › Account › Add account. Earlier versions call this <strong>Use your own Google credentials</strong>. A copy you built yourself may say <strong>Set up a Google Cloud project</strong>.</li>
           <li>Choose <strong>Open Google Cloud</strong>. In <a href="https://console.cloud.google.com/auth/overview/personal?clientType=desktop">personal setup</a>, use the Google account you want to connect. Create a project, choose <strong>Desktop app</strong> and choose <strong>Create</strong>.</li>
           <li>Choose <strong>Download JSON</strong> before closing Google’s dialog. Drop that file into Volplane or choose it from your computer. Only use a file you created yourself.</li>
           <li>Choose <strong>Open Gmail API</strong>. If you see <strong>Enable</strong>, click it. If you see <strong>Manage</strong>, the API is already on. Return to Volplane and sign in with the same account.</li>
@@ -123,7 +123,7 @@
         </ul>
 
         <h2 id="welcome">Learn the basics</h2>
-        <p>After your first sign-in, Volplane shows six steps in your own Inbox. Each one moves on when you try it:</p>
+        <p>You can skip the welcome tips with <kbd>Esc</kbd>. If your Inbox is empty, press <kbd>C</kbd> to write a message. Here are the basics for an Inbox with mail:</p>
         <ol>
           <li>Move through the list with <kbd>J</kbd> and <kbd>K</kbd> or the arrow keys.</li>
           <li>Press <kbd>E</kbd> to mark a conversation done.</li>
@@ -132,7 +132,7 @@
           <li>Press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd> on Windows) to open <strong>Find a command</strong>.</li>
           <li>Choose <strong>Choose a date</strong> to archive older mail, or <strong>Not now</strong>.</li>
         </ol>
-        <p>Press <kbd>Esc</kbd> or choose Skip at any step to end it. To see it again, run <strong>Show the basics again</strong> from <strong>Find a command</strong>.</p>
+        <p>To see the tips again, run <strong>Show the basics again</strong> from <strong>Find a command</strong>.</p>
 
         <h2 id="clean-start">Archive older mail</h2>
         <p>Choose <strong>Archive everything before a date…</strong> in the account menu or in <strong>Find a command</strong>. It archives every Inbox conversation with no Inbox message from that date or later.</p>

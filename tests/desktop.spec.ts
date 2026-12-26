@@ -2114,7 +2114,7 @@ test('personal Google setup limits file access and discards an abandoned import'
   const app = await launchWith(directory)
   try {
     const page = await app.firstWindow()
-    await page.getByRole('button', { name: /Set up Google credentials|Use your own Google credentials/ }).click()
+    await page.getByRole('button', { name: /Set up a Google Cloud project|Use your own Google Cloud project/ }).click()
     const setup = page.getByRole('dialog')
     await expect(setup.getByRole('button', { name: 'Open Google Cloud' })).toBeFocused()
     // A renderer cannot give the bridge a path of its choosing or turn a script-created file into one.

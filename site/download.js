@@ -1,15 +1,3 @@
-// The download page. Runs in <head>, so the visitor's system is known before anything is drawn:
-// html[data-os] picks which download leads. Mac when it can't tell, including phones.
-;(() => {
-  const agent = navigator.userAgent
-  const platform = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform ?? ''}`
-  let os = 'mac'
-  if (/android|iphone|ipad|ipod/i.test(agent)) os = 'mac'
-  else if (/win/i.test(platform) || /windows/i.test(agent)) os = 'windows'
-  else if (/linux|cros|x11/i.test(`${platform} ${agent}`)) os = 'linux'
-  document.documentElement.dataset.os = os
-})()
-
 document.addEventListener('DOMContentLoaded', () => {
   // The released version, from the public releases repository. The link itself always points at
   // the newest release, so the page works the same when this can't be read.

@@ -19,7 +19,7 @@ it('adds an account by signing in with Google, saying first what Volplane does w
   expect(screen.queryByRole('button', { name: /Outlook|iCloud|Proton/ })).toBeNull()
   expect(screen.queryByLabelText(/password/i)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
-  await waitFor(() => expect(connect).toHaveBeenCalledWith({ provider: 'gmail' }))
+  await waitFor(() => expect(connect).toHaveBeenCalledWith({ provider: 'gmail' }, expect.any(Function)))
   expect(close).toHaveBeenCalledOnce()
 })
 it('offers guided import when the build has no Google client, and shows a failed sign-in', async () => {
@@ -49,7 +49,7 @@ it('keeps a chosen client on failure and clears the handle on switching back to 
   // An import can finish between frames. The new step must be ready for the keyboard as soon as it renders.
   const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
   try {
-    fireEvent.click(screen.getByRole('button', { name: 'Use your own Google credentials' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use your own Google Cloud project' }))
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open Google Cloud' }))
     fireEvent.click(screen.getByRole('button', { name: /Choose a JSON file/ }))
     const gmail = await screen.findByRole('button', { name: 'Open Gmail API' })
@@ -61,11 +61,32 @@ it('keeps a chosen client on failure and clears the handle on switching back to 
   expect(openLink).toHaveBeenCalledWith({ url: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=test-project' })
   fireEvent.click(signIn())
   expect(await screen.findByRole('alert')).toBeTruthy()
-  expect(connect).toHaveBeenCalledWith({ provider: 'gmail', clientHandle: handle })
+  expect(connect).toHaveBeenCalledWith({ provider: 'gmail', clientHandle: handle }, expect.any(Function))
   expect(forgetGoogleClient).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(forgetGoogleClient).toHaveBeenCalledWith({ handle })
   fireEvent.click(signIn())
   await screen.findByRole('alert')
-  expect(connect).toHaveBeenLastCalledWith({ provider: 'gmail' })
+  expect(connect).toHaveBeenLastCalledWith({ provider: 'gmail' }, expect.any(Function))
+})
+
+it('Escape cancels sign-in inside Add account before closing the dialog', async () => {
+  let stop: () => void = () => {}
+  const connect = () => new Promise<void>((_, reject) => {
+    stop = () => reject(new Error('Cancelled'))
+  })
+  const cancel = vi.fn(async () => { stop(); return null })
+  Object.defineProperty(window, 'volplane', { configurable: true, value: { cancelAccountConnection: cancel } })
+  const close = vi.fn()
+  render(<AddAccount open onClose={close} accounts={accounts(true)} onConnect={connect} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }))
+  const button = screen.getByRole('button', { name: 'Cancel sign-in' })
+  expect(document.activeElement).toBe(button)
+  fireEvent.keyDown(button, { key: 'Escape' })
+  expect(cancel).toHaveBeenCalledOnce()
+  const retry = await screen.findByRole('button', { name: 'Sign in with Google' })
+  expect(document.activeElement).toBe(retry)
+  expect(close).not.toHaveBeenCalled()
+  fireEvent.keyDown(retry, { key: 'Escape' })
+  expect(close).toHaveBeenCalledOnce()
 })

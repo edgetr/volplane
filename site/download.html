@@ -59,23 +59,30 @@
         </div>
         <div class="lead" data-for="windows">
           <h1>Volplane for Windows</h1>
-          <p class="meta"><span class="version" data-version="windows"></span>64-bit, Windows 10 or later.</p>
+          <p class="meta"><span class="version" data-version="windows"></span>64-bit Windows 10 or later.<br>The installer is unsigned. SmartScreen may warn you.</p>
           <a class="button" href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe">
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg><span>Download for Windows</span>
           </a>
+        </div>
+        <div class="lead" data-for="phone">
+          <h1>Volplane for Mac and Windows</h1>
+          <p class="meta">Open volplane.me/download on your computer.</p>
         </div>
         <div class="lead" data-for="linux">
           <h1>Volplane for Linux</h1>
           <p class="meta">The Linux version is in development.</p>
         </div>
 
-        <p class="also">
-          <span class="also-label">Also for</span>
-          <span class="also-label linux-only">Available for</span>
-          <a href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg" data-os-chip="mac"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Mac</a>
-          <span class="and">and</span>
-          <a href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe" data-os-chip="windows"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg>Windows</a>
-        </p>
+        <div class="also">
+          <p data-os-chip="mac">
+            <a href="https://github.com/edgetr/volplane/releases/latest/download/Volplane.dmg"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
+            <span>Apple silicon. macOS 13 or later.</span>
+          </p>
+          <p data-os-chip="windows">
+            <a href="https://github.com/edgetr/volplane/releases/latest/download/Volplane-Setup.exe"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9.5v9.5H2zM12.5 2H22v9.5h-9.5zM2 12.5h9.5V22H2zM12.5 12.5H22V22h-9.5z"/></svg>Download for Windows</a>
+            <span>64-bit Windows 10 or later. Unsigned installer.</span>
+          </p>
+        </div>
         <p class="m-next" data-next role="status" hidden>Downloading <span data-file>Volplane</span>. <a href="docs/getting-started.html">How to install it</a></p>
         <p class="m-phone"><button type="button" class="m-share" data-share hidden>Share link</button></p>
         </div>
@@ -86,7 +93,7 @@
         <h2 id="open-title">Help with setup</h2>
         <ul>
           <li><a href="docs/getting-started.html">Install and sign in</a></li>
-          <li><a href="docs/getting-started.html#personal">Use your own Google credentials</a></li>
+          <li><a href="docs/getting-started.html#personal">Use your own Google Cloud project</a></li>
           <li><a href="https://github.com/edgetr/volplane#build-it-yourself">Build from source</a></li>
           <li><a href="https://github.com/edgetr/volplane/releases/latest">Release notes</a></li>
           <li><a href="mailto:founder@edgetr.tech">Email support</a></li>
