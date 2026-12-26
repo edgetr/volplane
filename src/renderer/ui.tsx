@@ -81,7 +81,7 @@ const ITEMS =
 export const useMenuClose = () => useContext(MenuContext)
 
 // Shared by Menu and ContextMenu: focus the first (or checked) item, Escape and Tab close,
-// arrows move, and a pointer outside the panel dismisses it.
+// arrows and Home/End move focus, and a pointer outside the panel dismisses it.
 function useMenuPanel(open: boolean, close: () => void, dismiss: (target: Node) => void) {
   const panel = useRef<HTMLDivElement>(null)
   const latest = useRef({ close, dismiss })
@@ -120,6 +120,11 @@ function useMenuPanel(open: boolean, close: () => void, dismiss: (target: Node) 
       event.preventDefault()
       event.stopPropagation()
       latest.current.close()
+    } else if (event.key === 'Home' || event.key === 'End') {
+      // Native scrolling alone can leave Enter targeting an item outside the viewport.
+      event.preventDefault()
+      event.stopPropagation()
+      items.at(event.key === 'Home' ? 0 : -1)?.focus()
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       event.stopPropagation()
