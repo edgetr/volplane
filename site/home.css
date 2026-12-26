@@ -97,12 +97,22 @@
   height: 16px;
   fill: currentColor;
 }
+.m-requirements {
+  flex-basis: 100%;
+  color: white;
+  font-size: 15px;
+  text-shadow: 0 1px 7px #190e2f;
+}
+html[data-device='phone'] .m-requirements,
+html[data-os='linux'] .m-hero .os-mac,
+.m-button.linux-only,
 .m-button.os-win {
   display: none;
 }
 html[data-os='windows'] .m-button.os-mac {
   display: none;
 }
+html[data-os='linux'] .m-button.linux-only,
 html[data-os='windows'] .m-button.os-win {
   display: inline-flex;
 }

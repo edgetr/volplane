@@ -3770,7 +3770,6 @@ export function App() {
   // The one-time welcome (Welcome.tsx): on the real Inbox of the main window, once settings are
   // read, until it is finished or skipped. Help → Show the basics again plays it again.
   const touring = settingsLoaded && settings.welcome === 'pending' && !popupId && !!status.account && ready
-  const tour = useTour(settingsLoaded && settings.welcome === 'pending', touring, rows.length > 0, status.canModify)
   const endTour = () => {
     updateSettings({
       ...settings,
@@ -3779,6 +3778,7 @@ export function App() {
       sendHint: settings.sendHint === 'off' ? 'pending' : settings.sendHint
     })
   }
+  const tour = useTour(settingsLoaded && settings.welcome === 'pending', touring, rows.length, status.canModify, endTour)
   // The AI setup card shows in the Inbox while no AI key is set up, after the welcome, until it is
   // answered or put away with Not now.
   const aiMissing =
@@ -4075,9 +4075,12 @@ export function App() {
   }
   const switchAccountRef = useRef(switchAccount)
   switchAccountRef.current = switchAccount
-  const connectAccount = async (input: ConnectAccount) => {
+  const connectAccount = async (input: ConnectAccount, cancelled: () => boolean) => {
     await prepareAccountChange()
     try {
+      // Escape may have arrived while a draft or mail action was finishing,
+      // before main had a browser sign-in to cancel.
+      if (cancelled()) throw new Error('Sign-in cancelled.')
       const fresh = await window.volplane.connectAccount(input)
       if (fresh.status.account)
         adoptAccount(await window.volplane.selectAccount({ accountId: fresh.status.account.id }))
@@ -5400,7 +5403,7 @@ export function App() {
             rememberFocus()
             setAccountSetup({ personal: true })
           }}
-          onConnect={() => connectAccount({ provider: 'gmail' })}
+          onConnect={(cancelled) => connectAccount({ provider: 'gmail' }, cancelled)}
         />
       ) : (
         sidebar
@@ -6480,9 +6483,12 @@ export function App() {
       {accountSetup && <AddAccount
         open
         {...accountSetup}
-        onClose={() => {
+        onClose={(connected) => {
           setAccountSetup(null)
-          restoreDialogFocus()
+          if (!connected && !firstRun) {
+            setSettingsInitialSection('Account')
+            setSettingsOpen(true)
+          } else restoreDialogFocus()
         }}
         accounts={accounts}
         onConnect={connectAccount}
@@ -6524,6 +6530,8 @@ export function App() {
       {touring && (
         <Suspense fallback={null}><Tour
           step={tour.step}
+          steps={tour.steps}
+          empty={!rows.length}
           readerShown={command('reply').enabled}
           onSkip={endTour}
           onClean={() => {

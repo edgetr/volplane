@@ -486,3 +486,14 @@ it.each(['success', 'failure'] as const)('waits for Work reconciliation %s befor
   expect(screen.queryByText('Private Work operation detail')).toBeNull()
   expect(screen.queryByText('Private Work reconcile error')).toBeNull()
 })
+
+it('closing Add account returns to Account settings without changing mailboxes', async () => {
+  const mounted = mount(true)
+  await openAccountSettings()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add account' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Add account' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+  await screen.findByRole('button', { name: 'Add account' })
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(mounted.selectAccount).not.toHaveBeenCalled()
+})

@@ -17,9 +17,9 @@ export function AddAccount({
   replaceAccountId
 }: {
   open: boolean
-  onClose: () => void
+  onClose: (connected: boolean) => void
   accounts: AccountsView | null
-  onConnect: (input: ConnectAccount) => Promise<void>
+  onConnect: (input: ConnectAccount, cancelled: () => boolean) => Promise<void>
   personal?: boolean
   replaceAccountId?: string
 }) {
@@ -35,7 +35,7 @@ export function AddAccount({
   const action = useRef<HTMLButtonElement>(null)
   // A frame can run before React replaces the old step after an asynchronous import.
   useLayoutEffect(() => {
-    if (open && !busy) action.current?.focus()
+    if (open && busy !== 'import') action.current?.focus()
   }, [open, busy, own, file])
   useEffect(() => {
     if (file)
@@ -74,14 +74,18 @@ export function AddAccount({
         provider: 'gmail',
         ...(replaceAccountId && { replaceAccountId }),
         ...(own && file && { clientHandle: file.handle })
-      })
-      onClose()
+      }, () => cancelled.current)
+      onClose(true)
     } catch (cause) {
       if (!cancelled.current) setError(errorMessage(cause))
     } finally {
       busyRef.current = false
       setBusy(null)
     }
+  }
+  const cancel = () => {
+    cancelled.current = true
+    void window.volplane.cancelAccountConnection({}).catch((cause) => setError(errorMessage(cause)))
   }
   const toggle = () => {
     setOwn(!own)
@@ -93,7 +97,7 @@ export function AddAccount({
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
-        if (!next && !busyRef.current) onClose()
+        if (!next && !busyRef.current) onClose(false)
       }}
     >
       <Dialog.Portal>
@@ -101,6 +105,11 @@ export function AddAccount({
         <Dialog.Content
           className="dialog add-account-dialog"
           aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            if (busy !== 'connect') return
+            event.preventDefault()
+            if (!event.isComposing && !event.repeat) cancel()
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             action.current?.focus()
@@ -109,7 +118,7 @@ export function AddAccount({
           <div className="dialog-heading">
             <Dialog.Title>
               {own
-                ? 'Use your own Google credentials'
+                ? 'Use your own Google Cloud project'
                 : replaceAccountId
                   ? 'Use Volplane’s Google sign-in'
                   : 'Add account'}
@@ -150,12 +159,8 @@ export function AddAccount({
               <button
                 type="button"
                 className="text-button accent"
-                onClick={() => {
-                  cancelled.current = true
-                  void window.volplane
-                    .cancelAccountConnection({})
-                    .catch((cause) => setError(errorMessage(cause)))
-                }}
+                ref={action}
+                onClick={cancel}
               >
                 Cancel sign-in
               </button>
@@ -254,7 +259,7 @@ export function AddAccount({
                     ? replaceAccountId
                       ? 'Use Volplane’s Google sign-in'
                       : 'Back'
-                    : 'Use your own Google credentials'}
+                    : 'Use your own Google Cloud project'}
                 </button>
               )}
             </div>

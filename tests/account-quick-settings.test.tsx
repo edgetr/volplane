@@ -129,7 +129,7 @@ it('each row has a More menu with Edit label and Remove, and no always-visible R
   const more = screen.getByRole('button', { name: 'More for Work' })
   more.focus()
   fireEvent.click(more)
-  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit label', 'Use your own Google credentials…', 'Remove'])
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit label', 'Use your own Google Cloud project…', 'Remove'])
   expect(screen.getByRole('menuitem', { name: 'Remove' }).classList.contains('danger')).toBe(true)
   expect(screen.getByRole('menuitem', { name: 'Edit label' }).classList.contains('danger')).toBe(false)
   // Escape closes only the menu and focus goes back to the button.
@@ -141,7 +141,7 @@ it('each row has a More menu with Edit label and Remove, and no always-visible R
   expect(document.activeElement).toBe(more)
   expect(escape).not.toHaveBeenCalled()
   fireEvent.click(more)
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Use your own Google credentials…' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use your own Google Cloud project…' }))
   expect(props.onAdd).toHaveBeenCalledWith('work')
 })
 
