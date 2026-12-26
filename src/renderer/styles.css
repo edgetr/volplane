@@ -641,7 +641,8 @@ button.tab:active,
   scrollbar-width: none;
 }
 .workspace.split .topbar-left > .tabs {
-  margin-left: calc(28px - var(--content-left));
+  margin-left: calc(36px - var(--content-left));
+  max-width: calc(var(--list-width) - 44px);
 }
 .tab {
   display: inline-flex;
@@ -1003,6 +1004,14 @@ button.tab:hover {
   background: none;
   box-shadow: none;
 }
+.sidebar .account-picker:not(.compact) {
+  /* Reserve the two-line trigger even when only the address is shown. */
+  min-height: 44px;
+}
+.sidebar .account-picker .account-identity strong:only-child {
+  font-weight: 500;
+  font-size: 0.8571rem;
+}
 .sidebar .account-picker .account-identity strong {
   font-size: 0.9286rem;
 }
@@ -1163,7 +1172,7 @@ button.tab:hover {
     'gutter summary summary';
   row-gap: var(--split-row-gap);
   min-height: var(--split-row-height);
-  padding: var(--split-row-pad) 14px var(--split-row-pad) 30px;
+  padding: var(--split-row-pad) 16px;
 }
 :root[data-density='compact'] .workspace.split .mail-row {
   line-height: 1.25;
@@ -1266,14 +1275,13 @@ textarea,
   align-items: flex-end;
   margin: 0 8px;
   padding: 0 24px 5px 68px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 0.8571rem;
   line-height: 1.3;
   white-space: nowrap;
 }
 :root[data-density='compact'] .date-group {
   padding-bottom: 3px;
-  font-size: 0.7857rem;
 }
 /* The selected row is a rounded inset highlight, never a coloured side bar
    (docs/design/DESIGN.md). The 8px inset keeps the list edge quiet. */
@@ -3109,7 +3117,7 @@ textarea,
   outline: none;
 }
 [cmdk-input]::placeholder {
-  color: var(--faint);
+  color: var(--muted);
 }
 [cmdk-list] {
   max-height: min(400px, 56vh);
@@ -3141,7 +3149,7 @@ textarea,
 }
 [cmdk-group-heading] {
   padding: 10px 12px 4px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 0.7857rem;
   font-weight: 600;
 }
@@ -3214,6 +3222,52 @@ textarea,
 }
 .shortcut-dialog {
   width: min(680px, calc(100vw - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shortcut-dialog .dialog-heading {
+  flex: none;
+}
+.shortcut-dialog .dialog-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 240px;
+  margin-left: auto;
+  font-size: 0.9286rem;
+}
+.shortcut-dialog .dialog-input::placeholder {
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .shortcut-dialog .dialog-heading {
+    flex-wrap: wrap;
+  }
+  .shortcut-dialog .dialog-input {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+    margin-right: 6px;
+  }
+}
+.shortcut-groups {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -8px;
+  padding: 2px 8px 8px;
+}
+.shortcut-groups h3 {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.8571rem;
+  font-weight: 600;
+}
+.shortcut-list > div > span:first-child {
+  overflow-wrap: anywhere;
+}
+.shortcut-list .kbd {
+  flex-shrink: 0;
+  margin-left: 0;
 }
 /* Columns read top to bottom, each group kept whole where it fits; spacing separates the rows. */
 .shortcut-columns {
@@ -5564,21 +5618,6 @@ textarea,
   justify-content: flex-start;
   gap: 12px;
 }
-.shortcut-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 2px 4px 8px;
-}
-.shortcut-groups:focus {
-  outline: none;
-}
-.shortcut-groups h3 {
-  margin-bottom: 4px;
-  color: var(--faint);
-  font-size: 0.7857rem;
-  font-weight: 600;
-}
 .dialog-list > button span {
   grid-column: 1 / -1;
 }
@@ -5708,17 +5747,6 @@ textarea,
 .setting-row > .segmented {
   flex-direction: row;
   flex-wrap: nowrap;
-}
-.shortcut-dialog {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.shortcut-dialog .shortcut-groups {
-  min-height: 0;
-  overflow-y: auto;
-  margin: 0 -8px;
-  padding: 2px 12px 8px;
 }
 .compose-body.quote-folded .compose-editor > blockquote:last-of-type {
   display: none;

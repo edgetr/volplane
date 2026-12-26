@@ -46,6 +46,18 @@ it('the menu lists each account with its unread count and key, switches in one c
   expect(screen.getAllByRole('menuitemradio').map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'false'])
 })
 
+it('names an unlabeled account once and keeps reconnect guidance in the menu', () => {
+  const account = { id: 'work', email: 'owner@work.invalid', name: 'Owner' }
+  const one: AccountsView = {
+    ...accounts,
+    accounts: [{ ...accounts.accounts[0]!, account, connection: 'expired' }]
+  }
+  render(<AccountQuickSettings accounts={one} activeAccountId="work" onSwitch={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Account: owner@work.invalid' }))
+  const row = screen.getByRole('menuitemradio', { name: /Reconnect needed/ })
+  expect(row.textContent?.split(account.email)).toHaveLength(2)
+})
+
 it('one account lists no keys', () => {
   Object.defineProperty(window, 'volplane', { configurable: true, value: {} })
   const one = { ...accounts, accounts: accounts.accounts.slice(0, 1) }

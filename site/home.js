@@ -63,6 +63,8 @@
       [...cockpit.querySelectorAll('[data-split-list]')].map((ul) => [ul.dataset.splitList, ul])
     )
     const msgEl = cockpit.querySelector('[data-cockpit-msg]')
+    const empty = cockpit.querySelector('.cockpit-empty')
+    const rowActions = cockpit.querySelectorAll('[data-ck]:not([data-ck="z"])')
     const replyBar = cockpit.querySelector('[data-cockpit-reply]')
     const replyTo = cockpit.querySelector('[data-reply-to]')
     const replySubj = cockpit.querySelector('[data-reply-subj]')
@@ -72,7 +74,6 @@
     let activeSplit = 'priority'
 
     let inboxVisible = true
-    let archiving = false
 
     const activeList = () => splitLists[activeSplit]
     const rows = () => [...(activeList()?.querySelectorAll('.mail-row') ?? [])]
@@ -82,22 +83,43 @@
       return idx >= 0 ? idx : 0
     }
 
+    for (const [name, list] of Object.entries(splitLists)) {
+      list.setAttribute('role', 'listbox')
+      list.querySelectorAll('.mail-row').forEach((row, i) => {
+        row.id = `demo-${name}-${i}`
+        row.setAttribute('role', 'option')
+      })
+    }
+
     const updateStatus = (text = '') => {
       if (msgEl) msgEl.textContent = text
     }
 
     const closeReply = () => {
+      if (document.activeElement === replyClose) {
+        cockpit.querySelector('[data-ck="r"]')?.focus({ preventScroll: true })
+      }
       if (replyBar) replyBar.hidden = true
     }
 
     const select = (index, statusText) => {
       const all = rows()
+      empty.hidden = all.length > 0
+      rowActions.forEach((button) => button.setAttribute('aria-disabled', String(!all.length)))
+      activeList().tabIndex = all.length ? 0 : -1
       if (!all.length) {
+        if (document.activeElement === activeList()) cockpit.querySelector('[data-ck="z"]').focus({ preventScroll: true })
+        activeList().removeAttribute('aria-activedescendant')
         updateStatus(statusText)
         return
       }
       const next = (index + all.length) % all.length
-      all.forEach((row, i) => row.classList.toggle('selected', i === next))
+      all.forEach((row, i) => {
+        row.classList.toggle('selected', i === next)
+        row.setAttribute('aria-selected', String(i === next))
+      })
+      activeList().setAttribute('aria-activedescendant', all[next].id)
+      if (document.activeElement === activeList()) all[next].scrollIntoView({ block: 'nearest', behavior: 'instant' })
       if (replyBar && !replyBar.hidden) {
         const row = all[next]
         if (replyTo) replyTo.textContent = `Reply to ${row.dataset.sender ?? ''}`
@@ -119,34 +141,23 @@
       for (const [key, ul] of Object.entries(splitLists)) {
         ul.hidden = key !== name
       }
-      const all = rows()
-      const idx = all.findIndex((row) => row.classList.contains('selected'))
-      select(idx >= 0 ? idx : 0)
+      select(current())
     }
 
-    const archive = async () => {
-      if (archiving) return
-      const list = activeList()
-      const split = activeSplit
+    switchSplit(activeSplit)
+
+    const archive = () => {
       const all = rows()
-      if (!list || !all.length) {
-        updateStatus('No mail left. Press Z to undo.')
-        return
-      }
+      if (!all.length) return
       const index = current()
       const row = all[index]
-      if (!row || row.classList.contains('leaving')) return
-      archiving = true
       closeReply()
       light('e')
-      row.classList.add('leaving')
-      await wait(still ? 0 : 220)
-      row.classList.remove('leaving', 'selected')
+      // Commit before the next keydown so Z always undoes the row E just removed.
       const sender = row.dataset.sender ?? 'Conversation'
       row.remove()
-      archivedBySplit[split].push({ row, index, sender })
-      if (split === activeSplit) select(Math.min(index, rows().length - 1), rows().length ? `Marked done: ${sender}` : 'No mail left. Press Z to undo.')
-      archiving = false
+      archivedBySplit[activeSplit].push({ row, index, sender })
+      select(Math.min(index, rows().length - 1), `Marked done: ${sender}`)
     }
 
     const undo = () => {
@@ -171,11 +182,13 @@
       if (replyTo) replyTo.textContent = `Reply to ${row.dataset.sender ?? ''}`
       if (replySubj) replySubj.textContent = `Re: ${row.dataset.subject ?? ''}`
       replyBar.hidden = false
+      replyBar.scrollIntoView({ block: 'nearest', behavior: 'instant' })
       updateStatus()
     }
 
     const step = (by) => {
-      light('move')
+      if (!rows().length) return
+      light(by > 0 ? 'j' : 'k')
       select(current() + by)
     }
 
@@ -194,7 +207,6 @@
     cockpit.addEventListener('click', (event) => {
       const row = event.target.closest?.('.mail-row')
       if (row && activeList()?.contains(row)) {
-
         const idx = rows().indexOf(row)
         if (idx >= 0) select(idx)
         return
@@ -203,21 +215,21 @@
       if (!ck) return
 
       const action = ck.dataset.ck
-      if (action === 'move') step(1)
+      if (action === 'j') step(1)
+      else if (action === 'k') step(-1)
       else if (action === 'e') archive()
       else if (action === 'r') openReply()
       else if (action === 'z') undo()
     })
 
     replyClose?.addEventListener('click', () => {
-
       closeReply()
       updateStatus()
     })
 
     addEventListener('keydown', (event) => {
       if (document.documentElement.dataset.palette === 'open') return
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (event.key === 'Escape' && replyBar && !replyBar.hidden) {
         event.preventDefault()
         closeReply()
@@ -229,6 +241,11 @@
 
       const key = event.key.toLowerCase()
       const focusedInside = cockpit.contains(document.activeElement)
+      if (document.activeElement === activeList() && ['Home', 'End'].includes(event.key)) {
+        event.preventDefault()
+        select(event.key === 'Home' ? 0 : rows().length - 1)
+        return
+      }
       if (key === 'j' || (focusedInside && event.key === 'ArrowDown')) {
         event.preventDefault()
 

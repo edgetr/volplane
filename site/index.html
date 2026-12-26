@@ -68,7 +68,7 @@
         <div class="cockpit" tabindex="-1">
           <div class="cockpit-bar">
             <div class="cockpit-splits" role="tablist" aria-label="Inbox splits">
-              <button type="button" class="split-tab" role="tab" aria-selected="true" data-split-tab="priority">Priority</button>
+              <button type="button" class="split-tab" role="tab" aria-selected="true" data-split-tab="priority">Important</button>
               <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="other">Other</button>
               <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="waiting">Waiting</button>
             </div>
@@ -76,7 +76,7 @@
 
           <div class="cockpit-body">
             <div class="cockpit-main">
-              <ul class="mail" data-split-list="priority" aria-label="Priority inbox threads">
+              <ul class="mail" data-split-list="priority" aria-label="Important inbox threads">
                 <li class="mail-row unread selected" data-sender="Lena Hoffmann" data-subject="Lisbon: Thursday works">
                   <span class="dot" aria-hidden="true"></span>
                   <span class="avatar av-a" aria-hidden="true">L</span>
@@ -183,6 +183,7 @@
                 </li>
               </ul>
 
+              <p class="cockpit-empty" role="status" hidden>No mail left. Use Undo to restore a conversation.</p>
               <div class="cockpit-reply" data-cockpit-reply hidden>
                 <div class="cockpit-reply-copy">
                   <strong data-reply-to>Reply to Lena Hoffmann</strong>
@@ -194,8 +195,9 @@
           </div>
 
           <div class="cockpit-foot">
-            <div class="cockpit-keys" aria-label="Interactive inbox shortcuts">
-              <button type="button" class="ck-btn" data-ck="move"><kbd>J</kbd><kbd>K</kbd><span>Move</span></button>
+            <div class="cockpit-keys" role="group" aria-label="Interactive inbox shortcuts">
+              <button type="button" class="ck-btn" data-ck="j"><kbd>J</kbd><span>Next</span></button>
+              <button type="button" class="ck-btn" data-ck="k"><kbd>K</kbd><span>Previous</span></button>
               <button type="button" class="ck-btn" data-ck="e"><kbd>E</kbd><span>Done</span></button>
               <button type="button" class="ck-btn" data-ck="r"><kbd>R</kbd><span>Reply</span></button>
               <button type="button" class="ck-btn" data-ck="z"><kbd>Z</kbd><span>Undo</span></button>

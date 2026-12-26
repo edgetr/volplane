@@ -441,6 +441,32 @@ it('the account keys read Ctrl on Windows, in the account menu and in shortcut h
   const entry = within(help).getByText('Switch to Work').parentElement!
   expect(entry.querySelector('kbd')!.textContent).toBe('Ctrl+1')
   expect(within(help).getByText('All inboxes')).toBeTruthy()
+  const filter = within(help).getByRole('textbox', { name: 'Filter shortcuts' })
+  expect(document.activeElement).toBe(filter)
+  await user.keyboard('ctrl+1')
+  expect(within(help).getByText('Switch to Work')).toBeTruthy()
+  expect(within(help).queryByText('All inboxes')).toBeNull()
+  expect(selected()).toBe('personal')
+})
+
+it('filters shortcut help without running mail commands and resets on reopen', async () => {
+  const { user, bridge } = mount()
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  const row = document.querySelector<HTMLElement>('.mail-row.selected')!
+  row.focus()
+  await user.keyboard('?')
+  const help = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
+  await user.keyboard('archive')
+  expect(within(help).getByText('Mark done')).toBeTruthy()
+  expect(within(help).queryByText('Next conversation')).toBeNull()
+  await user.keyboard('jk')
+  expect(within(help).getByRole('status').textContent).toBe('No matching shortcuts')
+  expect(bridge.prepareAction).not.toHaveBeenCalled()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(row))
+  await user.keyboard('?')
+  const reopened = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
+  expect(within(reopened).getByText('Next conversation')).toBeTruthy()
 })
 
 it('in a wide window the navigation’s labels push the mail aside and stay, kept as a setting', async () => {
