@@ -154,6 +154,22 @@ it('reads bulk preflight metadata together while keeping safety checks, frozen t
   expect(box.modified).toEqual([])
 })
 
+it('asks Gmail only about the messages an action changes, and Undo reverts those alone', async () => {
+  const box = mailbox(1, 12), owner = box.owner()
+  for (const id of ['t0-m4', 't0-m11']) box.labels.set(id, ['INBOX', 'UNREAD'])
+  const profile = vi.spyOn(box.gmail, 'profile'), read = vi.spyOn(box.gmail, 'messageLabels')
+  const operation = await owner.prepare(['t0'], 'read')
+  const done = await owner.execute(operation.id)
+  expect(read.mock.calls.map(([id]) => id)).toEqual(['t0-m4', 't0-m11'])
+  expect(profile).toHaveBeenCalledTimes(2)
+  expect(box.modified).toEqual(['t0-m4', 't0-m11'])
+  expect(done.state).toBe('reconciled')
+  expect(done.items.map((item) => item.state)).toEqual(Array(12).fill('reconciled'))
+  expect((await owner.undo(operation.id)).applied).toBe(1)
+  expect(box.modified).toEqual(['t0-m4', 't0-m11', 't0-m4', 't0-m11'])
+  expect([...box.labels].filter(([, labels]) => labels.includes('UNREAD')).map(([id]) => id)).toEqual(['t0-m4', 't0-m11'])
+})
+
 it('reads reconciliation metadata together while keeping a failed conversation separate from answered siblings', async () => {
   const box = mailbox(6), owner = box.owner()
   const operation = await owner.prepare(box.ids, 'archive')

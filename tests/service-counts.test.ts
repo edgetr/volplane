@@ -64,11 +64,13 @@ function service(connected = false) {
     inbox: (_account: string, options: ListWindow = {}) => windowRows(rows, options).rows,
     inboxWindow: (_account: string, options: ListWindow = {}) => windowRows(rows, options),
     inboxCounts: () => ({ total: rows.length, unread: 0 }),
-    inboxFacts: () =>
+    inboxKeys: () =>
       cached.map((value) => {
         const shown = summarize(value).row
-        return { id: value.id, date: shown.date, unread: shown.unread, thread: value }
+        return { id: value.id, date: shown.date, unread: shown.unread }
       }),
+    changedAfter: () => [],
+    facts: () => new Map(cached.map((value) => [value.id, value])),
     rows: (_account: string, ids: string[]) =>
       new Map(ids.map((id) => [id, summarize(cached.find((value) => value.id === id)!).row])),
     backfill: () => [{ scope: 'inbox', pageToken: 'next', since: null, oldest: 1, listed: 445, total: 900, done: false }],
