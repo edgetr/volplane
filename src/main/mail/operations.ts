@@ -581,6 +581,13 @@ export class MailOperations {
       let submitted = false
       let safetyThread: Thread | undefined
       const safetyGuard = safety ?? this.safety
+      // Nothing to send for this message, whatever its labels are now: most of a long conversation
+      // when one message in it is read or archived. No request, and none of the quota other mail needs.
+      // Written with the next save, which comes before anything is sent.
+      if (!operation.undoOf && !safetyGuard && !item.delta.add.length && !item.delta.remove.length) {
+        item.state = 'reconciled'
+        continue
+      }
       try {
         // Message history can be old even after a fresh read. Capture a current
         // mailbox boundary before the final per-message preflight, never after POST.

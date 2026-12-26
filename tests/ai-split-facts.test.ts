@@ -66,11 +66,14 @@ function harness() {
       threads(id).flatMap((thread) => thread.messages).filter((value) => ids.includes(value.id)),
     row,
     inbox: (id: string) => threads(id).flatMap((thread) => row(id, thread.id) ?? []),
-    inboxFacts: (id: string) =>
+    inboxKeys: (id: string) =>
       threads(id).map((thread) => {
         const value = row(id, thread.id)!
-        return { id: thread.id, date: value.date, unread: value.unread, thread }
+        return { id: thread.id, date: value.date, unread: value.unread }
       }),
+    changedAfter: (id: string) => threads(id).map((thread) => thread.id),
+    facts: (id: string, ids: string[]) =>
+      new Map(threads(id).flatMap((thread) => (ids.includes(thread.id) ? [[thread.id, thread] as const] : []))),
     rows: (id: string, ids: string[]) => new Map(ids.map((threadId) => [threadId, row(id, threadId)!])),
     inboxCounts: (id: string) => ({ total: threads(id).length, unread: 0 }),
     backfill: () => [],

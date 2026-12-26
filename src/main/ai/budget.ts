@@ -1,13 +1,19 @@
 // The text tokenizer is local. Provider templates, attachment rendering and other
 // tokenizers vary, so leave room for them and replace estimates with reported usage.
+import { createRequire } from 'node:module'
 import { GptEncoding } from 'gpt-tokenizer/GptEncoding'
-import ranks from 'gpt-tokenizer/bpeRanks/o200k_base'
 import type { AiModel, AiProvider } from '../../shared/ai'
 import type { AiFile, AiTurn, ToolSpec } from './sse'
 
-// Build the lookup tables only when a request needs token counts.
+// The tokenizer's 200,000 ranks are read, and its lookup tables built, only when a request needs
+// token counts: a start without AI never pays for them. The app's build keeps them in a file of
+// their own beside main (electron.vite.config.ts); tests read the package's.
+declare const __VOLPLANE_TOKEN_RANKS__: string | undefined
+const RANKS = typeof __VOLPLANE_TOKEN_RANKS__ === 'string' ? __VOLPLANE_TOKEN_RANKS__ : 'gpt-tokenizer/bpeRanks/o200k_base'
+type Ranks = ReturnType<Parameters<typeof GptEncoding.getEncodingApi>[1]>
 let encoding: GptEncoding | undefined
-const tokenizer = () => encoding ??= GptEncoding.getEncodingApi('o200k_base', () => ranks)
+const tokenizer = () =>
+  (encoding ??= GptEncoding.getEncodingApi('o200k_base', () => (createRequire(import.meta.url)(RANKS) as { default: Ranks }).default))
 const literal = { disallowedSpecial: new Set<string>() }
 export const tokens = (text: string) => tokenizer().countTokens(text, literal)
 export function clipped(text: string, limit: number) {
