@@ -585,7 +585,10 @@ export function MessageCard({
           <Dialog.Content
             className="dialog attachment-preview"
             aria-describedby={undefined}
-            onKeyDownCapture={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              // Let the dialog loop Tab and the PDF viewer receive its page keys.
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') event.stopPropagation()
+            }}
             onCloseAutoFocus={(event) => {
               event.preventDefault()
               if (focusOwner.current === currentScope.current && previewFocus.current?.isConnected)

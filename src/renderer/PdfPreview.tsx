@@ -133,7 +133,8 @@ export function PdfPreview({ resource }: { resource: Request<'previewAttachment'
         <div className="pdf-pages" aria-label="PDF pages">
           <button
             className="text-button"
-            disabled={page === 1}
+            aria-disabled={page === 1}
+            tabIndex={page === 1 ? -1 : 0}
             aria-keyshortcuts="ArrowLeft"
             onClick={() => setPage((current) => Math.max(1, current - 1))}
           >
@@ -144,7 +145,8 @@ export function PdfPreview({ resource }: { resource: Request<'previewAttachment'
           </span>
           <button
             className="text-button"
-            disabled={page === pdf.numPages}
+            aria-disabled={page === pdf.numPages}
+            tabIndex={page === pdf.numPages ? -1 : 0}
             aria-keyshortcuts="ArrowRight"
             onClick={() => setPage((current) => Math.min(pdf.numPages, current + 1))}
           >
