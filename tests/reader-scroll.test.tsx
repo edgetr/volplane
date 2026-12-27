@@ -220,14 +220,14 @@ it('Up scrolls to the top of the conversation, then enters its controls; Down re
   fireEvent.keyDown(heading, { key: 'ArrowUp', repeat: true })
   expect(document.activeElement).toBe(heading)
   await user.keyboard('{ArrowUp}')
-  expect(document.activeElement).toBe(control('Back to inbox'))
+  expect(document.activeElement).toBe(control('Back to list'))
   // Left and Right cross the controls in visual order, past the disabled previous and next
   // conversation buttons (this is the only one), and stop at the ends.
   const order: [string, string][] = [
-    ['{ArrowLeft}', 'Back to inbox'],
+    ['{ArrowLeft}', 'Back to list'],
     ['{ArrowRight}', 'New message'],
     ['{ArrowRight}', 'New message'],
-    ['{ArrowLeft}', 'Back to inbox']
+    ['{ArrowLeft}', 'Back to list']
   ]
   for (const [key, name] of order) {
     await user.keyboard(key)
@@ -240,7 +240,7 @@ it('Up scrolls to the top of the conversation, then enters its controls; Down re
   const header = document.querySelector<HTMLElement>('[data-message="second"] .message-header')!
   header.focus()
   await user.keyboard('{ArrowUp}')
-  expect(document.activeElement).toBe(control('Back to inbox'))
+  expect(document.activeElement).toBe(control('Back to list'))
   await user.keyboard('{ArrowDown}')
   expect(document.activeElement).toBe(header)
   // Never from the reply field.

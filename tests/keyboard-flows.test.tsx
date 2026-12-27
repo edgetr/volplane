@@ -318,6 +318,10 @@ it('at launch and after G S, a filter or Inbox, the view’s selected row has fo
   await user.keyboard('gs')
   await waitFor(() => expect(focusedRow()).toBe('star-r0'))
   expect(screen.getByRole('list', { name: 'Starred conversations' }).contains(document.activeElement)).toBe(true)
+  await user.keyboard('{Enter}')
+  const back = await screen.findByRole('button', { name: 'Back to list' })
+  await user.click(back)
+  expect(await screen.findByRole('list', { name: 'Starred conversations' })).toBeTruthy()
   // Back in the Inbox, on the row it was left on: each view keeps its place.
   await user.keyboard('gi')
   await waitFor(() => expect(focusedRow()).toBe('r1'))
