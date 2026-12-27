@@ -626,6 +626,27 @@ button.tab:active,
   align-items: center;
   gap: 2px;
 }
+/* At high zoom with navigation labels open, let the view name or search
+   field use the full row. Keep the second row clear of the caption buttons. */
+@media (max-width: 560px) {
+  .app-shell:has(> .sidebar.expanded) .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: var(--caption-height, 0px);
+    padding-right: 16px;
+    padding-bottom: 6px;
+  }
+  .app-shell:has(> .sidebar.expanded) .topbar-left {
+    flex: 1 0 100%;
+    height: auto;
+    min-height: 40px;
+  }
+  .app-shell:has(> .sidebar.expanded) .topbar-right {
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+}
 /* With the list on its own, the view tabs stay at the middle of the window, wherever the
    navigation's edge is (also while it slides open or shut), as long as the whole strip fits
    between the navigation and the controls at the bar's right (`data-tabs`, measured by the
@@ -711,6 +732,7 @@ button.tab:hover {
 }
 .search-field {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -730,8 +752,16 @@ button.tab:hover {
 .search-field input::placeholder {
   color: var(--faint);
 }
+.topbar:has(.selection-bar) {
+  height: auto;
+  min-height: 64px;
+}
+.topbar-left:has(.selection-bar) {
+  height: auto;
+}
 .selection-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding-left: 10px;
@@ -1174,36 +1204,69 @@ button.tab:hover {
     font-size: 1.2857rem;
   }
 }
-/* Rows beside the reader: sender and date over the subject and preview. */
-.workspace.split .mail-row {
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  grid-template-areas:
-    'gutter sender date'
-    'gutter summary summary';
-  row-gap: var(--split-row-gap);
-  min-height: var(--split-row-height);
-  padding: var(--split-row-pad) 16px;
+/* Beside the reader, or when zoom leaves the list just as narrow, put the
+   subject below the sender. Only a one-pane list shows tools over the date. */
+.list-scroll {
+  container: mail-list / inline-size;
 }
-:root[data-density='compact'] .workspace.split .mail-row {
-  line-height: 1.25;
+@container mail-list (max-width: 480px) {
+  .list-scroll .mail-row {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(var(--date-space, 0px), max-content);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'gutter sender date'
+      'gutter summary summary';
+    row-gap: var(--split-row-gap);
+    min-height: var(--split-row-height);
+    padding: var(--split-row-pad) 16px;
+  }
+  :root[data-density='compact'] .list-scroll .mail-row {
+    line-height: 1.25;
+  }
+  .list-scroll .row-gutter {
+    grid-area: gutter;
+    height: 1.3em;
+  }
+  .list-scroll .sender {
+    grid-area: sender;
+    padding-right: 8px;
+  }
+  .list-scroll .date {
+    grid-area: date;
+    padding-left: 0;
+  }
+  .list-scroll .mail-summary {
+    grid-area: summary;
+  }
+  .list-scroll .date-group {
+    padding-left: 38px;
+  }
+  .workspace:not(.split) .mail-row {
+    /* Leave the 28px targets above the subject even at compact density. */
+    grid-template-rows: minmax(24px, auto) auto;
+    min-height: max(54px, var(--split-row-height));
+  }
+  .list-scroll .row-actions {
+    top: calc(var(--split-row-pad) - 4px);
+    bottom: auto;
+  }
 }
-.workspace.split .row-gutter {
-  grid-area: gutter;
-  height: 1.3em;
-}
-.workspace.split .sender {
-  grid-area: sender;
-  padding-right: 8px;
-}
-.workspace.split .date {
-  grid-area: date;
-}
-.workspace.split .mail-summary {
-  grid-area: summary;
-}
-.workspace.split .date-group {
-  padding-left: 38px;
+/* At maximum zoom with navigation labels open, the date and tools need
+   their own line. Reserve it even when the pointer is outside the list. */
+@container mail-list (max-width: 300px) {
+  .workspace:not(.split) .mail-row {
+    min-height: calc(var(--split-row-height) + 32px);
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-rows: auto auto 28px;
+    grid-template-areas:
+      'gutter sender'
+      'gutter summary'
+      'gutter date';
+  }
+  .list-scroll .row-actions {
+    top: auto;
+    bottom: var(--split-row-pad);
+  }
 }
 /* Side by side the pointer doesn't move the cursor (a click or a key does): the row under it takes
    a light tint and nothing else. Its date stays, and its actions are in its menu (right-click) and
@@ -1298,7 +1361,7 @@ textarea,
    (docs/design/DESIGN.md). The 8px inset keeps the list edge quiet. */
 .mail-row {
   display: grid;
-  grid-template-columns: 26px 14.3em minmax(0, 1fr) 6.3em;
+  grid-template-columns: 26px 14.3em minmax(0, 1fr) minmax(var(--date-space, 6.3em), max-content);
   align-items: center;
   width: calc(100% - 16px);
   margin: 0 8px;
@@ -1402,6 +1465,7 @@ textarea,
   color: inherit;
 }
 .date {
+  padding-left: 10px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1415,7 +1479,7 @@ textarea,
 .mail-row.unread .subject {
   font-weight: 650;
 }
-.mail-row.unread .date {
+.mail-row.unread .date:not(.reminder-due) {
   color: var(--ink);
 }
 /* Reminders: when each is due, in the accent; a missed one in the danger colour. */
@@ -1429,17 +1493,24 @@ textarea,
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 24px;
+  right: 8px;
+  padding: 0 16px 0 12px;
   display: flex;
   align-items: center;
   gap: 1px;
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion);
 }
 /* One cursor: the pointer selects the row it moves over, so the selected row carries the actions
    while the pointer is over the list. */
+.workspace:not(.split) .list-scroll:hover .row.selected {
+  /* Four 28px buttons, three gaps and breathing room before the first icon. */
+  --date-space: 127px;
+}
 .list-scroll:hover .row.selected .row-actions {
+  visibility: visible;
   opacity: 1;
   pointer-events: auto;
 }
@@ -3921,7 +3992,7 @@ textarea,
 
 @media (max-width: 1100px) {
   .mail-row {
-    grid-template-columns: 22px clamp(170px, 22vw, 216px) minmax(0, 1fr) 76px;
+    grid-template-columns: 22px clamp(170px, 22vw, 216px) minmax(0, 1fr) minmax(var(--date-space, 76px), max-content);
     padding: 0 20px 0 36px;
   }
   .date-group,
@@ -5523,12 +5594,6 @@ textarea,
   right: calc(100% + 4px);
   translate: 0 -50%;
 }
-.row-actions {
-  right: 8px;
-  padding: 0 16px 0 12px;
-  border-radius: 0 8px 8px 0;
-  background: var(--row-bg);
-}
 .reader-scroll,
 .list-scroll,
 .dialog,
@@ -5552,13 +5617,6 @@ textarea,
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--ink) 32%, transparent);
-}
-/* Pane scrollbars show while the pointer is over their pane, like macOS overlay scrollbars,
-   so the reader's bar is not a stray line beside the conversation. */
-:where(.reader-scroll, .list-scroll, .sidebar-list, .settings-body):not(
-    :hover
-  )::-webkit-scrollbar-thumb {
-  background-color: transparent;
 }
 :root[data-theme='dark'] .dialog,
 :root[data-theme='dark'] .composer:not(.composer-popup),
@@ -5609,6 +5667,39 @@ textarea,
   background: var(--tint);
 }
 @media (forced-colors: active) {
+  /* Backgrounds and shadows disappear in contrast themes. Keep the cursor visible
+     when focus moves into the reader, and distinguish it from keyboard focus. */
+  .mail-row.selected:not(:focus-visible),
+  .nav-item.active:not(:focus-visible),
+  .settings-nav button.active:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .unread-dot:not(.read) {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  button.tab.active,
+  .segmented button[aria-pressed='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+  .segmented button:focus-visible {
+    outline-offset: -2px;
+  }
+  .switch {
+    border: 1px solid ButtonText;
+  }
+  .switch::after {
+    top: 1px;
+    left: 1px;
+    border: 7px solid ButtonText;
+  }
+  [cmdk-item][data-selected='true'],
+  .label-list button[data-active='true'],
+  .when-presets > button[data-active='true'],
+  .recipient-suggestions button[aria-selected='true'],
+  .label-options [role='option'][aria-selected='true'],
   .mail-row:focus-visible,
   .message.expanded .message-header:focus-visible {
     outline: 2px solid Highlight;

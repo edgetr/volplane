@@ -77,7 +77,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { SEARCH_SYNTAX, searchWords } from '../shared/search'
 import { mailLinks, READER_SANDBOX } from './mail-document'
 import { useVerdicts } from './use-verdicts'
-import { groupHeaderHeight, groupRows, itemOffsets, listWindow } from './date-groups'
+import { groupHeaderHeight, groupRows, itemOffsets, listWindow, resizedListTop } from './date-groups'
 import {
   actionDelta,
   conversationOutcomes,
@@ -1158,7 +1158,8 @@ export function App() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const rowsRef = useRef<Snapshot['rows']>([])
   const rowHeight = useRef(40)
-  const [viewport, setViewport] = useState({ top: 0, height: 0 })
+  const measuredListHeight = useRef(0)
+  const [viewport, setViewport] = useState<{ top: number; height: number; resized?: boolean }>({ top: 0, height: 0 })
   // Rows interleaved with date headers; the day key regroups once the date changes.
   const today = new Date().toDateString()
   const items = useMemo(() => groupRows(rows, Date.now()), [rows, today])
@@ -1241,13 +1242,32 @@ export function App() {
       return item.kind === 'row' && accountId ? [rowLogoItem(accountId, item.row)] : []
     })
   )
+  // Apply the new scroll position after the virtual spacers have their new
+  // heights. Writing it earlier would clamp it to the old end of the list.
+  useLayoutEffect(() => {
+    if (viewport.resized && scrollRef.current) scrollRef.current.scrollTop = viewport.top
+  }, [viewport])
   useEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
     const measure = () => {
       const height = listRef.current?.querySelector<HTMLElement>('.row')?.offsetHeight
-      if (height) rowHeight.current = height
-      setViewport({ top: scroller.scrollTop, height: scroller.clientHeight })
+      const { scrollTop: top, clientHeight } = scroller
+      const previousHeight = measuredListHeight.current || clientHeight
+      measuredListHeight.current = clientHeight
+      if (!height || height === rowHeight.current) {
+        setViewport({ top, height: clientHeight })
+        return
+      }
+      const layout = layoutRef.current
+      const cursor = layout.items.findIndex((item) => item.kind === 'row' && item.row.id === selectedRef.current)
+      const next = itemOffsets(layout.items, height, groupHeaderHeight(settings.density))
+      rowHeight.current = height
+      setViewport({
+        top: resizedListTop(layout.offsets, next, top, previousHeight, clientHeight, cursor),
+        height: clientHeight,
+        resized: true
+      })
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -4697,6 +4717,17 @@ export function App() {
       const onControl = target instanceof HTMLElement && !!target.closest('button,a,summary')
       const onRow = !!target?.closest('[data-thread]')
       const onEmpty = !!target && target === emptyHeading.current
+      // Native scrolling can unmount the focused row. Move the list cursor
+      // to the first or last loaded conversation, just as J and K move it.
+      if (onRow && plainKey && !reading && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault()
+        if (!event.repeat) {
+          // A J waiting for the next page no longer owns the cursor.
+          pendingMove.current = null
+          move(event.key === 'Home' ? -position : rows.length - 1 - position)
+        }
+        return
+      }
       // Left from the list enters the navigation at the view on screen.
       if (
         event.key === 'ArrowLeft' &&
