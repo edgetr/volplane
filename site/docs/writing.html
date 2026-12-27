@@ -108,12 +108,12 @@
         <h2 id="send">Send and 10-second Undo send</h2>
         <p>Press <kbd>⌘↵</kbd> (<kbd>Ctrl+Enter</kbd> on Windows) or click <strong>Send</strong>. There is no extra confirmation dialog. <strong>Send &amp; archive</strong> is available as a separate command.</p>
         <p>Every message waits 10 seconds on your computer before Volplane gives it to Gmail. Once the countdown ends and Gmail accepts the message, it can’t be recalled. Click <strong>Undo</strong> during the countdown to stop the send and return to your draft.</p>
-        <p>Quitting, restarting or losing your connection during the countdown cancels the send. An update waits for the countdown to finish before it restarts Volplane.</p>
+        <p>Quitting or restarting during the countdown cancels the send. If you lose your connection, check Outbox before trying again. An update waits for the countdown to finish before it restarts Volplane.</p>
 
         <h2 id="outbox">Outbox and uncertain delivery</h2>
-        <p>Open <strong>Outbox</strong> from the navigation to see recent sends. Each shows Sending…, Delivery uncertain, Not sent, Send cancelled or Send paused.</p>
+        <p>Open <strong>Outbox</strong> from the navigation to see recent sends. <strong>Sent</strong> means Gmail accepted the message. If you see <strong>Send paused</strong>, choose <strong>Undo</strong> to return to the draft.</p>
         <p class="note">If a send times out, Volplane doesn’t send it again on its own, because that could deliver it twice.</p>
-        <p>For <strong>Delivery uncertain</strong>, choose <strong>Check again</strong> to see whether Gmail sent it, or <strong>Send again…</strong>, which can deliver it twice. For a failed send, choose <strong>Return to draft</strong>.</p>
+        <p>For <strong>Delivery uncertain</strong>, choose <strong>Check again</strong> to see whether Gmail sent it. If <strong>Send again…</strong> is available, retrying could deliver the message twice. For <strong>Not sent</strong>, choose <strong>Return to draft</strong>.</p>
 
         <h2 id="drafts-offline">Drafts, conflicts and working offline</h2>
         <ul>

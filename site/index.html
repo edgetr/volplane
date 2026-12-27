@@ -19,9 +19,9 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="home.css?v=d9b6ea1d">
   <script src="theme.js"></script>
-  <script src="home.js"></script>
+  <script src="home.js?v=425bb4e5"></script>
   <link rel="stylesheet" href="flight.css">
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -60,7 +60,7 @@
           <p class="m-requirements">
             <span class="os-mac">Apple silicon. macOS 13 or later.</span>
             <span class="os-win">64-bit Windows 10 or later. The installer is unsigned.</span>
-            <span class="linux-only">The Linux version is in development.</span>
+            <span class="linux-only">Volplane isn’t available for Linux.</span>
           </p>
           <p class="m-next" data-next role="status" hidden>Check your downloads for <span data-file>Volplane</span>. <a href="docs/getting-started.html">How to install it</a></p>
           <p class="m-phone"><button type="button" class="m-share" data-share hidden>Share link</button></p>
@@ -73,10 +73,10 @@
       <div class="m-band-in">
         <div class="cockpit" tabindex="-1">
           <div class="cockpit-bar">
-            <div class="cockpit-splits" role="tablist" aria-label="Inbox splits">
+            <div class="cockpit-splits" role="tablist" aria-label="Inbox views">
               <button type="button" class="split-tab" role="tab" aria-selected="true" data-split-tab="priority">Important</button>
               <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="other">Other</button>
-              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="waiting">Waiting</button>
+              <button type="button" class="split-tab" role="tab" aria-selected="false" tabindex="-1" data-split-tab="waiting">Waiting on you</button>
             </div>
           </div>
 
@@ -287,7 +287,7 @@
               <div class="showcase-panel" id="panel-undo" role="tabpanel" aria-labelledby="tab-undo" data-wf-panel="undo" data-specimen="undo" aria-hidden="true" inert>
                 <div class="sc-copy">
                   <h3>Undo a send for 10 seconds</h3>
-                  <p>Every message waits 10 seconds on your computer before Gmail sends it. Press Z in that time and it goes back to Drafts.</p>
+                  <p>Volplane waits 10 seconds before sending your message to Gmail. Choose Undo during the countdown to return to your draft.</p>
                   <button type="button" class="sc-replay" data-replay="undo">Replay</button>
                 </div>
                 <div class="sc-visual">
