@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { wallTime, type SaveSchedule, type Schedule } from '../shared/schedules'
 import { describeTime, parseTime } from './time-parse'
 import { scheduleCommands } from '../shared/commands'
 import { CloseIcon } from './icons'
 import { useItemMenu } from './ItemMenu'
+import { useStatusPoll } from './use-status-poll'
 import { firstItem } from './list-keys'
 import { Hint, tip } from './ui'
 import { thisDevice } from '../shared/platform'
@@ -45,6 +46,84 @@ function editableTime(instant: number, zone: string, now: number) {
   return `${month.toLowerCase()} ${Number(wall.slice(8, 10))}${year} ${wall.slice(11, 13)}:${pad(Number(wall.slice(14, 16)))}`
 }
 
+// A completed action belongs to the picker or list that started it. It must
+// never close a new dialog or open a draft after a navigation.
+function useMounted() {
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  return mounted
+}
+
+// The conversation action edits its existing reminder. Only a successful
+// lookup with no active reminder may open a new one.
+export function ReminderPicker({
+  accountId, threadId, close, saved
+}: {
+  accountId: string
+  threadId: string
+  close: () => void
+  saved: () => void
+}) {
+  const [lookup, setLookup] = useState<Schedule | null | 'loading' | 'failed'>('loading')
+  useEffect(() => {
+    if (lookup !== 'loading') return
+    let active = true
+    void window.volplane.schedules({ accountId }).then((values) => {
+      if (active) setLookup(values.find((value) =>
+        value.accountId === accountId && value.kind === 'reminder' && value.threadId === threadId &&
+        ['pending', 'someday', 'checking', 'overdue'].includes(value.state)
+      ) ?? null)
+    }).catch(() => {
+      if (active) setLookup('failed')
+    })
+    return () => { active = false }
+  }, [accountId, threadId, lookup])
+  if (lookup === 'loading' || lookup === 'failed')
+    return (
+      <Dialog.Root open onOpenChange={(open) => { if (!open) close() }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content className="dialog schedule-picker" aria-describedby={undefined}
+            onCloseAutoFocus={(event) => event.preventDefault()}>
+            <div className="schedule-head">
+              <Dialog.Title>Remind me</Dialog.Title>
+              <Dialog.Close className="icon-button" aria-label="Close"><CloseIcon /></Dialog.Close>
+            </div>
+            {lookup === 'loading' ? <p role="status">Checking for a reminder…</p> : (
+              <>
+                <p role="alert">Couldn’t check for an existing reminder. Nothing changed.</p>
+                <button className="text-button" onClick={() => setLookup('loading')}>Check again</button>
+              </>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    )
+  return (
+    <SchedulePicker
+      previous={lookup ?? undefined}
+      close={close}
+      saved={saved}
+      source={async () => ({
+        accountId, threadId,
+        kind: 'reminder',
+        dueAt: null,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        condition: 'always',
+        snooze: false,
+        draftId: null,
+        draftRevision: null,
+        draftVersion: null
+      })}
+    />
+  )
+}
+
+type ReminderAttempt = { input: SaveSchedule; remove: boolean; message: string }
+
 export function SchedulePicker({
   source,
   previous,
@@ -73,13 +152,20 @@ export function SchedulePicker({
   const [base, setBase] = useState<SaveSchedule | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
+  const [unconfirmed, setUnconfirmed] = useState<ReminderAttempt | null>(null)
+  const mounted = useMounted()
+  const running = useRef(false)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000)
     let active = true
     void source()
       .then((value) => {
-        if (active) setBase(value)
+        if (!active) return
+        // Keep one identity through rechecks and any deliberate retry.
+        setBase(value.kind === 'reminder' && !previous
+          ? { ...value, creationId: crypto.randomUUID() }
+          : value)
       })
       .catch((error) => {
         if (active) setError(failure(error))
@@ -92,6 +178,7 @@ export function SchedulePicker({
       clearInterval(timer)
     }
   }, [])
+  const locked = busy || !!unconfirmed
   const parsed = parseTime(text, now, zone)
   const reminder = base?.kind === 'reminder'
   // One line under the field: the time typed so far, or what went wrong. Nothing while empty.
@@ -123,45 +210,71 @@ export function SchedulePicker({
     ...(reminder ? [{ label: 'Someday', dueAt: null, when: '' }] : [])
   ]
   const chosen = active >= 0 ? presets[active] : undefined
-  const submit = async (dueAt: number | null) => {
-    if (!base) return
+  const finish = () => {
+    if (!mounted.current) return
+    saved?.()
+    close()
+  }
+  // A read can fail independently of the write. Until the original account
+  // answers, only a read is safe. Never infer success from another reminder
+  // on this thread, even one with the same time.
+  const check = async (attempt: ReminderAttempt) => {
+    const { input, remove, message } = attempt
+    const id = input.id ?? input.creationId
+    const rows = await window.volplane.schedules({ accountId: input.accountId }).catch(() => null)
+    if (!mounted.current) return
+    if (!rows) {
+      setUnconfirmed(attempt)
+      setError('Couldn’t confirm the change. Check again to see if it was saved.')
+      return
+    }
+    setUnconfirmed(null)
+    const row = rows.find((item) => item.id === id && item.accountId === input.accountId &&
+      item.kind === 'reminder' && item.threadId === input.threadId)
+    if (row && row.generation === (input.generation ?? -1) + 1 &&
+      (remove ? row.state === 'cancelled' :
+        row.dueAt === input.dueAt && row.zone === input.zone &&
+        row.condition === input.condition && row.snooze === input.snooze)) {
+      finish()
+      return
+    }
+    if (row ? row.generation !== input.generation : !!input.id)
+      setError('This reminder changed. Reopen it in Scheduled to review it.')
+    else setError(message)
+  }
+  const change = async (input: SaveSchedule, remove = false) => {
+    if (locked || running.current) return
+    running.current = true
+    setBusy(true)
+    setError('')
+    try {
+      if (remove && previous)
+        await window.volplane.cancelSchedule({ accountId: input.accountId, id: previous.id, generation: previous.generation })
+      else await window.volplane.saveSchedule(input)
+      finish()
+    } catch (error) {
+      if (!mounted.current) return
+      if (input.kind === 'reminder') await check({ input, remove, message: failure(error) })
+      else setError(failure(error))
+    } finally {
+      running.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+  const submit = (dueAt: number | null) => {
+    if (!base || locked) return
     if (dueAt !== null && dueAt <= Date.now()) {
       setError('That time has passed.')
       return
     }
-    setBusy(true)
-    setError('')
-    try {
-      await window.volplane.saveSchedule({
-        ...base,
-        ...(previous ? { id: previous.id, generation: previous.generation } : {}),
-        dueAt,
-        zone,
-        condition: condition ? 'no-reply' : 'always',
-        snooze: reminder && snooze
-      })
-      saved?.()
-      close()
-    } catch (error) {
-      setError(failure(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  // A reminder already set can be taken away here too (the Reminders view's way out).
-  const remove = async () => {
-    if (!previous) return
-    setBusy(true)
-    setError('')
-    try {
-      await window.volplane.cancelSchedule({ accountId: previous.accountId, id: previous.id, generation: previous.generation })
-      saved?.()
-      close()
-    } catch (error) {
-      setError(failure(error))
-    } finally {
-      setBusy(false)
-    }
+    void change({
+      ...base,
+      ...(previous ? { id: previous.id, generation: previous.generation } : {}),
+      dueAt,
+      zone,
+      condition: condition ? 'no-reply' : 'always',
+      snooze: reminder && snooze
+    })
   }
   const title = (base?.kind ?? previous?.kind) === 'send' ? 'Send later' : 'Remind me'
   // Inline, Escape goes back to the list instead of closing the dialog around it (window capture
@@ -208,8 +321,9 @@ export function SchedulePicker({
         className="when-field"
         onSubmit={(event) => {
           event.preventDefault()
-          if (chosen) void submit(chosen.dueAt)
-          else if (parsed && 'dueAt' in parsed) void submit(parsed.dueAt)
+          if (locked) return
+          if (chosen) submit(chosen.dueAt)
+          else if (parsed && 'dueAt' in parsed) submit(parsed.dueAt)
           else setError(parsed?.error ?? 'Try “tomorrow 9am” or “in 2 hours”.')
         }}
       >
@@ -217,6 +331,7 @@ export function SchedulePicker({
           aria-label="When"
           placeholder="tomorrow 9am, in 2 hours, mon 3pm…"
           value={text}
+          readOnly={locked && !!base}
           autoFocus
           aria-activedescendant={chosen ? `when-preset-${active}` : undefined}
           onChange={(event) => {
@@ -236,6 +351,7 @@ export function SchedulePicker({
           <button
             type="button"
             className="condition-toggle"
+            disabled={locked}
             aria-pressed={condition}
             onClick={() => setCondition((value) => !value)}
           >
@@ -253,15 +369,29 @@ export function SchedulePicker({
             {line}
           </p>
         ))}
+      {unconfirmed && (
+        <button
+          type="button"
+          className="text-button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            await check(unconfirmed)
+            if (mounted.current) setBusy(false)
+          }}
+        >
+          Check again
+        </button>
+      )}
       <div className="dialog-list when-presets">
         {presets.map((preset, index) => (
           <button
             key={preset.label}
             id={`when-preset-${index}`}
             data-active={index === active}
-            disabled={busy || !base}
+            disabled={locked || !base}
             onMouseMove={() => setActive(index)}
-            onClick={() => void submit(preset.dueAt)}
+            onClick={() => submit(preset.dueAt)}
           >
             <strong>{preset.label}</strong>
             <span>{preset.when}</span>
@@ -274,6 +404,7 @@ export function SchedulePicker({
             type="checkbox"
             role="switch"
             className="switch"
+            disabled={locked}
             checked={snooze}
             onChange={(event) => setSnooze(event.target.checked)}
           />
@@ -282,7 +413,12 @@ export function SchedulePicker({
       )}
       {reminder && previous?.kind === 'reminder' && (
         <div className="button-row">
-          <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove()}>
+          <button
+            type="button"
+            className="text-button danger"
+            disabled={locked}
+            onClick={() => base && void change({ ...base, id: previous.id, generation: previous.generation }, true)}
+          >
             Remove reminder
           </button>
         </div>
@@ -326,6 +462,13 @@ export function SchedulePicker({
   )
 }
 
+function useSchedules(accountId: string) {
+  const read = useCallback(() => window.volplane.schedules({ accountId }), [accountId])
+  return useStatusPoll(read, 1000)
+}
+
+const readError = 'Couldn’t refresh scheduled items. Checking again…'
+
 export function Schedules({
   accountId,
   openThread,
@@ -335,21 +478,12 @@ export function Schedules({
   openThread: (id: string) => void
   openDraft: (id: string) => void
 }) {
-  const [values, setValues] = useState<Schedule[] | null>(null),
-    [tab, setTab] = useState('pending'),
+  const mounted = useMounted()
+  const { value: values, failed, refresh } = useSchedules(accountId)
+  const [tab, setTab] = useState('pending'),
     [editing, setEditing] = useState<Schedule | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
-  const refresh = () =>
-    void window.volplane
-      .schedules({ accountId })
-      .then(setValues)
-      .catch((error) => setError(failure(error)))
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(refresh, 1000)
-    return () => clearInterval(timer)
-  }, [accountId])
+    [error, setError] = useState<{ message: string; cancel?: Schedule } | null>(null)
   const source = async (value: Schedule): Promise<SaveSchedule> => {
     const draft = value.draftId
       ? await window.volplane.draft({ accountId, id: value.draftId })
@@ -367,15 +501,15 @@ export function Schedules({
       draftVersion: draft?.version ?? null
     }
   }
-  const run = async (task: () => Promise<unknown>) => {
+  const run = async (task: () => Promise<unknown>, cancel?: Schedule) => {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await task()
-      refresh()
     } catch (error) {
-      setError(failure(error))
+      setError({ message: failure(error), cancel })
     } finally {
+      refresh()
       setBusy(false)
     }
   }
@@ -387,13 +521,13 @@ export function Schedules({
         open: () =>
           value.threadId ? openThread(value.threadId) : value.draftId && openDraft(value.draftId),
         edit: () => setEditing(value),
-        cancel: () => void run(() => window.volplane.cancelSchedule(key)),
+        cancel: () => void run(() => window.volplane.cancelSchedule(key), value),
         resume: () => void run(() => window.volplane.resumeSchedule(key)),
         editDraft: () =>
           void run(async () => {
             await window.volplane.cancelSchedule(key)
-            openDraft(value.draftId!)
-          })
+            if (mounted.current) openDraft(value.draftId!)
+          }, value)
       }
     )
   }
@@ -419,6 +553,11 @@ export function Schedules({
     completed: ['cancelled', 'sent']
   }
   const all = values ?? []
+  const requested = error?.cancel
+  const confirmed = requested && all.some((item) =>
+    item.id === requested.id && item.accountId === requested.accountId &&
+    item.generation > requested.generation && item.state === 'cancelled'
+  )
   // The one count worth a look: what waits for the user.
   const overdue = all.filter((value) => groups.overdue!.includes(value.state)).length
   const shown = all.filter((value) => groups[tab]!.includes(value.state))
@@ -473,7 +612,8 @@ export function Schedules({
           </button>
         ))}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && !confirmed && <p role="alert">{error.message}</p>}
+      {failed && <p role="alert">{readError}</p>}
       {shown.map((value) => {
         const commands = timerCommands(value)
         return (
@@ -526,7 +666,7 @@ export function Schedules({
           </section>
         )
       })}
-      {loaded && !shown.length && (
+      {!failed && loaded && !shown.length && (
         <p className="dialog-empty">{tab === 'pending' ? 'Nothing scheduled' : `Nothing ${tab}`}</p>
       )}
       {timerMenu.element}
@@ -535,38 +675,31 @@ export function Schedules({
 }
 
 export function DraftTimer({ accountId, draftId }: { accountId: string; draftId: string }) {
-  const [value, setValue] = useState<Schedule | null>(null),
-    [error, setError] = useState(''),
+  const { value: schedules, failed, refresh } = useSchedules(accountId)
+  const value = schedules?.find(
+    (item) => item.draftId === draftId && !['cancelled', 'sent'].includes(item.state)
+  )
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
     [editing, setEditing] = useState(false)
-  const refresh = () =>
-    void window.volplane
-      .schedules({ accountId })
-      .then((values) =>
-        setValue(
-          values.find(
-            (value) => value.draftId === draftId && !['cancelled', 'sent'].includes(value.state)
-          ) || null
-        )
-      )
-      .catch(() => {})
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(refresh, 1000)
-    return () => clearInterval(timer)
-  }, [accountId, draftId])
-  if (!value) return null
+  if (!value) return failed ? <p role="alert">{readError}</p> : null
   const commands = scheduleCommands(
-    { state: value.state, busy: false, handoff: !!value.handoffAt, draft: true },
+    { state: value.state, busy, handoff: !!value.handoffAt, draft: true },
     {
       open: () => {},
       editDraft: () => {},
       resume: () => {},
       edit: () => setEditing(true),
       cancel: () => {
+        setBusy(true)
+        setError('')
         void window.volplane
           .cancelSchedule({ accountId, id: value.id, generation: value.generation })
-          .then(refresh)
           .catch((error) => setError(failure(error)))
+          .finally(() => {
+            refresh()
+            setBusy(false)
+          })
       }
     }
   )
@@ -584,6 +717,7 @@ export function DraftTimer({ accountId, draftId }: { accountId: string; draftId:
           </button>
         ))}
       {value.error && <p>{value.error}</p>}
+      {failed && <p role="alert">{readError}</p>}
       {error && <p role="alert">{error}</p>}
       {editing && (
         <SchedulePicker

@@ -483,18 +483,6 @@
         }
       }, 1000)
     })
-    // Both demos can be on screen. Handle Z before the window's inbox shortcuts when
-    // the send preview is visible, unless the user is working inside the inbox.
-    document.addEventListener('keydown', event => {
-      if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'z') return
-      if (!inView || activeName !== 'undo' || document.documentElement.dataset.palette === 'open' || event.target.isContentEditable || event.target.closest('input, textarea, .cockpit')) return
-      const undo = section.querySelector('[data-undo-btn]')
-      // On a phone the instruction to press Z can be visible before the button is.
-      const rect = panels.undo.getBoundingClientRect()
-      if (rect.bottom <= 0 || rect.top >= innerHeight) return
-      event.preventDefault()
-      if (!undo.disabled) undo.click()
-    })
     section.querySelector('[data-undo-btn]')?.addEventListener('click', (event) => {
       const bar = section.querySelector('.sending')
       const label = bar?.querySelector('.sending-label')

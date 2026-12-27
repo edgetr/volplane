@@ -173,7 +173,7 @@ export class LocalTimers {
     }
     const now = Date.now()
     const value = Schedule.parse({
-      id: previous?.id || randomUUID(),
+      id: previous?.id ?? input.creationId ?? randomUUID(),
       accountId: account.id,
       ...(aiAuthorization ? { aiAuthorization } : {}),
       generation: (previous?.generation ?? -1) + 1,
@@ -216,6 +216,10 @@ export class LocalTimers {
       value.draftVersion = draft.version
     }
     this.authorize(input.accountId, aiAuthorization)
+    // Another request can finish while observe is awaiting Gmail. Never
+    // overwrite its row, even if the reminder was since edited or cancelled.
+    if (input.creationId && this.repo.schedule(account.id, input.creationId))
+      throw new AppError('busy', 'This reminder was already saved. Check Scheduled.')
     this.repo.saveSchedule(value, previous?.generation)
     this.revision++
     this.changed()

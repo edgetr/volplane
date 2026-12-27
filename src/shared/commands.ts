@@ -706,7 +706,7 @@ const definitions: Definition[] = [
   },
   {
     id: 'back',
-    label: 'Back to inbox',
+    label: 'Back to list',
     binding: 'Esc / ←',
     enabled: (context) => context.reading,
     matches: (e) => letter(e, 'escape') || letter(e, 'arrowleft')
@@ -745,9 +745,7 @@ export function createCommands(
     return {
       ...entry,
       label:
-        entry.id === 'back' && context.split
-          ? 'Back to list'
-          : entry.id === 'back' && context.searching
+        entry.id === 'back' && context.searching && !context.split
           ? 'Back to results'
           : entry.id === 'toggleRead'
             ? context.anyUnread ? 'Mark read' : 'Mark unread'

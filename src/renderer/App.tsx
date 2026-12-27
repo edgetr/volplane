@@ -15,7 +15,6 @@ import type { AskView } from '../shared/ai'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Command as Palette } from 'cmdk'
 import type { RowKey } from '../shared/lists'
-import type { Schedule } from '../shared/schedules'
 import {
   type AccountRow,
   type AllInboxes,
@@ -51,7 +50,7 @@ import { withLeadingText } from './draft-text'
 import {
   AskAi,
   Composer,
-  SchedulePicker,
+  ReminderPicker,
   Schedules,
   SettingsContent,
   StyleStudio,
@@ -278,6 +277,7 @@ type AccountView = {
   query: string
   searchOpen: boolean
   searchActive: boolean
+  searchStopped: boolean
   searchResult: SearchResult | null
   mailboxView: keyof typeof mailboxLabels | null
   mailboxRows: Row[]
@@ -768,8 +768,6 @@ export function App() {
   const [showOutbox, setShowOutbox] = useState(false)
   const [showScheduled, setShowScheduled] = useState(false)
   const [remindTarget, setRemindTarget] = useState<string | null>(null)
-  // The reminder the conversation already has, if any: Remind me edits it rather than adding another.
-  const [remindPrevious, setRemindPrevious] = useState<{ threadId: string; value: Schedule | null } | null>(null)
   const [draftList, setDraftList] = useState<DraftView[] | null>(null)
   const [snapshot, setSnapshot] = useState<Snapshot>(initial)
   const [loaded, setReady] = useState(false)
@@ -972,6 +970,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
   const [searchBusy, setSearchBusy] = useState(false)
+  const [searchStopped, setSearchStopped] = useState(false)
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const searchVersion = useRef(0)
@@ -993,31 +992,6 @@ export function App() {
   const readIntentVersion = useRef(0)
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
   const status = snapshot.status
-  useEffect(() => {
-    const accountId = status.account?.id
-    if (!remindTarget || !accountId) return
-    let active = true
-    const found = (value: Schedule | null) => {
-      if (active) setRemindPrevious({ threadId: remindTarget, value })
-    }
-    window.volplane
-      .schedules({ accountId })
-      .then((values) =>
-        found(
-          values.find(
-            (value) =>
-              value.kind === 'reminder' &&
-              value.threadId === remindTarget &&
-              ['pending', 'someday', 'checking', 'overdue'].includes(value.state)
-          ) ?? null
-        )
-      )
-      .catch(() => found(null))
-    return () => {
-      active = false
-      setRemindPrevious(null)
-    }
-  }, [remindTarget, status.account?.id])
   useEffect(() => setSplitUndo(null), [status.account?.id])
   accountRef.current = status.account?.id ?? null
   const connected = status.connection === 'connected'
@@ -2165,7 +2139,7 @@ export function App() {
     filter === 'all' &&
     rows.length === 0 &&
     (searchActive
-      ? !searchBusy && !error && !!searchResult?.nextPageToken
+      ? !searchBusy && !searchStopped && !!searchResult?.nextPageToken
       : raw.current.get(activeList())?.length === 0)
   useEffect(() => {
     if (nearEnd || emptyView) void loadNext()
@@ -2471,7 +2445,7 @@ export function App() {
     const accountId = status.account.id
     if (searchActive) {
       const flight = listKey(accountId, 'search')
-      if (searchResult?.nextPageToken && !searchBusy && !loadingNext.current.has(flight)) {
+      if (searchResult?.nextPageToken && !searchStopped && !searchBusy && !loadingNext.current.has(flight)) {
         const token = pagingStart(flight)
         try {
           await search(true)
@@ -2766,12 +2740,22 @@ export function App() {
     setThread(null)
     if (origin === 'keyboard') requestAnimationFrame(() => focusRow(selectedRef.current))
   }
+  // Main discards the session on Cancel. A late page must neither hold a
+  // replacement search up nor carry an old keyboard move into its results.
+  const endSearchPage = (accountId: string) => {
+    const key = listKey(accountId, 'search')
+    loadingNext.current.delete(key)
+    if (pendingMove.current?.key === key) pendingMove.current = null
+  }
   const cancelSearch = () => {
     ++searchVersion.current
     const request = searchRequest.current
     searchRequest.current = null
     setSearchBusy(false)
-    if (request) void window.volplane.cancelSearch(request).catch(() => {})
+    if (request) {
+      endSearchPage(request.accountId)
+      void window.volplane.cancelSearch(request).catch(() => {})
+    }
   }
   const resetView = () => {
     // Every view chosen starts here, and is drawn once its rows are (focusFirst).
@@ -2947,7 +2931,10 @@ export function App() {
     if (!more) setSearchSource(source)
     const version = ++searchVersion.current
     const previous = searchRequest.current
-    if (!more && previous) void window.volplane.cancelSearch(previous).catch(() => {})
+    if (!more && previous) {
+      endSearchPage(previous.accountId)
+      void window.volplane.cancelSearch(previous).catch(() => {})
+    }
     const request =
       more && searchResult
         ? { accountId: status.account.id, requestId: searchResult.requestId }
@@ -2964,6 +2951,7 @@ export function App() {
     }
     setSearchOpen(true)
     setSearchActive(true)
+    setSearchStopped(false)
     setSearchBusy(true)
     setError(null)
     try {
@@ -3000,7 +2988,11 @@ export function App() {
           })
       }
     } catch (e) {
-      if (version === searchVersion.current) setError(errorMessage(e))
+      if (version === searchVersion.current) {
+        endSearchPage(request.accountId)
+        setSearchStopped(true)
+        setError(errorMessage(e))
+      }
     } finally {
       if (version === searchVersion.current) setSearchBusy(false)
     }
@@ -3928,7 +3920,10 @@ export function App() {
           query,
           searchOpen,
           searchActive,
-          searchResult,
+          // Keep the need to restart across later switches, even after the
+          // original account's search session and cursor have been discarded.
+          searchStopped: searchActive && (searchStopped || !searchResult || !!searchResult.nextPageToken),
+          searchResult: searchResult ? { ...searchResult, nextPageToken: null } : null,
           mailboxView,
           mailboxRows,
           activeSplit,
@@ -4011,8 +4006,9 @@ export function App() {
       setQuery(view?.query ?? '')
       setSearchOpen(view?.searchOpen ?? false)
       setSearchActive(view?.searchActive ?? false)
-      setSearchResult(view?.searchResult ? { ...view.searchResult, nextPageToken: null } : null)
+      setSearchResult(view?.searchResult ?? null)
       setSearchSource('cache')
+      setSearchStopped(view?.searchStopped ?? false)
       setSearchBusy(false)
       setOpening(false)
       if (!follow) {
@@ -5495,12 +5491,18 @@ export function App() {
                       }
                     }}
                   />
+                  {searchActive && searchStopped && (
+                    <button type="submit" className="text-button" onClick={() => searchRef.current?.focus()}>
+                      Search again
+                    </button>
+                  )}
                   {searchBusy && (
                     <button
                       type="button"
                       className="text-button"
                       onClick={() => {
                         cancelSearch()
+                        setSearchStopped(true)
                         setError('Search cancelled.')
                       }}
                     >
@@ -5753,7 +5755,7 @@ export function App() {
                     {searchActive
                       ? searchBusy || emptyView
                         ? 'Searching…'
-                        : error
+                        : searchStopped || !searchResult
                           ? 'Search unavailable'
                           : 'No matching messages'
                       : filter === 'WAITING'
@@ -6214,26 +6216,16 @@ export function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {remindTarget && status.account && remindPrevious?.threadId === remindTarget && (
-        <Suspense fallback={null}><SchedulePicker
-          previous={remindPrevious.value ?? undefined}
+      {remindTarget && status.account && (
+        <Suspense fallback={null}><ReminderPicker
+          key={JSON.stringify([status.account.id, remindTarget])}
+          accountId={status.account.id}
+          threadId={remindTarget}
           close={() => {
             setRemindTarget(null)
             restoreDialogFocus()
           }}
           saved={() => void reload()}
-          source={async () => ({
-            accountId: status.account!.id,
-            kind: 'reminder',
-            dueAt: null,
-            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            condition: 'always',
-            snooze: false,
-            threadId: remindTarget,
-            draftId: null,
-            draftRevision: null,
-            draftVersion: null
-          })}
         /></Suspense>
       )}
       <Dialog.Root open={showScheduled && schedulesHere} onOpenChange={setShowScheduled}>
@@ -6252,6 +6244,7 @@ export function App() {
             <DialogHeading title="Scheduled" />
             {status.account && (
               <Suspense fallback={null}><Schedules
+                key={status.account.id}
                 accountId={status.account.id}
                 openThread={(id) => {
                   setShowScheduled(false)

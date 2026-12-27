@@ -744,15 +744,41 @@ export function Composer({
       setRemoteBusy(false)
     }
   }
+  // The attachment may have committed before its reply was lost. Read the
+  // original draft once, without repeating the write or replacing local typing.
+  const attachmentAttempt = useRef(0)
+  const attachmentFailed = async (attempt: number, revision: number, cause: unknown, added = 0) => {
+    const stored = await window.volplane.draft({ accountId: draft.accountId, id: draft.id }).catch(() => null)
+    if (stored) replace(stored)
+    if (attachmentAttempt.current !== attempt) return
+    const progress = added ? `${added} file${added === 1 ? '' : 's'} added. ` : ''
+    // A later revision can include the file whose reply never arrived, so
+    // the number of acknowledged files may understate what was saved.
+    const message = stored && stored.revision !== revision
+      ? 'The draft changed while adding files.'
+      : progress + failure(cause)
+    const next = !stored
+      ? 'Reopen the draft to check which files were added.'
+      : dirty.current
+        ? 'Check the draft before adding files again.'
+        : 'Check the attachments and add only missing files.'
+    setError(message + ' ' + next)
+  }
   const attach = async () => {
+    const attempt = ++attachmentAttempt.current
+    setError(null)
     try {
       await flush()
+      const revision = canonical.current.revision
       const value = await window.volplane.attachDraft({
         accountId: draft.accountId,
         id: draft.id,
-        revision: canonical.current.revision
+        revision
+      }).catch(async (error) => {
+        await attachmentFailed(attempt, revision, error)
+        return null
       })
-      replace(value)
+      if (value) replace(value)
     } catch (e) {
       setError(failure(e))
     }
@@ -825,7 +851,9 @@ export function Composer({
     }
   }
   const files = async (list: FileList | null) => {
-    if (!list) return
+    if (!list?.length) return
+    const attempt = ++attachmentAttempt.current
+    setError(null)
     let added = 0
     try {
       await flush()
@@ -842,14 +870,19 @@ export function Composer({
         let binary = ''
         for (let i = 0; i < bytes.length; i += 8192)
           binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+        const revision = canonical.current.revision
         const value = await window.volplane.dropDraft({
           accountId: draft.accountId,
           id: draft.id,
-          revision: canonical.current.revision,
+          revision,
           filename: file.name,
           mimeType: file.type || 'application/octet-stream',
           base64: btoa(binary)
+        }).catch(async (error) => {
+          await attachmentFailed(attempt, revision, error, added)
+          return null
         })
+        if (!value) return
         replace(value)
         added++
       }

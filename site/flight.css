@@ -188,6 +188,7 @@ footer.site{padding:60px 0 42px;border:0}
 .m-display em{letter-spacing:-.042em}
 .m-get{margin-top:108px}
 .m-hero .m-cta .m-phone{display:none}
+html[data-device="phone"] .m-hero .m-cta{align-items:flex-start}
 html[data-device="phone"] .m-hero .m-cta .m-phone{display:block;flex-basis:auto}
 .m-hero .m-cta .m-share{display:inline-flex;align-items:center;height:49px;border:1px solid #ffffff80;border-radius:34px;padding:0 16px;margin:0;background:var(--paper);color:var(--navy);font:600 15px var(--text);text-decoration:none}
 .m-hero .m-cta .m-share[hidden]{display:none}
@@ -199,7 +200,7 @@ html[data-device="phone"] .m-hero .m-cta .m-phone{display:block;flex-basis:auto}
  .m-hero{padding-bottom:clamp(295px,72vw,424px)}
  .m-get{margin-top:65px}
  .m-get .m-phone{display:none}
- html[data-device="phone"] .m-get .m-share{display:inline-flex}
+ html[data-device="phone"] .m-get .m-share:not([hidden]){display:inline-flex}
  html[data-device="phone"] .m-get .m-phone{display:block!important;font-size:0}
 }
 
@@ -228,3 +229,7 @@ html[data-device='phone'] .m-cta .m-button.os-win{display:none}
  .m-display{font-size:clamp(46px,15vw,74px)}
  .m-get .m-heading em{display:block}
 }
+
+.share-url{user-select:all}
+.share-status:not(:empty){display:block;margin-top:8px;font:500 15px/1.4 var(--text);color:white;text-shadow:0 1px 6px #0f133a}
+.share-status .share-url{display:block}

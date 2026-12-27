@@ -939,7 +939,7 @@ html[data-os='windows'] .m-get .m-button[href$='.exe'] {
     justify-content: space-between;
   }
   .split-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     justify-content: center;
     padding: 10px 6px;
   }
