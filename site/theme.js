@@ -26,6 +26,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const isMac = root.dataset.os !== 'windows' && !/linux|cros|x11/i.test(navigator.userAgent)
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  // The guide directory can put more than twenty links before the article.
+  const main = document.querySelector('main')
+  if (main) {
+    main.id ||= 'main'
+    main.tabIndex = -1
+    const skip = document.createElement('a')
+    skip.className = 'skip-link'
+    skip.href = '#' + main.id
+    skip.textContent = 'Skip to content'
+    document.body.prepend(skip)
+  }
+
   const syncThemeButton = () => {
     const button = document.getElementById('theme')
     if (!button) return
@@ -189,7 +201,10 @@ document.addEventListener('DOMContentLoaded', () => {
   list.setAttribute('role', 'listbox')
   list.setAttribute('aria-label', 'Pages')
 
-  dialog.append(head, list)
+  const empty = document.createElement('div')
+  empty.className = 'palette-empty'
+  empty.setAttribute('role', 'status')
+  dialog.append(head, list, empty)
   backdrop.append(dialog)
   document.body.append(backdrop)
 
@@ -217,17 +232,16 @@ document.addEventListener('DOMContentLoaded', () => {
     list.textContent = ''
 
     if (!filtered.length) {
-      const empty = document.createElement('div')
-      empty.className = 'palette-empty'
       empty.textContent = `No matches for “${input.value.trim()}”`
-      list.append(empty)
       input.removeAttribute('aria-activedescendant')
       return
     }
+    empty.textContent = ''
 
     filtered.forEach((cmd, index) => {
       const item = document.createElement('button')
       item.type = 'button'
+      item.tabIndex = -1
       item.className = 'palette-item'
       item.id = `palette-opt-${cmd.id}`
       item.setAttribute('role', 'option')

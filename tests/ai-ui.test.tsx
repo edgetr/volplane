@@ -303,7 +303,7 @@ it('provider settings verify a pasted key, clear it on success and keep it on re
   window.volplane = { aiSetKey: setKey, aiProvider: vi.fn(async () => ready) } as unknown as Bridge
   const onChange = vi.fn()
   render(<AiProviderSettings status={disconnectedAi} onChange={onChange} />)
-  await userEvent.click(screen.getByRole('radio', { name: 'OpenRouter' }))
+  await userEvent.click(screen.getByRole('button', { name: 'OpenRouter' }))
   const field = screen.getByLabelText('OpenRouter API key') as HTMLInputElement
   expect(field.type).toBe('password')
   await userEvent.type(field, 'sk-or-isolated-key-that-is-bad')
@@ -339,7 +339,7 @@ it('provider settings sign in with ChatGPT, then show the account and Manage usa
   window.volplane = { aiChatGpt, aiChatGptCancel, aiUsage } as unknown as Bridge
   const onChange = vi.fn()
   const { rerender } = render(<AiProviderSettings status={disconnectedAi} onChange={onChange} />)
-  await userEvent.click(screen.getByRole('radio', { name: 'ChatGPT' }))
+  await userEvent.click(screen.getByRole('button', { name: 'ChatGPT' }))
   expect(screen.queryByLabelText(/API key/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }))
   expect(aiChatGpt).toHaveBeenCalledWith({})
@@ -476,6 +476,53 @@ it('an inserted suggested reply appends without replacing the user’s text', as
   await waitFor(() => expect(editor.textContent).toBe('Already typedSounds good.'))
 })
 
+it('switches providers only on activation and keeps focus through rejection and retry', async () => {
+  const user = userEvent.setup()
+  const work: AiStatus = {
+    ...ready,
+    accountId: 'work',
+    providers: ready.providers.map((item) =>
+      item.provider === 'anthropic' ? { ...item, configured: true, lastFour: 'demo', verifiedAt: 1 } : item
+    )
+  }
+  let finish!: (value: AiStatus) => void
+  let fail!: (error: Error) => void
+  const aiProvider = vi.fn(() => new Promise<AiStatus>((resolve, reject) => {
+    finish = resolve
+    fail = reject
+  }))
+  window.volplane = { aiProvider } as unknown as Bridge
+  const onChange = vi.fn()
+  const { rerender } = render(<AiProviderSettings status={work} onChange={onChange} />)
+  const choices = within(screen.getByRole('group', { name: 'AI provider' }))
+  const current = choices.getByRole('button', { name: 'OpenAI', pressed: true })
+  const target = choices.getByRole('button', { name: 'Anthropic', pressed: false })
+  current.focus()
+  await user.keyboard('{ArrowRight}{Tab}')
+  expect(document.activeElement).toBe(target)
+  expect(aiProvider).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}{Enter}')
+  expect(aiProvider).toHaveBeenCalledOnce()
+  expect(target.getAttribute('aria-disabled')).toBe('true')
+  expect((target as HTMLButtonElement).disabled).toBe(false)
+  expect(document.activeElement).toBe(target)
+  await act(async () => fail(new Error('Switch declined')))
+  expect(screen.getByRole('alert').textContent).toBe('Switch declined')
+  expect(current.getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(target)
+  expect(onChange).not.toHaveBeenCalled()
+  await user.keyboard(' ')
+  expect(aiProvider).toHaveBeenCalledTimes(2)
+  await user.tab({ shift: true })
+  expect(document.activeElement).toBe(current)
+  const changed = { ...work, provider: 'anthropic' } as const
+  await act(async () => finish(changed))
+  expect(onChange).toHaveBeenCalledWith(changed)
+  rerender(<AiProviderSettings status={changed} onChange={onChange} />)
+  expect(choices.getByRole('button', { name: 'Anthropic', pressed: true })).toBe(target)
+  expect(document.activeElement).toBe(current)
+})
+
 it('a key setting that answers after another account came on screen is not shown, and names the account it was made for', async () => {
   let answer!: (value: AiStatus) => void
   const aiProvider = vi.fn(() => new Promise<AiStatus>((resolve) => (answer = resolve)))
@@ -488,7 +535,7 @@ it('a key setting that answers after another account came on screen is not shown
     providers: ready.providers.map((value) => ({ ...value, configured: true, lastFour: 'abcd', verifiedAt: 1 }))
   }
   const { rerender } = render(<AiProviderSettings status={work} onChange={onChange} />)
-  fireEvent.click(screen.getByRole('radio', { name: /Anthropic/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Anthropic' }))
   expect(aiProvider).toHaveBeenCalledWith({ provider: 'anthropic', accountId: 'work' })
   rerender(<AiProviderSettings status={{ ...ready, accountId: 'personal' }} onChange={onChange} />)
   await act(async () => answer({ ...work, provider: 'anthropic' }))

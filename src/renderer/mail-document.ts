@@ -1759,6 +1759,7 @@ function documentsOf(
     return `<!doctype html><html lang="en" data-vp="${ROOT}"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; form-action 'none'; base-uri 'none'"><style>
     ${fitted(built.layer, readerZoom(scale), null)}
     @layer ${built.layer}{
+    a[href]:focus-visible{outline:2px solid!important;outline-offset:1px!important}
     *,*::before,*::after{pointer-events:auto!important;transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important;animation-play-state:running!important;animation-timeline:auto!important}
     ::-webkit-scrollbar{width:${READER_SCROLLBAR}px!important;height:${READER_SCROLLBAR}px!important;background:transparent!important}
     ::-webkit-scrollbar-track{background:transparent!important}

@@ -180,6 +180,9 @@ footer.site{padding:60px 0 42px;border:0}
  .m-hero .m-cta .try{font-size:14px;padding-inline:8px}
  .m-hero .m-cta .m-button{font-size:14px;padding-inline:11px}
 }
+@media(max-width:350px){
+ .nav-brand .paper-logo{display:none}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .m-display{letter-spacing:-.038em}
 .m-display em{letter-spacing:-.042em}

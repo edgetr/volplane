@@ -217,6 +217,12 @@ html[data-os='windows'] .m-button.os-win {
 .mail:focus-visible:has(.selected) {
   outline: none;
 }
+@media (forced-colors: active) {
+  .mail:focus-visible .mail-row.selected {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 .mail-row .dot {
   width: 7px;
   height: 7px;

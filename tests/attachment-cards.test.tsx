@@ -102,6 +102,29 @@ it('restores focus to the opening card after closing the enlarged preview', asyn
   await waitFor(() => expect(document.activeElement).toBe(tile))
 })
 
+it('lets the PDF page keys through and wraps focus within the preview', async () => {
+  mount({ kind: 'pdf', content: 'iVBORw0KGgo=' })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview notes.pdf' }))
+  await screen.findByText('PDF pages')
+  const first = screen.getByRole('dialog').querySelector('button')!
+  const last = screen.getByRole('button', { name: 'Close preview' })
+  const key = vi.fn()
+  window.addEventListener('keydown', key)
+  try {
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    fireEvent.keyDown(first, { key: 'ArrowLeft' })
+    fireEvent.keyDown(first, { key: 'e' })
+    expect(key.mock.calls.map(([event]) => event.key)).toEqual(['ArrowRight', 'ArrowLeft'])
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+  } finally {
+    window.removeEventListener('keydown', key)
+  }
+})
+
 it('loads inline body images even when ordinary cards exhaust their count and byte allowance', async () => {
   const inline = {
     ...file,

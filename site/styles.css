@@ -148,6 +148,22 @@ section[tabindex='-1']:focus,
 main[tabindex='-1']:focus {
   outline: none;
 }
+.skip-link {
+  position: fixed;
+  z-index: 101;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.skip-link:not(:focus) {
+  transform: translateY(-150%);
+}
+main[tabindex='-1']:focus-visible h1 {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
 ::selection {
   background: var(--check);
 }
@@ -764,7 +780,9 @@ html[data-shown='dark'] .nav-theme .moon {
   background: transparent;
   color: var(--ink);
   font: 500 16px/1.3 var(--text);
-  outline: none;
+}
+.palette-input:focus-visible {
+  outline-offset: 4px;
 }
 .palette-input::placeholder {
   color: var(--muted);
@@ -814,6 +832,17 @@ html[data-shown='dark'] .nav-theme .moon {
   text-align: center;
   color: var(--muted);
   font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.palette-empty:empty,
+.palette-list:empty {
+  padding: 0;
+}
+@media (forced-colors: active) {
+  .palette-item[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /* Pages other than the homepage start comfortably below the floating bar. */

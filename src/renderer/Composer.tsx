@@ -1101,10 +1101,13 @@ export function Composer({
   const aiLive = aiRun
     ? liveRequest(ai?.status ?? null, (request) => request.id === aiRun.id)
     : null
-  const closeAiPrompt = () => {
-    setAiPrompt(null)
+  const focusWriting = () => {
     if (fields.format === 'rich') editor?.commands.focus()
     else root.current?.querySelector<HTMLTextAreaElement>('textarea.plain-editor')?.focus()
+  }
+  const closeAiPrompt = () => {
+    setAiPrompt(null)
+    focusWriting()
   }
   const writeAi = async (action: WriteAction, prompt = '') => {
     if (!ai || locked) return
@@ -1875,7 +1878,14 @@ export function Composer({
               </button>
             )}
             {aiLive?.state !== 'streaming' && (
-              <button type="button" className="text-button" onClick={() => setAiRun(null)}>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setAiRun(null)
+                  focusWriting()
+                }}
+              >
                 Discard
               </button>
             )}

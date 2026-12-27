@@ -984,6 +984,7 @@ export function App() {
   const sequenceAt = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const readerRef = useRef<HTMLHeadingElement>(null)
+  const emptyHeading = useRef<HTMLHeadingElement>(null)
   // The open conversation's scroller, which the scroll keys move wherever focus is in the reader.
   const readerScroll = useRef<HTMLDivElement>(null)
   // Where Up into the conversation's controls came from in the reader.
@@ -1209,6 +1210,12 @@ export function App() {
     rowHeight.current
   )
   const focusRow = (id: string | null) => {
+    // With no row, keep keyboard navigation in the list. An empty search still belongs
+    // to the field so the query can be corrected in place.
+    if (emptyHeading.current) {
+      if (document.activeElement !== searchRef.current && !focusHeld()) emptyHeading.current.focus()
+      return
+    }
     if (!id) return
     const found = () => listRef.current?.querySelector<HTMLButtonElement>(`[data-thread="${id}"]`)
     if (!found()) {
@@ -1328,6 +1335,7 @@ export function App() {
     const first = rows[0]?.id ?? null
     const row = target?.closest('[data-thread]')
     if (row && listRef.current?.contains(row)) return row.getAttribute('data-thread') === first
+    if (target && target === emptyHeading.current) return true
     return (!target || target === document.body) && (!first || selectedRef.current === first)
   }
   const enterTopBar = () => {
@@ -2319,10 +2327,18 @@ export function App() {
       step === 'end' ? direction * Infinity : from + direction * (step === 'line' ? 40 : page)
     )
   }
-  const toggleMessage = (id: string) =>
+  // O can come from a sender button or the isolated body about to be removed.
+  const beforeCollapse = (id?: string) => {
+    const card = document.activeElement?.closest<HTMLElement>('[data-message]')
+    if (card && (!id || card.dataset.message === id))
+      card.querySelector<HTMLButtonElement>('.message-header')?.focus()
+  }
+  const toggleMessage = (id: string) => {
+    if (expandedMessages.includes(id)) beforeCollapse(id)
     setExpandedMessages((previous) =>
       previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]
     )
+  }
   const changeFilter = (value: typeof filter, origin?: 'keyboard' | 'pointer') => {
     cursorMoved.current = null
     setKeptRead(null)
@@ -2968,7 +2984,9 @@ export function App() {
         if (!more && (fromField || origin))
           requestAnimationFrame(() => {
             const active = document.activeElement
-            if (version !== searchVersion.current || focusHeld()) return
+            // A short first page can trigger another page before this frame. It is
+            // still the same search. Editing, cancelling or replacing it changes the ID.
+            if (searchRequest.current?.requestId !== request.requestId || focusHeld()) return
             if (fromField ? active !== searchRef.current : held()) return
             if (
               !fromField &&
@@ -4376,12 +4394,11 @@ export function App() {
       nextMessage: () => moveMessage(1),
       previousMessage: () => moveMessage(-1),
       expandMessage: () => focusedMessage && toggleMessage(focusedMessage.id),
-      expandAll: () =>
-        setExpandedMessages(
-          messages.every((message) => expandedMessages.includes(message.id))
-            ? []
-            : messages.map((message) => message.id)
-        ),
+      expandAll: () => {
+        const collapse = messages.every((message) => expandedMessages.includes(message.id))
+        if (collapse) beforeCollapse()
+        setExpandedMessages(collapse ? [] : messages.map((message) => message.id))
+      },
       quickOpen: opened(() => setResources(true)),
       scrollDown: () => scrollReader('line', 1),
       scrollUp: () => scrollReader('line', -1),
@@ -4683,6 +4700,7 @@ export function App() {
         return
       const onControl = target instanceof HTMLElement && !!target.closest('button,a,summary')
       const onRow = !!target?.closest('[data-thread]')
+      const onEmpty = !!target && target === emptyHeading.current
       // Left from the list enters the navigation at the view on screen.
       if (
         event.key === 'ArrowLeft' &&
@@ -4690,7 +4708,7 @@ export function App() {
         !event.repeat &&
         !reading &&
         listShown &&
-        (onRow || !target || target === document.body)
+        (onRow || onEmpty || !target || target === document.body)
       ) {
         event.preventDefault()
         enterNav(target)
@@ -4700,7 +4718,7 @@ export function App() {
       // Space presses a focused control too, except a message header, where it pages the
       // conversation like everywhere else in the reader (Enter and O expand the message).
       if (event.key === ' ' && onControl && !target?.closest('.message-header')) return
-      if (event.key === 'Tab' && target !== document.body && !onRow) return
+      if (event.key === 'Tab' && target !== document.body && !onRow && !onEmpty) return
       if (sequenceAt.current && Date.now() - sequenceAt.current < SEQUENCE_TIMEOUT) {
         sequenceAt.current = 0
         const found = sequenceCommand(commands, event)
@@ -5635,7 +5653,7 @@ export function App() {
                   <div
                     className="inbox-list"
                     role="list"
-                    aria-label={searchActive ? 'Search results' : 'Inbox conversations'}
+                    aria-label={searchActive && query !== SENT_SEARCH ? 'Search results' : `${viewTitle} conversations`}
                     ref={listRef}
                     style={{
                       paddingTop: offsets[windowStart],
@@ -5731,7 +5749,7 @@ export function App() {
               ) : (
                 <div className="empty-state">
                   {inboxZero && <InboxZeroArt />}
-                  <h2>
+                  <h2 ref={emptyHeading} tabIndex={-1}>
                     {searchActive
                       ? searchBusy || emptyView
                         ? 'Searching…'
@@ -6504,7 +6522,7 @@ export function App() {
               const provider = ai.status?.provider ?? 'openai'
               const keyed = ai.status?.providers.find((value) => value.provider === provider)
               const target = keyed?.configured
-                ? content?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+                ? content?.querySelector<HTMLElement>('.ai-provider button[aria-pressed="true"]')
                 : content?.querySelector<HTMLElement>('.key-entry input, .chatgpt-sign-in')
               if (!target) return
               event.preventDefault()

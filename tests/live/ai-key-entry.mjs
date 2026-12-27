@@ -26,7 +26,7 @@ for (let i = 0; i < 4 && (await page.locator('.reader, [role="dialog"], .setting
 await page.keyboard.press('Meta+,'); await page.waitForSelector('.settings-nav')
 await page.locator('.settings-nav').getByRole('button', { name: 'AI', exact: true }).click()
 await page.waitForSelector('.ai-provider')
-await page.locator('.ai-provider [role="radio"]', { hasText: LABELS[provider] }).click(); await page.waitForTimeout(300)
+await page.locator('.ai-provider .segmented button[aria-pressed]', { hasText: LABELS[provider] }).click(); await page.waitForTimeout(300)
 await page.bringToFront()
 await page.locator('.ai-provider input[type="password"]').focus()
 console.log(`READY key: Settings › AI open with ${LABELS[provider]} selected and the key field focused; paste the key and press Enter`)

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Ai } from '../src/renderer/Ai'
 import { Composer } from '../src/renderer/Composer'
@@ -22,7 +22,7 @@ const draft = (html: string, text: string, format: 'rich' | 'plain', signatureCo
     fields: { from: 'o@example.invalid', to: 'p@example.invalid', cc: '', bcc: '', subject: 'Re: x', html, text, format, attachments: [] },
     updatedAt: 1, providerDraftId: null, providerMessageId: null, syncedRevision: null, state: 'local', error: null, recoveries: [] })
 
-async function shorten(initial: DraftView) {
+async function shorten(initial: DraftView, action: 'Apply' | 'Discard' = 'Apply') {
   const generate = vi.fn(async () => ({ ...ready, request: request({}) }))
   window.volplane = {
     schedules: async () => [], sends: async () => [], contacts: async () => [],
@@ -41,9 +41,21 @@ async function shorten(initial: DraftView) {
   await waitFor(() => expect(generate).toHaveBeenCalled())
   const sent = (generate.mock.calls[0] as unknown as [{ draft: { text: string } }])[0].draft.text
   result.rerender(view({ ...ready, request: request({ state: 'completed', text: 'AI words' }) }))
-  await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+  const suggestion = screen.getByRole('region', { name: 'AI suggestion' })
+  const button = within(suggestion).getByRole('button', { name: action })
+  if (action === 'Discard') {
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+  } else await userEvent.click(button)
   return { sent, container: result.container }
 }
+
+it('discarding a suggestion returns to the original writing without changing it', async () => {
+  const { container } = await shorten(draft('', 'Mine', 'plain'), 'Discard')
+  const body = container.querySelector<HTMLTextAreaElement>('textarea.plain-editor')!
+  expect(document.activeElement).toBe(body)
+  expect(body.value).toBe('Mine')
+})
 
 it('rich reply sends and replaces only the text above the quote', async () => {
   const { sent, container } = await shorten(draft('<p>Mine</p><p></p><blockquote><p>Quoted third party</p></blockquote>', '', 'rich'))

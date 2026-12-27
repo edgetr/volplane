@@ -116,6 +116,30 @@ async function mountReading() {
   }
 }
 
+it('keeps the message toggle focused across repeated expansion and collapse', async () => {
+  const { user } = await mountReading()
+  await user.keyboard('p')
+  const header = document.querySelector('[data-message="first"] .message-header')!
+  await waitFor(() => expect(document.activeElement).toBe(header))
+  for (const key of ['{Enter}', 'o']) {
+    await user.keyboard(key)
+    expect(header.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(header)
+    await user.keyboard(key)
+    expect(header.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(header)
+  }
+})
+
+it('collapsing a message from its isolated body returns to its header', async () => {
+  const { readerShortcut } = await mountReading()
+  const frame = document.querySelector<HTMLIFrameElement>('[data-message="second"] iframe.mail-body')!
+  frame.focus()
+  readerShortcut('expandMessage')
+  expect(document.activeElement).toBe(document.querySelector('[data-message="second"] .message-header'))
+  expect(document.activeElement?.getAttribute('aria-expanded')).toBe('false')
+})
+
 it('the scroll keys move the conversation from the heading and a message header', async () => {
   const { user, scroller, heading } = await mountReading()
   const keys: [string, number][] = [

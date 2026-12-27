@@ -91,6 +91,7 @@ const expectWindow = (rows: readonly Row[]) => {
 function mount(options: {
   cached: number
   more: boolean
+  firstSearchPage?: number
   backfill?: { done: number; total: number }
   compaction?: { done: number; total: number }
   // A second account, reached through the account menu, whose Inbox holds `cached` rows and no more.
@@ -190,14 +191,14 @@ function mount(options: {
   )
   const prefetch = vi.fn(async () => null)
   const rearmOlder = vi.fn(async (_input: { accountId: string; view: string }) => null)
-  // A Gmail search of 90 results, 60 on its first page; main keeps the session's rows so far.
+  // Main keeps the search session's rows so far.
   const searchRows = (count: number) => Array.from({ length: count }, (_, index) => ({ ...row(index), id: `found-${index}`, subject: `Found ${index}` }))
   const search = vi.fn(async (input: { requestId: string; query: string; source: string; pageToken?: string }) => ({
     accountId: 'paging-account',
     requestId: input.requestId,
     query: input.query,
     source: input.source,
-    rows: searchRows(input.pageToken ? 90 : 60),
+    rows: searchRows(input.pageToken ? 90 : (options.firstSearchPage ?? 60)),
     messageIds: [],
     nextPageToken: input.pageToken ? null : 'page2',
     cachedMessages: cached,
@@ -345,6 +346,21 @@ it('past the conversations downloaded, older ones come from Gmail with a quiet l
   await key('j', 10)
   expect(selected()).toMatch(/Subject 65\./)
   expect(loadOlder).toHaveBeenCalledOnce()
+})
+
+it('an automatic second page lets the first search result take keyboard focus', async () => {
+  const user = userEvent.setup()
+  const { expectSearchRows } = mount({ cached: 60, more: false, firstSearchPage: 20 })
+  const first = await screen.findByRole('button', { name: /Selected.*Subject 0\./ })
+  act(() => first.focus())
+  await user.keyboard('/')
+  const field = await screen.findByRole('textbox', { name: 'Search mail' })
+  await user.type(field, 'notes{Enter}')
+  await waitFor(() => expectSearchRows(90))
+  await waitFor(() => expect(document.activeElement).toBe(document.querySelector('.mail-row.selected')))
+  await key('j')
+  expect(selected()).toMatch(/Found 1\./)
+  expect((field as HTMLInputElement).value).toBe('notes')
 })
 
 it('a search pages on as the list scrolls, the keyboard carrying on across its pages', { timeout: 30_000 }, async () => {

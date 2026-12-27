@@ -4,13 +4,24 @@ import '../site/theme.js'
 
 it('keeps the first search result in view and leaves IME confirmation to the input', () => {
   document.head.innerHTML = '<link href="/flight.css">'
-  document.body.innerHTML = '<button id="cmd-trigger">Search</button>'
+  document.body.innerHTML = '<button id="cmd-trigger">Search</button><main id="top"></main>'
   document.dispatchEvent(new Event('DOMContentLoaded'))
+  const skip = screen.getByRole('link', { name: 'Skip to content' })
+  expect(document.body.firstElementChild).toBe(skip)
+  expect(skip.getAttribute('href')).toBe('#top')
+  expect(screen.getByRole('main').hasAttribute('tabindex')).toBe(true)
   const trigger = screen.getByRole('button', { name: /^Search the site/ })
   trigger.focus()
   trigger.click()
   const input = screen.getByRole('combobox')
   const list = screen.getByRole('listbox')
+  fireEvent.input(input, { target: { value: 'unmatched query' } })
+  const status = screen.getByRole('status')
+  expect(status.textContent).toContain('No matches')
+  expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+  fireEvent.input(input, { target: { value: 'inbox' } })
+  expect(status.textContent).toBe('')
+  expect(list.contains(document.getElementById(input.getAttribute('aria-activedescendant')!))).toBe(true)
   list.scrollTop = 320
   fireEvent.keyDown(input, { key: 'Escape' })
   expect(document.activeElement).toBe(trigger)
