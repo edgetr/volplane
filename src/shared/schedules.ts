@@ -72,6 +72,8 @@ export const scheduleRequests = {
     .object({
       accountId: Id,
       id: Id.optional(),
+      // The creating picker can identify its own row after a lost reply.
+      creationId: z.string().uuid().optional(),
       generation: z.number().int().nonnegative().optional(),
       kind: z.enum(['reminder', 'send']),
       dueAt: Instant.nullable(),
@@ -87,6 +89,10 @@ export const scheduleRequests = {
     .refine(
       (value) => !!value.id === (value.generation !== undefined),
       'Timer edits require their current generation.'
+    )
+    .refine(
+      (value) => !value.creationId || (value.kind === 'reminder' && !value.id),
+      'Only a new reminder can supply a creation ID.'
     ),
   cancelSchedule: Key,
   resumeSchedule: Key

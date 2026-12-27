@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -437,9 +438,25 @@ async function main() {
   assert.equal(whole, 0, 'No send is parsed whole by a tick')
   assert.ok(asked.includes(lost.sendId!), 'A live timer still follows its send')
   assert.ok(asked.every((id) => !finished.has(id)), 'A finished timer’s send is not read')
+  // Two requests racing through observation for one reminder must not
+  // replace each other. A separate intent with the same fields is valid.
+  const create = { ...base(), dueAt: null, creationId: randomUUID() }
+  const race = await Promise.allSettled([timers.put(create), timers.put(create)])
+  assert.equal(race.filter((result) => result.status === 'fulfilled').length, 1)
+  const created = repo.schedule(account.id, create.creationId)!
+  assert.equal(created.generation, 0)
+  const separate = await timers.put({ ...create, creationId: randomUUID() })
+  assert.notEqual(separate.id, created.id)
+  const edited = await timers.put({ ...base(), id: created.id, generation: 0, snooze: false, dueAt: null })
+  assert.equal(edited.generation, 1)
+  await assert.rejects(timers.put(create), /already saved/)
   sends.stop()
   await timers.stop()
   repo.close()
+  const reopened = new MailRepository(join(directory, 'mail.sqlite3'))
+  assert.deepEqual(reopened.schedule(account.id, create.creationId), edited)
+  assert.deepEqual(reopened.schedule(account.id, separate.id), separate)
+  reopened.close()
   rmSync(directory, { recursive: true, force: true })
   console.log(
     'schedule native boundaries passed: durable once-only return, reply cancellation, atomic single-send link, post-freeze late-edit version, stale async cancel/read, reads unaffected by other conversations and bounded re-reads of a changing one, atomic handoff rollback/recovery, overdue, someday, account partition with zero provider submissions; then a deliberate retry of a handed-off send, a refused handed-off send ending its timer, and ticks that read no send whole'

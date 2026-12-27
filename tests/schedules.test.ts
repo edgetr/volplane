@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { wallTime, wallTimeToUtc } from '../src/shared/schedules'
+import { scheduleRequests, wallTime, wallTimeToUtc } from '../src/shared/schedules'
 
 it('uses the explicit IANA zone and rejects DST gaps, folds and impossible dates', () => {
   expect(wallTimeToUtc('2026-10-16T09:15:30', 'Europe/Istanbul')).toBe(
@@ -35,4 +35,17 @@ it('says when a reminder is due as the Reminders view shows it', async () => {
   expect(dueDate(new Date(2026, 11, 24, 9, 0).getTime(), false, now)).toBe(
     new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(2026, 11, 24))
   )
+})
+
+it('accepts a creation ID only for a new reminder', () => {
+  const intent = {
+    accountId: 'a', threadId: 't', kind: 'reminder', dueAt: null, zone: 'UTC',
+    condition: 'always', snooze: false, draftId: null, draftRevision: null, draftVersion: null,
+    creationId: crypto.randomUUID()
+  }
+  const request = scheduleRequests.saveSchedule
+  expect(request.parse(intent)).toEqual(intent)
+  expect(request.safeParse({ ...intent, id: 'existing', generation: 1 }).success).toBe(false)
+  expect(request.safeParse({ ...intent, kind: 'send', draftId: 'draft' }).success).toBe(false)
+  expect(request.safeParse({ ...intent, creationId: 'invalid' }).success).toBe(false)
 })

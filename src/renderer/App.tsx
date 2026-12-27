@@ -15,7 +15,6 @@ import type { AskView } from '../shared/ai'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Command as Palette } from 'cmdk'
 import type { RowKey } from '../shared/lists'
-import type { Schedule } from '../shared/schedules'
 import {
   type AccountRow,
   type AllInboxes,
@@ -51,7 +50,7 @@ import { withLeadingText } from './draft-text'
 import {
   AskAi,
   Composer,
-  SchedulePicker,
+  ReminderPicker,
   Schedules,
   SettingsContent,
   StyleStudio,
@@ -769,8 +768,6 @@ export function App() {
   const [showOutbox, setShowOutbox] = useState(false)
   const [showScheduled, setShowScheduled] = useState(false)
   const [remindTarget, setRemindTarget] = useState<string | null>(null)
-  // The reminder the conversation already has, if any: Remind me edits it rather than adding another.
-  const [remindPrevious, setRemindPrevious] = useState<{ threadId: string; value: Schedule | null } | null>(null)
   const [draftList, setDraftList] = useState<DraftView[] | null>(null)
   const [snapshot, setSnapshot] = useState<Snapshot>(initial)
   const [loaded, setReady] = useState(false)
@@ -995,31 +992,6 @@ export function App() {
   const readIntentVersion = useRef(0)
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
   const status = snapshot.status
-  useEffect(() => {
-    const accountId = status.account?.id
-    if (!remindTarget || !accountId) return
-    let active = true
-    const found = (value: Schedule | null) => {
-      if (active) setRemindPrevious({ threadId: remindTarget, value })
-    }
-    window.volplane
-      .schedules({ accountId })
-      .then((values) =>
-        found(
-          values.find(
-            (value) =>
-              value.kind === 'reminder' &&
-              value.threadId === remindTarget &&
-              ['pending', 'someday', 'checking', 'overdue'].includes(value.state)
-          ) ?? null
-        )
-      )
-      .catch(() => found(null))
-    return () => {
-      active = false
-      setRemindPrevious(null)
-    }
-  }, [remindTarget, status.account?.id])
   useEffect(() => setSplitUndo(null), [status.account?.id])
   accountRef.current = status.account?.id ?? null
   const connected = status.connection === 'connected'
@@ -6244,26 +6216,16 @@ export function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {remindTarget && status.account && remindPrevious?.threadId === remindTarget && (
-        <Suspense fallback={null}><SchedulePicker
-          previous={remindPrevious.value ?? undefined}
+      {remindTarget && status.account && (
+        <Suspense fallback={null}><ReminderPicker
+          key={JSON.stringify([status.account.id, remindTarget])}
+          accountId={status.account.id}
+          threadId={remindTarget}
           close={() => {
             setRemindTarget(null)
             restoreDialogFocus()
           }}
           saved={() => void reload()}
-          source={async () => ({
-            accountId: status.account!.id,
-            kind: 'reminder',
-            dueAt: null,
-            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            condition: 'always',
-            snooze: false,
-            threadId: remindTarget,
-            draftId: null,
-            draftRevision: null,
-            draftVersion: null
-          })}
         /></Suspense>
       )}
       <Dialog.Root open={showScheduled && schedulesHere} onOpenChange={setShowScheduled}>
