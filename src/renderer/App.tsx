@@ -6522,7 +6522,7 @@ export function App() {
               const provider = ai.status?.provider ?? 'openai'
               const keyed = ai.status?.providers.find((value) => value.provider === provider)
               const target = keyed?.configured
-                ? content?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+                ? content?.querySelector<HTMLElement>('.ai-provider button[aria-pressed="true"]')
                 : content?.querySelector<HTMLElement>('.key-entry input, .chatgpt-sign-in')
               if (!target) return
               event.preventDefault()

@@ -360,9 +360,9 @@ try {
     const opened = await page.keyboard.press('Meta+,').then(() => page.waitForSelector('.settings-nav', { timeout: 10000 })).then(() => true, () => false)
     if (opened) {
       await page.locator('.settings-nav').getByRole('button', { name: 'AI', exact: true }).click(); await page.waitForSelector('.ai-provider'); await page.waitForTimeout(400)
-      record('S16-C06', 'the no-key settings state shows the provider control, the key field and no model row, note or consent', (await page.locator('.ai-provider [role="radiogroup"] [role="radio"]').count()) === 3 && (await page.locator('.ai-provider input[type="password"]').count()) === 1 && (await picker().count()) === 0 && (await page.locator('.ai-consent').count()) === 0 && (await page.locator('.ai-provider').innerText()).includes('No OpenAI key on this Mac'))
+      record('S16-C06', 'the no-key settings state shows the provider control, the key field and no model row, note or consent', (await page.locator('.ai-provider .segmented button[aria-pressed]').count()) === 4 && (await page.locator('.ai-provider input[type="password"]').count()) === 1 && (await picker().count()) === 0 && (await page.locator('.ai-consent').count()) === 0 && (await page.locator('.ai-provider').innerText()).includes('No OpenAI key on this Mac'))
       await shot('settings-ai-no-key')
-      await page.locator('.ai-provider [role="radio"]', { hasText: 'OpenRouter' }).click(); await page.waitForTimeout(300)
+      await page.locator('.ai-provider .segmented button[aria-pressed]', { hasText: 'OpenRouter' }).click(); await page.waitForTimeout(300)
       await shot('settings-ai-no-key-openrouter')
     } else record('note', 'Settings cannot open before Gmail is connected in an empty profile; the no-key settings capture is not available this way', true)
     await app.close()

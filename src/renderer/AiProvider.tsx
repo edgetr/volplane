@@ -212,18 +212,21 @@ export function AiProviderSettings({
     <section className="settings-section ai-provider">
       <div className="setting-row">
         <span>Provider</span>
-        <div className="segmented" role="radiogroup" aria-label="AI provider">
+        <div className="segmented" role="group" aria-label="AI provider">
           {AI_PROVIDERS.map((value) => {
             const configured = status?.providers.find((p) => p.provider === value)?.configured
             return (
               <button
                 key={value}
-                role="radio"
-                aria-checked={provider === value}
+                type="button"
+                aria-pressed={provider === value}
+                aria-disabled={pending}
                 className={provider === value ? 'on' : undefined}
-                disabled={pending}
                 onClick={() => {
-                  setChosen(value)
+                  // Keep focus while switching. Only setup for an unconfigured provider
+                  // needs a local choice. A configured switch follows the account's status.
+                  if (pending) return
+                  setChosen(configured ? null : value)
                   setKey('')
                   setReplacing(false)
                   setError(null)

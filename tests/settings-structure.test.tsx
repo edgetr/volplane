@@ -71,7 +71,8 @@ it('lists six sections, and AI holds only the provider, key, model, Sort my inbo
     'AI',
     'Advanced'
   ])
-  expect(screen.getByRole('radiogroup', { name: 'AI provider' })).toBeTruthy()
+  const providers = screen.getByRole('group', { name: 'AI provider' })
+  expect(within(providers).getByRole('button', { name: 'OpenRouter', pressed: true })).toBeTruthy()
   // A working key shows no field until Replace key.
   expect(screen.queryByLabelText('OpenRouter API key')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Replace key' }))
