@@ -315,6 +315,12 @@ it('chooses a sender locally and edits all message fields without approving the 
   open(stored([event]), decide, twoAccounts)
   const card = await screen.findByRole('region', { name: 'New message' })
   await user.click(within(card).getByRole('button', { name: 'Edit message' }))
+  expect(document.activeElement).toBe(within(card).getByRole('textbox', { name: 'To' }))
+  await user.click(within(card).getByRole('button', { name: 'Cancel' }))
+  expect(document.activeElement).toBe(within(card).getByRole('button', { name: 'Edit message' }))
+  expect(decide).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}')
+  expect(document.activeElement).toBe(within(card).getByRole('textbox', { name: 'To' }))
   await user.click(await within(card).findByRole('button', { name: 'From: owner@example.invalid' }))
   const choice = await screen.findByRole('menuitemradio', { name: /personal@example.invalid/ })
   await user.click(choice)
@@ -329,6 +335,7 @@ it('chooses a sender locally and edits all message fields without approving the 
   await waitFor(() => expect(decide).toHaveBeenCalledWith(expect.objectContaining({ decision: 'edit', edit: expect.objectContaining({ senderAccountId: 'personal', to: 'edited@example.invalid', subject: 'Edited', body: 'Written by the user' }) })))
   expect(decide).toHaveBeenCalledOnce()
   await waitFor(() => expect(within(card).queryByRole('textbox', { name: 'Message body' })).toBeNull())
+  expect(document.activeElement).toBe(within(card).getByRole('button', { name: 'Edit message' }))
 })
 
 it('preserves unapplied text and warns when a stale editor receives another window’s newer card', async () => {

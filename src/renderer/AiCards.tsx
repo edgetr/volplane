@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
@@ -248,6 +250,14 @@ export function ProposalCard({
   const [all, setAll] = useState(false)
   const sender = useAiSender(accountId)
   const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const returnToEdit = useRef(false)
+  useLayoutEffect(() => {
+    if (editing || busy || !returnToEdit.current) return
+    returnToEdit.current = false
+    // A save can finish after the user has moved to another card or the Ask field.
+    if (document.activeElement === document.body) editButton.current?.focus()
+  }, [editing, busy])
   const [editBase, setEditBase] = useState<AiProposal | null>(null)
   const [fields, setFields] = useState<{ senderAccountId: string; to: string; cc: string; bcc: string; subject: string; body: string } | null>(null)
   useEffect(() => setError(null), [event.state])
@@ -391,7 +401,7 @@ export function ProposalCard({
         <>
           {editing && fields ? <div className="ai-message-editor">
             <div className="ai-sender-row"><span>From</span><SenderPicker accounts={sender.accounts} value={fields.senderAccountId} disabled={!!busy} onChange={(id) => setFields({ ...fields, senderAccountId: id })} /></div>
-            {(['to', 'cc', 'bcc', 'subject'] as const).map((name) => <label key={name}>{({ to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject' })[name]}<input aria-label={name === 'to' ? 'To' : name === 'cc' ? 'Cc' : name === 'bcc' ? 'Bcc' : 'Subject'} value={fields[name]} disabled={!!busy} maxLength={name === 'subject' ? 1000 : 8000} onChange={(event) => setFields({ ...fields, [name]: event.target.value })} /></label>)}
+            {(['to', 'cc', 'bcc', 'subject'] as const).map((name) => <label key={name}>{({ to: 'To', cc: 'Cc', bcc: 'Bcc', subject: 'Subject' })[name]}<input autoFocus={name === 'to'} aria-label={name === 'to' ? 'To' : name === 'cc' ? 'Cc' : name === 'bcc' ? 'Bcc' : 'Subject'} value={fields[name]} disabled={!!busy} maxLength={name === 'subject' ? 1000 : 8000} onChange={(event) => setFields({ ...fields, [name]: event.target.value })} /></label>)}
             <textarea aria-label="Message body" value={fields.body} maxLength={50000} disabled={!!busy} onChange={(event) => setFields({ ...fields, body: event.target.value })} />
             <div className="button-row"><button type="button" disabled={!!busy || !fields.senderAccountId || ![fields.to, fields.cc, fields.bcc].some((value) => value.trim())} onClick={() => void decide('edit')}>Save changes</button><button type="button" disabled={!!busy} onClick={() => setEditing(false)}>Cancel</button></div>
           </div> : <>
@@ -446,10 +456,11 @@ export function ProposalCard({
           {state === 'pending' && outcome?.changed && (
             <p className="ai-note">The draft changed. Review it before sending.</p>
           )}
-          {pending && !editing && <button type="button" className="text-button" disabled={!!busy} onClick={() => {
+          {pending && !editing && <button ref={editButton} type="button" className="text-button" disabled={!!busy} onClick={() => {
             const addresses = (values: AiRecipient[]) => values.map((value) => value.name ? `"${value.name.replace(/["\\]/g, '')}" <${value.address}>` : value.address).join(', ')
             setFields({ senderAccountId: proposal.accountId ?? sender.selected ?? '', to: addresses(proposal.to), cc: addresses(proposal.cc), bcc: addresses(proposal.bcc), subject: proposal.subject, body: proposal.body })
             setEditBase(proposal)
+            returnToEdit.current = true
             setEditing(true)
           }}>Edit message</button>}
         </>
