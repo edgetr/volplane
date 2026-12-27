@@ -102,6 +102,26 @@ export function itemAt(offsets: readonly number[], y: number) {
   return low
 }
 
+// A narrower list can put the subject on a second line. Keep a visible cursor
+// in view, or keep the top item if the user scrolled away from the cursor.
+export function resizedListTop(
+  before: readonly number[],
+  after: readonly number[],
+  top: number,
+  previousHeight: number,
+  height: number,
+  cursor: number
+) {
+  if (before.length < 2) return 0
+  const visible = cursor >= 0 && before[cursor]! < top + previousHeight && before[cursor + 1]! > top
+  const index = visible ? cursor : itemAt(before, top)
+  const size = after[index + 1]! - after[index]!
+  const y = visible
+    ? Math.max(0, Math.min(before[index]! - top, height - size))
+    : Math.max(1 - size, before[index]! - top)
+  return Math.max(0, Math.min(after[index]! - y, after[after.length - 1]! - height))
+}
+
 // The visible items plus overscan, as [start, end).
 export function listWindow(
   offsets: readonly number[],

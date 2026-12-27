@@ -8,6 +8,7 @@ import {
   itemAt,
   itemOffsets,
   listWindow,
+  resizedListTop,
   type ListItem
 } from '../src/renderer/date-groups'
 import type { Bridge, Snapshot } from '../src/shared/contracts'
@@ -97,6 +98,35 @@ describe('list offsets', () => {
   const row = { kind: 'row', row: null } as const
   const offsets = itemOffsets([header, row, row, header, row], 40, 36)
 
+  it('keeps the visible cursor across wrapping and unwrapping a virtual list', () => {
+    const items = [header, ...Array(200).fill(row), header, row, row]
+    const compact = itemOffsets(items, 32, 36)
+    const wrapped = itemOffsets(items, 76, 36)
+    const top = compact[100]! - 120
+    const next = resizedListTop(compact, wrapped, top, 160, 160, 100)
+    expect(next).toBe(wrapped[101]! - 160)
+    expect(resizedListTop(wrapped, compact, next, 160, 160, 100)).toBe(compact[100]! - 84)
+    expect(resizedListTop(compact, wrapped, compact[204]! - 160, 160, 160, 203)).toBe(wrapped[204]! - 160)
+  })
+
+  it('checks visibility before the toolbar wraps and places the cursor below it', () => {
+    const rows = Array(420).fill(row)
+    const compact = itemOffsets(rows, 32)
+    const wrapped = itemOffsets(rows, 76)
+    const top = resizedListTop(compact, wrapped, 7205.5, 283, 229, 233)
+    expect(wrapped[233]! - top).toBe(229 - 76)
+    // A taller viewport must not pull a previously offscreen cursor back into view.
+    const away = wrapped[229]! + 28
+    expect(resizedListTop(wrapped, compact, away, 229, 283, 233)).toBe(compact[229]! + 28)
+  })
+
+  it('respects scrolling away from the cursor when rows change height', () => {
+    const wrapped = itemOffsets([header, row, row, header, row], 80, 36)
+    expect(resizedListTop(offsets, wrapped, 121, 60, 60, 1)).toBe(201)
+    expect(resizedListTop(offsets, wrapped, 81, 60, 60, -1)).toBe(121)
+    expect(resizedListTop([0], [0], 0, 60, 60, -1)).toBe(0)
+  })
+
   it('sums heights, finds the item under a position and windows the visible items', () => {
     expect(offsets).toEqual([0, 36, 76, 116, 152, 192])
     expect([-5, 0, 35, 36, 115, 116, 191, 1000].map((y) => itemAt(offsets, y))).toEqual([
@@ -125,7 +155,7 @@ describe('list offsets', () => {
   })
 })
 
-it('j and k move between conversations across date headers', async () => {
+it('moves the cursor across date headers and to the ends of the focused list', async () => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -204,6 +234,13 @@ it('j and k move between conversations across date headers', async () => {
   }
   for (const id of ['older', 'yesterday', 'today', 'today']) {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'k' })
+    expect(await selected(id)).toBe(id)
+    expect(document.activeElement?.getAttribute('data-thread')).toBe(id)
+  }
+  fireEvent.keyDown(document.activeElement!, { key: 'End', shiftKey: true })
+  expect(await selected('today')).toBe('today')
+  for (const [key, id] of [['End', 'oldest'], ['Home', 'today']] as const) {
+    fireEvent.keyDown(document.activeElement!, { key })
     expect(await selected(id)).toBe(id)
     expect(document.activeElement?.getAttribute('data-thread')).toBe(id)
   }

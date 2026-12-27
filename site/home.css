@@ -218,6 +218,19 @@ html[data-os='windows'] .m-button.os-win {
   outline: none;
 }
 @media (forced-colors: active) {
+  .split-tab[aria-selected='true'],
+  .sc-tab[aria-selected='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+  .mail .mail-row.unread .dot {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .mail-row.selected {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
   .mail:focus-visible .mail-row.selected {
     outline: 2px solid Highlight;
     outline-offset: -2px;

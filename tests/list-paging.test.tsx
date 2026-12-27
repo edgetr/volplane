@@ -330,6 +330,27 @@ it('offers no Load more: J near the end loads the next cached rows and carries o
   expect(loadOlder).not.toHaveBeenCalled()
 })
 
+it.each(['Home', 'End', 'wait'])('keeps the chosen row when older mail arrives after %s', async (choice) => {
+  const { loadOlder, finishOlder, expectRows } = mount({ cached: 60, more: true })
+  const first = await screen.findByRole('button', { name: /Selected.*Subject 0\./ })
+  act(() => first.focus())
+  await key('End')
+  await waitFor(() => expect(loadOlder).toHaveBeenCalledOnce())
+  expect(document.activeElement?.getAttribute('data-thread')).toBe('row-59')
+  await key('j')
+  if (choice !== 'wait') await key(choice)
+  await act(async () => finishOlder())
+  await waitFor(() => expectRows(100))
+  await settle()
+  // Next is disabled while there is no next loaded row. Once the page
+  // arrives, the next J crosses the boundary without skipping a message.
+  const expected = choice === 'Home' ? 0 : 59
+  expect(document.activeElement?.getAttribute('data-thread')).toBe(`row-${expected}`)
+  expect(document.querySelector('.mail-row.selected')).toBe(document.activeElement)
+  await key('j')
+  expect(document.activeElement?.getAttribute('data-thread')).toBe(`row-${expected + 1}`)
+})
+
 it('past the conversations downloaded, older ones come from Gmail with a quiet loading row', { timeout: 30_000 }, async () => {
   const { snapshot, loadOlder, finishOlder, expectRows } = mount({ cached: 60, more: true })
   const first = await screen.findByRole('button', { name: /Selected.*Subject 0\./ })

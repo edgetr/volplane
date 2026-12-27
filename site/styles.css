@@ -1078,6 +1078,8 @@ html[data-shown='dark'] .nav-theme .moon {
   vertical-align: top;
 }
 .docs-page table td:first-child {
+  /* Keep search operators and snippet variables intact. */
+  overflow-wrap: normal;
   color: var(--ink);
 }
 .docs-index {
@@ -1171,5 +1173,37 @@ html[data-shown='dark'] .nav-theme .moon {
   .docs-page table {
     display: block;
     overflow-x: auto;
+  }
+  .docs-page table :is(th, td) {
+    padding-right: 10px;
+  }
+  .docs-page table :is(th, td):last-child {
+    padding-right: 0;
+  }
+}
+@media (max-width: 520px) {
+  /* Put the comparison label above the Mac and Windows values. Keep the
+     first column header in the table for readers that announce it. */
+  .docs-page table:has(th:nth-child(3)) {
+    & :is(thead, tbody) {
+      display: block;
+    }
+    & tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & th:first-child {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    & td:first-child {
+      grid-column: 1 / -1;
+      border-bottom: 0;
+      padding-bottom: 0;
+      font-weight: 600;
+    }
+    & td + td {
+      padding-top: 3px;
+    }
   }
 }
