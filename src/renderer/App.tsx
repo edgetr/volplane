@@ -278,6 +278,7 @@ type AccountView = {
   query: string
   searchOpen: boolean
   searchActive: boolean
+  searchStopped: boolean
   searchResult: SearchResult | null
   mailboxView: keyof typeof mailboxLabels | null
   mailboxRows: Row[]
@@ -972,6 +973,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchActive, setSearchActive] = useState(false)
   const [searchBusy, setSearchBusy] = useState(false)
+  const [searchStopped, setSearchStopped] = useState(false)
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const searchVersion = useRef(0)
@@ -2165,7 +2167,7 @@ export function App() {
     filter === 'all' &&
     rows.length === 0 &&
     (searchActive
-      ? !searchBusy && !error && !!searchResult?.nextPageToken
+      ? !searchBusy && !searchStopped && !!searchResult?.nextPageToken
       : raw.current.get(activeList())?.length === 0)
   useEffect(() => {
     if (nearEnd || emptyView) void loadNext()
@@ -2471,7 +2473,7 @@ export function App() {
     const accountId = status.account.id
     if (searchActive) {
       const flight = listKey(accountId, 'search')
-      if (searchResult?.nextPageToken && !searchBusy && !loadingNext.current.has(flight)) {
+      if (searchResult?.nextPageToken && !searchStopped && !searchBusy && !loadingNext.current.has(flight)) {
         const token = pagingStart(flight)
         try {
           await search(true)
@@ -2766,12 +2768,22 @@ export function App() {
     setThread(null)
     if (origin === 'keyboard') requestAnimationFrame(() => focusRow(selectedRef.current))
   }
+  // Main discards the session on Cancel. A late page must neither hold a
+  // replacement search up nor carry an old keyboard move into its results.
+  const endSearchPage = (accountId: string) => {
+    const key = listKey(accountId, 'search')
+    loadingNext.current.delete(key)
+    if (pendingMove.current?.key === key) pendingMove.current = null
+  }
   const cancelSearch = () => {
     ++searchVersion.current
     const request = searchRequest.current
     searchRequest.current = null
     setSearchBusy(false)
-    if (request) void window.volplane.cancelSearch(request).catch(() => {})
+    if (request) {
+      endSearchPage(request.accountId)
+      void window.volplane.cancelSearch(request).catch(() => {})
+    }
   }
   const resetView = () => {
     // Every view chosen starts here, and is drawn once its rows are (focusFirst).
@@ -2947,7 +2959,10 @@ export function App() {
     if (!more) setSearchSource(source)
     const version = ++searchVersion.current
     const previous = searchRequest.current
-    if (!more && previous) void window.volplane.cancelSearch(previous).catch(() => {})
+    if (!more && previous) {
+      endSearchPage(previous.accountId)
+      void window.volplane.cancelSearch(previous).catch(() => {})
+    }
     const request =
       more && searchResult
         ? { accountId: status.account.id, requestId: searchResult.requestId }
@@ -2964,6 +2979,7 @@ export function App() {
     }
     setSearchOpen(true)
     setSearchActive(true)
+    setSearchStopped(false)
     setSearchBusy(true)
     setError(null)
     try {
@@ -3000,7 +3016,11 @@ export function App() {
           })
       }
     } catch (e) {
-      if (version === searchVersion.current) setError(errorMessage(e))
+      if (version === searchVersion.current) {
+        endSearchPage(request.accountId)
+        setSearchStopped(true)
+        setError(errorMessage(e))
+      }
     } finally {
       if (version === searchVersion.current) setSearchBusy(false)
     }
@@ -3928,7 +3948,10 @@ export function App() {
           query,
           searchOpen,
           searchActive,
-          searchResult,
+          // Keep the need to restart across later switches, even after the
+          // original account's search session and cursor have been discarded.
+          searchStopped: searchActive && (searchStopped || !searchResult || !!searchResult.nextPageToken),
+          searchResult: searchResult ? { ...searchResult, nextPageToken: null } : null,
           mailboxView,
           mailboxRows,
           activeSplit,
@@ -4011,8 +4034,9 @@ export function App() {
       setQuery(view?.query ?? '')
       setSearchOpen(view?.searchOpen ?? false)
       setSearchActive(view?.searchActive ?? false)
-      setSearchResult(view?.searchResult ? { ...view.searchResult, nextPageToken: null } : null)
+      setSearchResult(view?.searchResult ?? null)
       setSearchSource('cache')
+      setSearchStopped(view?.searchStopped ?? false)
       setSearchBusy(false)
       setOpening(false)
       if (!follow) {
@@ -5495,12 +5519,18 @@ export function App() {
                       }
                     }}
                   />
+                  {searchActive && searchStopped && (
+                    <button type="submit" className="text-button" onClick={() => searchRef.current?.focus()}>
+                      Search again
+                    </button>
+                  )}
                   {searchBusy && (
                     <button
                       type="button"
                       className="text-button"
                       onClick={() => {
                         cancelSearch()
+                        setSearchStopped(true)
                         setError('Search cancelled.')
                       }}
                     >
@@ -5753,7 +5783,7 @@ export function App() {
                     {searchActive
                       ? searchBusy || emptyView
                         ? 'Searching…'
-                        : error
+                        : searchStopped || !searchResult
                           ? 'Search unavailable'
                           : 'No matching messages'
                       : filter === 'WAITING'
@@ -6252,6 +6282,7 @@ export function App() {
             <DialogHeading title="Scheduled" />
             {status.account && (
               <Suspense fallback={null}><Schedules
+                key={status.account.id}
                 accountId={status.account.id}
                 openThread={(id) => {
                   setShowScheduled(false)

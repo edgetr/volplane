@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SendView } from '../shared/sends'
 import type { Request } from '../shared/contracts'
 import { deliveryCommands } from '../shared/commands'
+import { useStatusPoll } from './use-status-poll'
 import { firstItem } from './list-keys'
 
 // When Send was pressed: the time today, else the date and time.
@@ -32,28 +33,33 @@ export function Delivery({
 }) {
   const [now, setNow] = useState(Date.now()),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
+    [failedState, setFailedState] = useState<SendView['state'] | null>(null),
     [retry, setRetry] = useState(false)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 200)
     return () => clearInterval(timer)
   }, [])
   const run = async (method: DeliveryAction) => {
+    setRetry(false)
     setBusy(true)
-    setError('')
+    setFailedState(null)
     try {
       const key = { accountId: value.accountId, id: value.id }
       if (onAction) await onAction(method)
       else if (method === 'retrySend') await window.volplane.retrySend({ ...key, possibleDuplicate: true })
       else await window.volplane[method](key)
-      setRetry(false)
-      refresh()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Send could not be checked.')
+    } catch {
+      setFailedState(value.state)
     } finally {
+      refresh()
       setBusy(false)
     }
   }
+  const canRetry = value.state === 'uncertain' && !value.matchingMessageIds.length && !value.identityConflict
+  useEffect(() => {
+    if (!canRetry) setRetry(false)
+    if (failedState && failedState !== value.state) setFailedState(null)
+  }, [canRetry, failedState, value.state])
   const commands = deliveryCommands(
     { state: value.state, busy },
     {
@@ -103,7 +109,7 @@ export function Delivery({
         {value.state === 'uncertain' && (
           <>
             {button('check', true)}
-            {!value.matchingMessageIds.length && !value.identityConflict && button('retry')}
+            {canRetry && button('retry')}
           </>
         )}
         {value.state === 'failed' && button('returnDraft', true)}
@@ -132,8 +138,10 @@ export function Delivery({
         </p>
       )}
       {value.cleanupError && <p role="alert">{value.cleanupError}</p>}
-      {error && <p role="alert">{error}</p>}
-      {retry && (
+      {failedState === value.state && (
+        <p role="alert">Couldn’t confirm the change. Check the send status before trying again.</p>
+      )}
+      {canRetry && retry && (
         <div role="alert">
           <p>This may already have been sent. Sending again could deliver it twice.</p>
           <button disabled={busy} onClick={() => void run('retrySend')}>
@@ -162,12 +170,7 @@ export function Outbox({
   onOpen?: (threadId: string) => void
   proposalAuthority?: Omit<Request<'aiSend'>, 'action' | 'possibleDuplicate'>
 }) {
-  const [values, setValues] = useState<SendView[] | null>(null)
-  const [error, setError] = useState('')
-  // Drafts that are still drafts, so a cancelled send offers Edit only while there is one.
-  const [drafts, setDrafts] = useState<Set<string>>(new Set())
   const list = useRef<HTMLDivElement>(null)
-  const serial = useRef(0)
   const sourceAccountId = proposalAuthority?.accountId,
     chat = proposalAuthority?.chat,
     turn = proposalAuthority?.turn,
@@ -175,31 +178,27 @@ export function Outbox({
   const authority = sourceAccountId && chat && turn && proposal
     ? { accountId: sourceAccountId, chat, turn, proposal }
     : null
-  const refresh = useCallback(() => {
-    const attempt = ++serial.current
-    const request = sourceAccountId && chat && turn && proposal
-      ? window.volplane.aiSend({ accountId: sourceAccountId, chat, turn, proposal, action: 'status' }).then((value) => [value])
-      : window.volplane.sends({ accountId })
-    void request.then((next) => {
-      if (attempt !== serial.current) return
-      setValues(next)
-      setError('')
-    }).catch((reason: unknown) => {
-      if (attempt === serial.current) setError(reason instanceof Error ? reason.message : 'Send status could not be loaded.')
-    })
-    if (!sourceAccountId && !draftId && onEdit)
-      void Promise.resolve()
-        .then(() => window.volplane.drafts({ accountId }))
-        .then((value) => { if (attempt === serial.current) setDrafts(new Set(value.map((draft) => draft.id))) })
-        .catch(() => {})
-  }, [accountId, draftId, !!onEdit, sourceAccountId, chat, turn, proposal])
-  useEffect(() => {
-    setValues(null)
-    setError('')
-    refresh()
-    const timer = setInterval(refresh, 700)
-    return () => { clearInterval(timer); serial.current++ }
-  }, [refresh])
+  const read = useCallback(async () => {
+    if (sourceAccountId && chat && turn && proposal) {
+      const value = await window.volplane.aiSend({
+        accountId: sourceAccountId, chat, turn, proposal, action: 'status'
+      })
+      return [value]
+    }
+    return window.volplane.sends({ accountId })
+  }, [accountId, sourceAccountId, chat, turn, proposal])
+  const { value: values, failed, refresh: readSends } = useStatusPoll(read, 700)
+  // A slow draft list must not hold up Undo or a delivery confirmation.
+  const listDrafts = !sourceAccountId && !draftId && !!onEdit
+  const readDrafts = useCallback(async () => {
+    const drafts = await window.volplane.drafts({ accountId })
+    return new Set(drafts.map((draft) => draft.id))
+  }, [accountId])
+  const { value: drafts, refresh: reloadDrafts } = useStatusPoll(readDrafts, 700, listDrafts)
+  const refresh = () => {
+    readSends()
+    reloadDrafts()
+  }
   const all = values ?? []
   const shown = draftId
     ? all.filter((value) => value.draftId === draftId).slice(0, 1)
@@ -221,7 +220,7 @@ export function Outbox({
     <div className="outbox-list" ref={list}>
       {shown.map((value) => (
         <section
-          key={value.id}
+          key={JSON.stringify([value.accountId, value.id])}
           aria-label={value.subject || 'Untitled send'}
           {...(draftId ? {} : { 'data-list-item': true, tabIndex: -1 })}
         >
@@ -239,7 +238,7 @@ export function Outbox({
               action: method === 'cancelSend' ? 'undo' : method === 'reconcileSend' ? 'check' : 'retry',
               ...(method === 'retrySend' ? { possibleDuplicate: true as const } : {})
             }) } : {})}
-            {...(onEdit && value.state === 'cancelled' && drafts.has(value.draftId)
+            {...(onEdit && value.state === 'cancelled' && drafts?.has(value.draftId)
               ? { onEdit: () => onEdit(value.draftId) }
               : {})}
             {...(onOpen && value.providerThreadId
@@ -248,8 +247,8 @@ export function Outbox({
           />
         </section>
       ))}
-      {error && <p role="alert">{error}</p>}
-      {!draftId && loaded && !shown.length && <p className="dialog-empty">No recent sends</p>}
+      {failed && <p role="alert">Couldn’t refresh send status. Checking again…</p>}
+      {!failed && !draftId && loaded && !shown.length && <p className="dialog-empty">No recent sends</p>}
     </div>
   )
 }

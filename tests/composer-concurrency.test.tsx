@@ -393,3 +393,46 @@ it('pop out saves, hands the draft to its window, then closes this composer', as
   expect(closed).toHaveBeenCalledOnce()
   cleanup()
 })
+
+it('reads back a dropped attachment reply and clears the warning on a successful drop', async () => {
+  const view = draft('files', { subject: 'Work' })
+  let stored = view
+  const read = vi.fn(async () => stored)
+  const drop = vi.fn(async ({ filename }: { filename: string }) => {
+    const revision = stored.revision + 1
+    const file = { id: 'file' + revision, filename, size: 1, mimeType: 'text/plain', contentDisposition: 'attachment' as const }
+    stored = {
+      ...stored, version: revision, revision,
+      fields: { ...stored.fields, attachments: [...stored.fields.attachments, file] }
+    } as View
+    if (filename === 'two.txt') throw new Error('lost reply')
+    return stored
+  })
+  window.volplane = {
+    schedules: async () => [], sends: async () => [],
+    onDraft: () => () => {}, onComposerCloseCancelled: () => () => {}, onCloseDraft: () => () => {},
+    draft: read, dropDraft: drop
+  } as unknown as Bridge
+  try {
+    render(<Composer initial={view} status={status(true)} popup={false} onClose={() => {}} />)
+    const files = (...names: string[]) => act(async () => {
+      fireEvent.drop(screen.getByLabelText('Subject'), {
+        dataTransfer: { files: names.map((name) => ({
+          name, type: 'text/plain', size: 1, arrayBuffer: async () => new Uint8Array([1]).buffer
+        })) }
+      })
+    })
+    await files('one.txt', 'two.txt', 'three.txt')
+    expect(screen.getByRole('alert').textContent).toContain('add only missing files')
+    expect(screen.getByRole('alert').textContent).not.toContain('1 file added')
+    expect(screen.getByRole('button', { name: 'Remove two.txt' })).toBeTruthy()
+    expect(read).toHaveBeenCalledExactlyOnceWith({ accountId: 'account', id: 'files' })
+    expect(drop).toHaveBeenCalledTimes(2)
+    await files('three.txt')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(stored.fields.attachments.map((file) => file.filename)).toEqual(['one.txt', 'two.txt', 'three.txt'])
+    expect(drop).toHaveBeenCalledTimes(3)
+  } finally {
+    cleanup()
+  }
+})

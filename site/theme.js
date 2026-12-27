@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
   syncThemeButton()
   document.getElementById('theme')?.addEventListener('click', toggleTheme)
 
-  // A download started: the next step shows beside the button that started it.
+  // The installer link leaves the site. We can name the file, but cannot observe the transfer.
   document.addEventListener('click', (event) => {
     const link = event.target.closest?.('a[href*="/releases/latest/download/"]')
     const place = link?.closest('.m-cta, .get-in')
@@ -74,28 +74,47 @@ document.addEventListener('DOMContentLoaded', () => {
   // The phone note's button hands this page's address to the phone's share sheet, or copies it.
   for (const button of document.querySelectorAll('[data-share]')) {
     const url = 'https://volplane.me/download'
-    if (!navigator.share && !navigator.clipboard) continue
+    const share = typeof navigator.share === 'function'
+    const copy = typeof navigator.clipboard?.writeText === 'function'
+    const status = document.createElement('span')
+    status.className = 'share-status'
+    status.setAttribute('role', 'status')
+    button.after(status)
+    // Download already names this address. On Home, keep it selectable
+    // even in browsers where neither handoff is possible.
+    const fallback = (message) => {
+      status.textContent = message
+      if (!button.closest('.get-in')) {
+        const address = document.createElement('span')
+        address.className = 'share-url'
+        address.textContent = url.slice('https://'.length)
+        status.append(address)
+      }
+    }
+    if (!share && !copy) {
+      fallback('')
+      continue
+    }
     button.hidden = false
-    if (!navigator.share) button.textContent = 'Copy link'
-    button.setAttribute('aria-live', 'polite')
+    button.textContent = share ? 'Share link' : 'Copy link'
     let pending = false
     button.addEventListener('click', async () => {
       if (pending) return
       pending = true
+      button.setAttribute('aria-disabled', 'true')
+      status.textContent = ''
       try {
-        if (navigator.share) {
-          button.textContent = 'Share link'
-          await navigator.share({ title: 'Volplane', url })
-        } else {
-          button.textContent = 'Copy link'
+        if (share) await navigator.share({ title: 'Volplane', url })
+        else {
           await navigator.clipboard.writeText(url)
-          button.textContent = 'Link copied'
+          status.textContent = 'Link copied'
         }
       } catch (error) {
-        if (!navigator.share) button.textContent = 'Copy failed'
-        else if (error?.name !== 'AbortError') button.textContent = 'Share failed'
+        if (!share || error?.name !== 'AbortError')
+          fallback(share ? 'Couldn’t share the link. ' : 'Couldn’t copy the link. ')
       } finally {
         pending = false
+        button.removeAttribute('aria-disabled')
       }
     })
   }

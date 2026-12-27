@@ -18,3 +18,32 @@ it.each([
   expect(device ?? os).toBe(expected)
   if (device) expect(os).toBeUndefined()
 })
+
+it('keeps a selectable address when sharing is denied and retires the error on cancellation', async () => {
+  const page = document.implementation.createHTMLDocument()
+  page.head.innerHTML = '<link href="https://example.invalid/flight.css">'
+  page.body.innerHTML = '<button data-share hidden>Share link</button>'
+  const button = page.querySelector('button')!
+  let requests = 0
+  let finish!: (error: unknown) => void
+  const navigator = {
+    userAgent: 'iPhone',
+    share: () => new Promise((_resolve, reject) => { requests++; finish = reject })
+  }
+  runInNewContext(theme, { document: page, navigator })
+  page.dispatchEvent(new Event('DOMContentLoaded'))
+  button.click()
+  button.click()
+  expect(requests).toBe(1)
+  finish(new Error('private diagnostic'))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const status = page.querySelector('[role=status]')!
+  expect(status.textContent).toContain('volplane.me/download')
+  expect(status.textContent).not.toContain('private diagnostic')
+  button.click()
+  finish(new DOMException('cancelled', 'AbortError'))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(requests).toBe(2)
+  expect(status.textContent).toBe('')
+  expect(button.hasAttribute('aria-disabled')).toBe(false)
+})

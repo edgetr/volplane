@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { wallTime, type SaveSchedule, type Schedule } from '../shared/schedules'
 import { describeTime, parseTime } from './time-parse'
 import { scheduleCommands } from '../shared/commands'
 import { CloseIcon } from './icons'
 import { useItemMenu } from './ItemMenu'
+import { useStatusPoll } from './use-status-poll'
 import { firstItem } from './list-keys'
 import { Hint, tip } from './ui'
 import { thisDevice } from '../shared/platform'
@@ -326,6 +327,13 @@ export function SchedulePicker({
   )
 }
 
+function useSchedules(accountId: string) {
+  const read = useCallback(() => window.volplane.schedules({ accountId }), [accountId])
+  return useStatusPoll(read, 1000)
+}
+
+const readError = 'Couldn’t refresh scheduled items. Checking again…'
+
 export function Schedules({
   accountId,
   openThread,
@@ -335,21 +343,11 @@ export function Schedules({
   openThread: (id: string) => void
   openDraft: (id: string) => void
 }) {
-  const [values, setValues] = useState<Schedule[] | null>(null),
-    [tab, setTab] = useState('pending'),
+  const { value: values, failed, refresh } = useSchedules(accountId)
+  const [tab, setTab] = useState('pending'),
     [editing, setEditing] = useState<Schedule | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
-  const refresh = () =>
-    void window.volplane
-      .schedules({ accountId })
-      .then(setValues)
-      .catch((error) => setError(failure(error)))
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(refresh, 1000)
-    return () => clearInterval(timer)
-  }, [accountId])
   const source = async (value: Schedule): Promise<SaveSchedule> => {
     const draft = value.draftId
       ? await window.volplane.draft({ accountId, id: value.draftId })
@@ -372,10 +370,10 @@ export function Schedules({
     setError('')
     try {
       await task()
-      refresh()
     } catch (error) {
       setError(failure(error))
     } finally {
+      refresh()
       setBusy(false)
     }
   }
@@ -474,6 +472,7 @@ export function Schedules({
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
+      {failed && <p role="alert">{readError}</p>}
       {shown.map((value) => {
         const commands = timerCommands(value)
         return (
@@ -526,7 +525,7 @@ export function Schedules({
           </section>
         )
       })}
-      {loaded && !shown.length && (
+      {!failed && loaded && !shown.length && (
         <p className="dialog-empty">{tab === 'pending' ? 'Nothing scheduled' : `Nothing ${tab}`}</p>
       )}
       {timerMenu.element}
@@ -535,38 +534,31 @@ export function Schedules({
 }
 
 export function DraftTimer({ accountId, draftId }: { accountId: string; draftId: string }) {
-  const [value, setValue] = useState<Schedule | null>(null),
-    [error, setError] = useState(''),
+  const { value: schedules, failed, refresh } = useSchedules(accountId)
+  const value = schedules?.find(
+    (item) => item.draftId === draftId && !['cancelled', 'sent'].includes(item.state)
+  )
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
     [editing, setEditing] = useState(false)
-  const refresh = () =>
-    void window.volplane
-      .schedules({ accountId })
-      .then((values) =>
-        setValue(
-          values.find(
-            (value) => value.draftId === draftId && !['cancelled', 'sent'].includes(value.state)
-          ) || null
-        )
-      )
-      .catch(() => {})
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(refresh, 1000)
-    return () => clearInterval(timer)
-  }, [accountId, draftId])
-  if (!value) return null
+  if (!value) return failed ? <p role="alert">{readError}</p> : null
   const commands = scheduleCommands(
-    { state: value.state, busy: false, handoff: !!value.handoffAt, draft: true },
+    { state: value.state, busy, handoff: !!value.handoffAt, draft: true },
     {
       open: () => {},
       editDraft: () => {},
       resume: () => {},
       edit: () => setEditing(true),
       cancel: () => {
+        setBusy(true)
+        setError('')
         void window.volplane
           .cancelSchedule({ accountId, id: value.id, generation: value.generation })
-          .then(refresh)
           .catch((error) => setError(failure(error)))
+          .finally(() => {
+            refresh()
+            setBusy(false)
+          })
       }
     }
   )
@@ -584,6 +576,7 @@ export function DraftTimer({ accountId, draftId }: { accountId: string; draftId:
           </button>
         ))}
       {value.error && <p>{value.error}</p>}
+      {failed && <p role="alert">{readError}</p>}
       {error && <p role="alert">{error}</p>}
       {editing && (
         <SchedulePicker
