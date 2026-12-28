@@ -152,6 +152,34 @@ describe('delivery updates', () => {
     expect(parcel).toMatchObject({ trackingNumber: 'T-123', status: 'ordered' })
     expect([parcel!.shop, parcel!.carrier, parcel!.due]).toEqual([undefined, undefined, undefined])
   })
+  it('preserves existing parcel facts when an update returns null or empty fields', () => {
+    const initial = update([], [first], {
+      ...add,
+      carrier: 'DHL',
+      orderNumber: 'ORD-1'
+    })
+    const [updated] = update(initial, [out], {
+      parcel: 'p1',
+      sources: ['m1'],
+      name: 'Blue bowl',
+      shop: null,
+      carrier: '',
+      orderNumber: null,
+      trackingNumber: null,
+      contents: '',
+      status: 'out_for_delivery'
+    })
+    expect(updated).toMatchObject({
+      name: 'Blue bowl',
+      shop: 'Test shop',
+      carrier: 'DHL',
+      orderNumber: 'ORD-1',
+      trackingNumber: 'T-123',
+      contents: 'Blue bowl',
+      status: 'out_for_delivery',
+      due: localDay(out.date)
+    })
+  })
   it('never closes a parcel through a box with another tracking number', () => {
     const list = update(ordered, [out], {
       ...add,

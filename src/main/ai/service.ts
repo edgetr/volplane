@@ -792,7 +792,7 @@ export class AiService {
             },
             this.request
           )
-          answered = true
+          answered = result.state === 'completed'
           if (!authorized()) return
           if (result.state !== 'completed' || result.calls?.length)
             throw new AppError('provider', 'Delivery tracking did not finish.')
@@ -804,8 +804,8 @@ export class AiService {
         } catch (error) {
           if (!authorized() || (error instanceof AppError && error.code === 'cancelled')) return
           work.current()
-          // No second attempt for unchanged evidence, even on failure. Leave the parcel visible.
-          if (work.checking) work.apply(null)
+          // Only a bad model answer settles the check. A lost connection or provider fault retries after backoff.
+          if (answered && work.checking) work.apply(null)
           failures++
           // Only what the model answered badly, alone and repeatedly. Never a lost connection.
           if (answered && !work.checking && failures > 2 && work.skip()) failures = 0

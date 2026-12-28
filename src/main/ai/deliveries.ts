@@ -214,9 +214,14 @@ export function applyDeliveryAnswer(
     if (attempted && fields.status === 'shipped') estimate = due && due > day ? due : null
     else if (fields.status === 'out_for_delivery') estimate = day
     const id = old?.id ?? randomUUID()
-    const next = {
+    const defined = Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== undefined)
+    ) as Partial<typeof fields>
+    const next: Parcel = {
       ...old,
-      ...fields,
+      ...defined,
+      name: fields.name,
+      status: fields.status,
       id,
       due: estimate,
       sources: all,

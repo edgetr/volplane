@@ -2138,3 +2138,75 @@ it('narrows a failing batch and passes over the one message behind it', async ()
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+// Synthetic mail. A transient network fault during a second opinion must retry after backoff,
+// while a bad model answer settles the check so it does not loop on unchanged evidence.
+it('retries a second check after a transient failure and settles it on a malformed answer', async () => {
+  const { MailRepository } = await import('../src/data/repository')
+  const { localDay } = await import('../src/shared/deliveries')
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-delivery-check-retry-'))
+  const repo = new MailRepository(join(directory, 'mail.sqlite3'))
+  const id = 'isolated-account'
+  const now = Date.now()
+  const messages = [
+    cached('one', 'dispatch', now - 4 * 86400000, 'dispatch@example.invalid', 'inbox@example.invalid', 'Your lamp was delivered'),
+    cached('two', 'dispatch', now, 'dispatch@example.invalid', 'inbox@example.invalid', 'Parcel expected today')
+  ]
+  repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
+  repo.commit(id, [{ id: 'dispatch', messages }], [], repo.state(id))
+  const batchAnswer = JSON.stringify({
+    changes: [
+      { parcel: null, sources: ['m1'], name: 'Lamp', status: 'delivered' },
+      { parcel: null, sources: ['m2'], name: 'Parcel', status: 'shipped', due: localDay(now) }
+    ]
+  })
+  let completions = 0
+  const request: AiFetch = (url, init) => {
+    if (String(url).endsWith('/chat/completions')) {
+      completions++
+      if (completions === 2) return Promise.reject(new TypeError('network down'))
+      const content =
+        completions === 1
+          ? [batchAnswer]
+          : completions === 3
+            ? ['{"arrived":[{"items":"Lamp"}]}']
+            : ['not JSON']
+      return openRouterFetch({ cost: 0.012, content })(url, init)
+    }
+    return openRouterFetch({ cost: 0.012, content: [] })(url, init)
+  }
+  const { service } = harness(request, undefined, repo)
+  try {
+    await service.setKey('openrouter', KEY)
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = state.deliveryConsent = true })
+    service.automationChanged(id)
+    await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(1))
+    // Parcel stays visible with regular wording and no check verdict locked in.
+    expect(service.deliveries(id, false).rows).toMatchObject([{ verdict: 'show' }])
+    expect(repo.parcels(id).find((p) => p.name === 'Parcel')?.check).toBeUndefined()
+    // Once backoff passes, the second check retries and gets the real verdict.
+    repo.saveDeliverySettings(id, { ...repo.deliverySettings(id), nextAt: 0 })
+    service.deliveriesDue(id)
+    await vi.waitFor(() => expect(service.deliveries(id, false).rows).toMatchObject([{ verdict: 'unsure' }]))
+    expect(completions).toBe(3)
+    // A malformed model answer on new evidence settles the check as 'show' instead of looping.
+    messages.push(cached('three', 'dispatch', now + 1000, 'dispatch@example.invalid', 'inbox@example.invalid', 'Another note'))
+    repo.commit(id, [{ id: 'dispatch', messages }], [], repo.state(id))
+    const updated = repo.parcels(id).map((p) =>
+      p.name === 'Parcel' ? { ...p, possible: [{ id: 'three', threadId: 'dispatch', date: now + 1000 }], check: undefined } : p
+    )
+    repo.saveDeliveryBatch(id, updated, [messages[2]!], 0)
+    service.deliveriesDue(id)
+    await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(1))
+    expect(repo.parcels(id).find((p) => p.name === 'Parcel')?.check?.verdict).toBe('show')
+    expect(completions).toBe(4)
+    repo.saveDeliverySettings(id, { ...repo.deliverySettings(id), nextAt: 0 })
+    service.deliveriesDue(id)
+    await flush()
+    expect(completions).toBe(4)
+  } finally {
+    await service.stop()
+    repo.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
