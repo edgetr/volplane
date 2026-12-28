@@ -996,3 +996,74 @@ it('opening a delivery in split view marks an unread Inbox thread read and prese
   await waitFor(() => expect(focusedRow()).toBe('w2'))
   await waitFor(() => expect(shown()).toBe('w2 subject'))
 }, 10000)
+
+it('Escape during a delayed delivery refresh keeps focus in the list, and archived All inboxes deliveries keep actions', async () => {
+  const state = mount()
+  let finishRefresh: ((value: { id: string; messages: Message[] }) => void) | null = null
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn(async (input: { id: string }) => (input.id === 'w-archived' ? archived : baseThread(input))),
+    refreshThread: vi.fn((input: { accountId: string; id: string }) => {
+      if (input.id === 'w2')
+        return new Promise<{ id: string; messages: Message[] }>((resolve) => {
+          finishRefresh = resolve
+        })
+      return input.id === 'w-archived' ? Promise.resolve(archived) : baseRefresh(input)
+    }),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000020', name: 'Inbox parcel', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000021', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  const inboxParcel = await screen.findByRole('button', { name: /Expected today Inbox parcel/ })
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Open listed delivery, press Escape while Gmail refresh is pending, then resolve refresh.
+  await state.user.click(inboxParcel)
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await waitFor(() => expect(finishRefresh).toBeTruthy())
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(focusedRow()).toBe('w2'))
+  await act(async () => {
+    finishRefresh!({ id: 'w2', messages: [{ ...message('w2'), text: 'Refreshed body' }] })
+  })
+  await wait(80)
+  expect(focusedRow()).toBe('w2')
+  // In All inboxes, opening an archived delivery in the active account keeps Star / unread / Labels enabled.
+  await state.user.keyboard('ga')
+  await screen.findByRole('heading', { name: 'All inboxes' })
+  const archivedParcel = await screen.findByRole('button', { name: /Out for delivery Archived parcel/ })
+  await state.user.click(archivedParcel)
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await state.user.keyboard('s')
+  await waitFor(() =>
+    expect(
+      state.bridge.prepareAction.mock.calls.some(
+        ([input]) => input.accountId === 'work' && input.action === 'star' && input.threadIds.includes('w-archived')
+      )
+    ).toBe(true)
+  )
+}, 10000)

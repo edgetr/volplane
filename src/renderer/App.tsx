@@ -783,6 +783,11 @@ export function App() {
   const selectedRef = useRef(selected)
   selectedRef.current = selected
   const [thread, setThread] = useState<Thread | null>(null)
+  const [threadOwner, setThreadOwner] = useState<{ id: string; accountId: string } | null>(null)
+  const threadOwnerRef = useRef(threadOwner)
+  threadOwnerRef.current = threadOwner
+  const openThreadOwner =
+    thread && threadOwner?.id === thread.id ? threadOwner.accountId : null
   const threadRef = useRef<Thread | null>(null)
   threadRef.current = thread
   const [checked, setChecked] = useState<string[]>([])
@@ -2298,7 +2303,7 @@ export function App() {
     focusView()
   }, [ready, rows.length > 0])
   // A citation opened from another conversation is expanded and focused once that thread loads.
-  const pendingCitation = useRef<{ id: string; held: () => boolean } | null>(null)
+  const pendingCitation = useRef<{ id: string; held: () => boolean; turn: number | null } | null>(null)
   // A layout effect, so the new conversation's focus and expansion settle in the same task as
   // the conversation itself rather than waiting on the next key.
   useLayoutEffect(() => {
@@ -2317,7 +2322,7 @@ export function App() {
           citation.id
         ])
       ])
-      focusMessage(citation.id, citation.held)
+      focusMessage(citation.id, citation.held, citation.turn ?? undefined)
       return
     }
     setActiveMessage((previous) =>
@@ -2338,9 +2343,9 @@ export function App() {
     })
   }, [thread?.id])
   const readerFocusVersion = useRef(0)
-  const focusMessage = (id: string, held = focusHeld) => {
+  const focusMessage = (id: string, held = focusHeld, keepTurn?: number) => {
     setActiveMessage(id)
-    const turn = ++readerFocusVersion.current
+    const turn = keepTurn ?? ++readerFocusVersion.current
     requestAnimationFrame(() => {
       if (turn !== readerFocusVersion.current || held()) return
       const target =
@@ -2633,13 +2638,15 @@ export function App() {
       return openRef.current(id, cited, passing, dwells)
     }
     const version = ++openVersion.current
+    const focusTurn = passing ? null : ++readerFocusVersion.current
+    const openedAccount = accountRef.current
     if (!passing) explicitOpen.current = version
     timingStart('open', id)
     const readIntent = readIntentVersion.current
     // A source opened from Ask AI asked for focus; anything else leaves it in Ask AI. Neither
     // takes it from text the user went on to type while the conversation loaded.
     const held = passing ? () => true : heldSince(!!cited)
-    if (cited) pendingCitation.current = { id: cited, held }
+    if (cited) pendingCitation.current = { id: cited, held, turn: focusTurn }
     if (passing || rowsRef.current.some((row) => row.id === id)) setSelected(id)
     if (!passing) setChecked([])
     setOpening(true)
@@ -2647,14 +2654,17 @@ export function App() {
     // Drawn at once, so the reader is there when focus moves on the next frame: after a menu or
     // a search result opened the conversation, that frame could come before React's own render
     // and leave focus nowhere. The cached copy takes focus too, rather than after the refresh.
-    const show = (value: Thread) => {
-      flushSync(() => setThread(value))
+    const show = (value: Thread, focus = true) => {
+      flushSync(() => {
+        setThread(value)
+        if (openedAccount) setThreadOwner({ id: value.id, accountId: openedAccount })
+      })
       timingEnd('open')
-      const turn = ++readerFocusVersion.current
+      if (!focus || focusTurn === null) return
       requestAnimationFrame(() => {
-        if (version !== openVersion.current || turn !== readerFocusVersion.current || held()) return
+        if (version !== openVersion.current || focusTurn !== readerFocusVersion.current || held()) return
         if (cited && value.messages.some((message) => message.id === cited))
-          focusMessage(cited, held)
+          focusMessage(cited, held, focusTurn)
         else readerRef.current?.focus()
       })
     }
@@ -2716,7 +2726,8 @@ export function App() {
       if (version !== openVersion.current) return
       const value = await refresh(cached)
       if (version === openVersion.current && value !== cached) {
-        show(value)
+        // Update refreshed content without reclaiming focus after the user moved on (e.g. Escape).
+        show(value, !!(cited && !cached.messages.some((message) => message.id === cited)))
         await markRead(value)
       }
     } catch (e) {
@@ -2783,7 +2794,7 @@ export function App() {
       if (thread) back('pointer')
       return
     }
-    if (thread?.id === selected && rowAccount(selected) === accountRef.current) return
+    if (thread?.id === selected && (openThreadOwner ?? rowAccount(selected)) === accountRef.current) return
     void openRef.current(selected, undefined, true, cursorMoved.current === selected)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sideBySide, ready, selected, thread?.id, !!activeDraft, reading, status.account?.id])
@@ -2821,6 +2832,7 @@ export function App() {
     ++openVersion.current
     setOpening(false)
     setThread(null)
+    setThreadOwner(null)
     if (origin === 'keyboard') requestAnimationFrame(() => focusRow(selectedRef.current))
   }
   // Main discards the session on Cancel. A late page must neither hold a
@@ -3029,6 +3041,7 @@ export function App() {
       setMailboxView(null)
       setChecked([])
       setThread(null)
+      setThreadOwner(null)
       ++openVersion.current
       setSearchResult(null)
     }
@@ -3151,8 +3164,12 @@ export function App() {
           ? [selected]
           : []
   const targetRows = rows.filter((row) => targets.includes(row.id))
-  // In All inboxes the targets belong to the account on screen (it follows the cursor).
-  const targetsHere = targets.every((id) => rowAccount(id) === status.account?.id)
+  // In All inboxes the targets belong to the account on screen (it follows the cursor); an open
+  // conversation keeps its verified owning account even when it is not listed in All inboxes.
+  const targetsHere = targets.every((id) =>
+    (reading && thread?.id === id && openThreadOwner ? openThreadOwner : rowAccount(id)) ===
+    status.account?.id
+  )
   const starred = reading
     ? thread!.messages.some((message) => message.labels.includes('STARRED'))
     : targetRows.length > 0 && targetRows.every((row) => row.labels?.includes('STARRED'))
@@ -3492,7 +3509,13 @@ export function App() {
     if (!account || (!threadIds.length && !retry)) return
     // In All inboxes an action runs in the account of the conversations it names (never two at
     // once), which comes on screen first.
-    const owners = new Set(threadIds.map((id) => rowAccount(id) ?? account.id))
+    const owners = new Set(
+      threadIds.map((id) =>
+        threadRef.current?.id === id && threadOwnerRef.current?.id === id
+          ? threadOwnerRef.current.accountId
+          : (rowAccount(id) ?? account.id)
+      )
+    )
     if (!retry && owners.size > 1) return
     const [owner] = owners
     if (!retry && owner && owner !== account.id) {
@@ -4058,6 +4081,7 @@ export function App() {
     accountTransition.current = false
     flushSync(() => {
       setThread(null)
+      setThreadOwner(null)
       threadRef.current = null
       setChecked([])
       setRowMenu(null)
@@ -4608,7 +4632,10 @@ export function App() {
           setAllRows(view.all)
           setSearchResult(view.search)
           setWorkflow(view.workflow)
-          if (view.thread && !thread && !elsewhere) setThread(view.thread)
+          if (view.thread && !thread && !elsewhere) {
+            setThread(view.thread)
+            if (status.account) setThreadOwner({ id: view.thread.id, accountId: status.account.id })
+          }
           setSelected(view.selected)
           requestAnimationFrame(() =>
             view.reading ? readerRef.current?.focus() : focusRow(view.selected)
