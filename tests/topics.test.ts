@@ -155,6 +155,20 @@ it('saving a sort keeps Move to Split choices and drops conversations no longer 
   expect(state().topics.kept).toEqual({ split: null, manual: true, retired: true })
 })
 
+it('only the disclosed sorting action grants delivery checks, and switching off clears the grant', () => {
+  const { workflow, state } = owner({ ...defaultWorkflow(), noiseSorting: true })
+  const save = (noiseSorting: boolean, includeDeliveries?: true) =>
+    workflow.saveAutomation({
+      accountId: 'account', revision: state().revision, autoOrganize: false,
+      noiseSorting, autoCleanup: !state().autoCleanup, includeDeliveries
+    })
+  expect(save(true).deliveryConsent).toBeUndefined()
+  expect(save(true, true).deliveryConsent).toBe(true)
+  expect(save(true).deliveryConsent).toBe(true)
+  expect(save(false).deliveryConsent).toBeUndefined()
+  expect(save(true).deliveryConsent).toBeUndefined()
+})
+
 it('a sort started before a switch never saves, and a topic split given rules becomes a rule split', () => {
   const { workflow, state } = owner({ ...defaultWorkflow(), autoOrganize: true, topicOrganize: true, noiseSorting: true, splits: [...defaultWorkflow().splits, custom('trips', { topic: true })] })
   const started = state().topicEpoch

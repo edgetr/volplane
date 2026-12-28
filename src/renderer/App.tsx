@@ -63,7 +63,7 @@ import { parseDraftAddresses, type DraftFields, type DraftView } from '../shared
 import { AiProviderSettings, useAi } from './AiProvider'
 import { useTour } from './tour'
 import type { Delivery } from '../shared/deliveries'
-import { DeliveryLine, useDeliveries } from './Deliveries'
+import { DeliveryLine, DeliveryOffer, useDeliveries } from './Deliveries'
 import { CleanStartDialog, CleanToast } from './CleanStart'
 import { AiSetupCard } from './AiSetupCard'
 import {
@@ -1058,7 +1058,7 @@ export function App() {
     chat.status?.delivery?.version,
     lineScope,
     listAll,
-    listAll ? (accountsRevision ?? '') : String(status.revision)
+    JSON.stringify([listAll ? accountsRevision : status.revision, chat.status?.accountProviders])
   )
   useEffect(() => {
     if (!lineScope) return
@@ -5674,7 +5674,7 @@ export function App() {
               className="list-pane"
               aria-busy={inboxActive && filter === 'all' && !linesKnown && layoutTimeout !== lineScope}
             >
-              {aiCard && listLayoutKnown && inboxActive && !listAll && status.account && (
+              {aiCard && aiMissing && !deliveries?.offer && listLayoutKnown && inboxActive && !listAll && status.account && (
                 <AiSetupCard
                   key={status.account.id}
                   ai={ai}
@@ -5686,6 +5686,10 @@ export function App() {
                   }}
                 />
               )}
+              {listLayoutKnown && inboxActive && filter === 'all' && settings.welcome === 'done' &&
+                deliveries?.offer && (
+                  <DeliveryOffer key={deliveries.offer.accountId} offer={deliveries.offer} onReturn={toList} />
+                )}
               {waitingShown && (
                 <button
                   type="button"
@@ -5698,7 +5702,7 @@ export function App() {
                   <span className="waiting-names">{waitingNames}</span>
                 </button>
               )}
-              {listLayoutKnown && inboxActive && filter === 'all' && deliveries?.map((parcel) => (
+              {listLayoutKnown && inboxActive && filter === 'all' && deliveries?.rows.map((parcel) => (
                 parcel.id !== receiving && parcel.id !== receivedId && (
                   <DeliveryLine
                     key={parcel.id}

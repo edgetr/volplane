@@ -239,6 +239,15 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     repo.editWorkflow(account, 0, (state) => {
       state.noiseSorting = true
     })
+    expect(deliveryWork(repo, account, now, 30)).toBeNull()
+    repo.editWorkflow(account, 1, (state) => { state.deliveryConsent = false })
+    repo.close()
+    repo = new MailRepository(path)
+    expect(repo.workflow(account)).toMatchObject({ noiseSorting: true, deliveryConsent: false })
+    expect(deliveryWork(repo, account, now, 30)).toBeNull()
+    repo.editWorkflow(account, 2, (state) => {
+      state.deliveryConsent = true
+    })
     const work = deliveryWork(repo, account, now, 30)!
     work.apply(
       JSON.stringify({ changes: [{ ...add, sources: ['m1', 'm2'], status: 'out_for_delivery' }] })
@@ -305,6 +314,7 @@ it('starts with the last 14 local days and advances the cutoff even for late dow
     repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
     repo.editWorkflow(id, 0, (state) => {
       state.noiseSorting = true
+      state.deliveryConsent = true
     })
     const messages = [
       mail('old', 'Older than the cutoff', cutoff.getTime() - 1),
@@ -336,6 +346,7 @@ it('reads a preview once, revisits the body, and discards a response if its mail
     repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
     repo.editWorkflow(id, 0, (state) => {
       state.noiseSorting = true
+      state.deliveryConsent = true
     })
     const preview = {
       ...first,

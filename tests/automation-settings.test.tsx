@@ -38,6 +38,7 @@ it('Sort my inbox turns sorting by topic and Noise on together through main, wit
     autoOrganize: true,
     topicOrganize: true,
     noiseSorting: true,
+    includeDeliveries: true,
     autoCleanup: false
   })
   // Sorting by topic starts by itself after the next sync; nothing runs now.

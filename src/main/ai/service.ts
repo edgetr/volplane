@@ -1,4 +1,4 @@
-import { deliveryList, deliveryWork, markReceived } from './delivery-tracking'
+import { deliveryList, deliveryWork, markReceived, tracksDeliveries } from './delivery-tracking'
 import { DELIVERY_BATCH, DELIVERY_OUTPUT } from './deliveries'
 import { localDay } from '../../shared/deliveries'
 import { budget, clipped, fileTokens, promptTokens, tokens, turnTokens } from './budget'
@@ -647,13 +647,34 @@ export class AiService {
   deliveries(accountId: string, all: boolean) {
     this.connected(accountId)
     const now = Date.now()
-    return (all ? this.accounts().map((a) => a.id) : [accountId])
-      .flatMap((id) => {
+    const accounts = this.accounts().filter((a) => all || a.id === accountId)
+    // All inboxes follows the cursor. Pin one offer to the named account instead.
+    const eligible = accounts.find(({ id }) => {
+      if (this.connection(this.profile(id)) !== 'connected') return false
+      const state = this.repo.workflow(id)
+      return state.deliveryConsent === undefined && sortsNewMail(state)
+    })
+    const rows = accounts
+      .flatMap(({ id }) => {
         const pending = this.deliveryRuns.get(id)?.checking
         return deliveryList(this.repo, id, now).filter((p) => !pending?.includes(p.id))
       })
       .sort((a, b) => Number(b.verdict === 'unsure') - Number(a.verdict === 'unsure'))
       .slice(0, 3)
+    return { rows, offer: eligible ? { accountId: eligible.id, email: eligible.email } : null }
+  }
+  deliveryConsent({ accountId, allow, previous }: Request<'aiDeliveryConsent'>) {
+    this.connected(accountId)
+    const state = this.repo.workflow(accountId)
+    if (!sortsNewMail(state) || state.deliveryConsent !== previous ||
+        (allow && this.connection(this.profile(accountId)) !== 'connected'))
+      throw new AppError('busy', 'Sorting changed. Check your AI settings.')
+    // Preserve the current sort and unrelated edits, even if a sync finished since the offer.
+    this.repo.editWorkflow(accountId, state.revision, (next) => { next.deliveryConsent = allow })
+    this.deliveryVersion++
+    this.emit()
+    if (allow) this.deliveriesDue(accountId)
+    return null
   }
   received({ accountId, id, undo }: Request<'aiReceived'>) {
     this.connected(accountId)
@@ -690,7 +711,7 @@ export class AiService {
     const settings = this.repo.deliverySettings(accountId)
     if (settings.nextAt > Date.now()) return
     const stamp = () => `${this.repo.revision()}:${localDay(Date.now())}`
-    if (this.deliveryIdle.get(accountId) === stamp() || !sortsNewMail(this.repo.workflow(accountId))) return
+    if (this.deliveryIdle.get(accountId) === stamp() || !tracksDeliveries(this.repo.workflow(accountId))) return
     const profile = this.profile(accountId)
     const provider = this.provider(profile)
     const status = this.status(accountId)
@@ -721,7 +742,7 @@ export class AiService {
         key?.verifiedAt === record.verifiedAt &&
         key.selectedModel === model &&
         aiAuthorizationValid(this.repo, authorization) &&
-        sortsNewMail(this.repo.workflow(accountId))
+        tracksDeliveries(this.repo.workflow(accountId))
       )
     }
     let batches = 0,
@@ -1629,6 +1650,7 @@ export class AiService {
         this.repo.editWorkflow(accountId, state.revision, (next) => {
           next.topicEpoch++
           next.autoOrganize = next.topicOrganize = next.noiseSorting = false
+          delete next.deliveryConsent
         })
       const drafting = draftingSettings(this.repo, accountId)
       if (drafting.enabled) {

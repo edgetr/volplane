@@ -146,6 +146,7 @@ it('Sort my inbox turns Noise on with sorting by topic at once and keeps fresh c
     autoOrganize: true,
     topicOrganize: true,
     noiseSorting: true,
+    includeDeliveries: true,
     autoCleanup: true
   })
   expect(api.aiOrganize).not.toHaveBeenCalled()

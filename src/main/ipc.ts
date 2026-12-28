@@ -249,7 +249,7 @@ export function registerIpc(
   const probedAhead = new Set<string>()
   const methods = Object.keys(requests) as Method[]
   // Sender logos are asked for by every account whose rows All inboxes shows.
-  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'aiReceived', 'cleanPreview', 'cleanStart', 'cleanControl']
+  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'aiReceived', 'aiDeliveryConsent', 'cleanPreview', 'cleanStart', 'cleanControl']
   for (const method of methods) {
     ipcMain.handle(`volplane:${method}`, async (event, input: unknown) => {
       let taskOwner: TrustedWindow | undefined
@@ -337,10 +337,12 @@ export function registerIpc(
         switch (method) {
           case 'aiStatus': value = ai!.status(windowAccountId); break
           case 'aiDeliveries':
+          case 'aiDeliveryConsent':
           case 'aiReceived': {
             if (owner.draftId || owner.accountId || !windowAccountId)
               throw new AppError('unauthorized', 'Manage deliveries from the main window.')
             if (method === 'aiDeliveries') value = ai!.deliveries(windowAccountId, requests.aiDeliveries.parse(input).all)
+            else if (method === 'aiDeliveryConsent') value = ai!.deliveryConsent(requests.aiDeliveryConsent.parse(input))
             else value = ai!.received(requests.aiReceived.parse(input))
             break
           }

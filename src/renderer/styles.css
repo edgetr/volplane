@@ -6764,6 +6764,19 @@ textarea,
   margin: 0;
   color: var(--ink-2);
 }
+.delivery-offer {
+  overflow-wrap: anywhere;
+  max-height: 45%;
+  overflow: auto;
+}
+.delivery-policy {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.delivery-policy:hover {
+  color: var(--ink);
+}
 .ai-card-key {
   display: flex;
   gap: 8px;

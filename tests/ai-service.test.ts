@@ -1972,7 +1972,7 @@ it.each(['switch', 'model', 'provider', 'key'])(
     service.deliveriesDue(id)
     await flush()
     expect(signal).toBeUndefined()
-    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = true })
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = state.deliveryConsent = true })
     service.automationChanged(id)
     await gate.started
     expect(signal?.aborted).toBe(false)
@@ -2044,7 +2044,24 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
     }
     repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.autoOrganize = true })
     service.automationChanged(id)
-    await vi.waitFor(() => expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'unsure' }]))
+    service.deliveriesDue(id)
+    await flush()
+    expect(count).toBe(0)
+    expect(service.deliveries(id, false)).toEqual({
+      rows: [], offer: { accountId: id, email: 'inbox@example.invalid' }
+    })
+    service.deliveryConsent({ accountId: id, allow: false })
+    expect(service.deliveries(id, false).offer).toBeNull()
+    expect(() => service.deliveryConsent({ accountId: id, allow: true })).toThrow('Sorting changed')
+    service.deliveriesDue(id)
+    await flush()
+    expect(count).toBe(0)
+    const previous = repo.workflow(id)
+    service.deliveryConsent({ accountId: id, allow: true, previous: false })
+    expect(repo.workflow(id)).toEqual({ ...previous, revision: previous.revision + 1, deliveryConsent: true })
+    expect(service.deliveries(id, false).offer).toBeNull()
+    expect(() => service.deliveryConsent({ accountId: id, allow: false })).toThrow('Sorting changed')
+    await vi.waitFor(() => expect(service.deliveries(id, false).rows).toMatchObject([{ verdict: 'unsure' }]))
     expect(count).toBe(2)
     expect(repo.deliverySettings(id).cost).toBe(0.012)
     const sent = calls
@@ -2064,9 +2081,9 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
     service.deliveriesDue(id)
     expect(count).toBe(4)
     expect(repo.deliveryMail(id, 0, 30).map((m) => m.id)).toEqual(['four'])
-    expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'unsure' }])
+    expect(service.deliveries(id, false).rows).toMatchObject([{ verdict: 'unsure' }])
     await service.removeKey('openrouter')
-    expect(service.deliveries(id, false)).toEqual([])
+    expect(service.deliveries(id, false).rows).toEqual([])
   } finally {
     await service.stop()
     repo.close()
@@ -2105,7 +2122,7 @@ it('narrows a failing batch and passes over the one message behind it', async ()
   }
   try {
     await service.setKey('openrouter', KEY)
-    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = true })
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = state.deliveryConsent = true })
     service.automationChanged(id)
     await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(1))
     await again(1)

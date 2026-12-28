@@ -99,7 +99,7 @@ test('actual Electron runtime: sandbox, narrow bridge, empty real cache and rest
         'accounts', 'allInboxes', 'waiting', 'senderLogos', 'unsubscribe', 'unsubscribed', 'importGoogleClient', 'forgetGoogleClient', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto', 'onAccounts', 'onOpenAccountThread', 'onOpenAccountDraft',
         'onOpenAiChat', 'aiPeople', 'aiSavePerson', 'aiForgetPerson', 'aiFiles', 'aiSaveFiles', 'aiChooseFolder', 'aiAutoDraftStatus', 'aiSaveAutoDraft', 'aiAutoDraft',
         'agents', 'saveAgents', 'addAgentProject', 'importAgentProject', 'chooseProjectsFolder', 'cancelAgentTask', 'openAgentProject', 'onAgents',
-        'aiStatus', 'aiDeliveries', 'aiReceived',
+        'aiStatus', 'aiDeliveries', 'aiDeliveryConsent', 'aiReceived',
         'aiKeyScope',
         'aiStyle',
         'aiLearnStyle',

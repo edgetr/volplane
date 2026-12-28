@@ -72,6 +72,8 @@ export const WorkflowState = z
     // A value can change away and back while another window still offers Undo.
     correctionRevisions: z.record(Id, z.number().int().nonnegative()).default({}),
     noiseSorting: z.boolean().default(false),
+    // Missing on older accounts. Only an explicit choice covers archived mail.
+    deliveryConsent: z.boolean().optional(),
     noiseFeedback: z.array(NoiseExample).max(NOISE_EXAMPLES).default([]),
     signatureId: Id.nullable(),
     contents: z.array(WorkflowContent).max(100),
@@ -114,6 +116,7 @@ export const workflowRequests = {
     revision: z.number().int().nonnegative(),
     autoOrganize: z.boolean(),
     noiseSorting: z.boolean().optional(),
+    includeDeliveries: z.literal(true).optional(),
     topicOrganize: z.boolean().optional(),
     autoCleanup: z.boolean()
   }).strict(),

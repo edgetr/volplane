@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { WorkflowState } from '../shared/workflow'
 import { accountAiReady, costLabel, modelName, type Ai } from './Ai'
 import { PROVIDER_LABELS } from './AiProvider'
+import { DeliveryDisclosure } from './Deliveries'
 import { Hint } from './ui'
 
 type Props = {
@@ -31,14 +32,18 @@ function AccountSortInbox({ email, ...props }: Props & { email: string }) {
   const ready = accountAiReady(props.ai.status, props.accountId)
   const status = props.ai.status
   const cost = status?.accountId === props.accountId ? status.delivery?.cost : null
+  const disclosure = id + '-deliveries'
   const on = ready && (state.autoOrganize || state.topicOrganize || state.noiseSorting)
+  const sortingOnly = on && state.deliveryConsent !== true &&
+    (state.noiseSorting || (state.autoOrganize && state.topicOrganize))
+  const showDisclosure = ready && (!on || sortingOnly)
   return (
     <section className="settings-section" aria-label="Sorting">
       <label className="setting-row" htmlFor={id}>
         <span>
           Sort my inbox
           <Hint
-            text={`Your AI sorts new mail in ${email} into topic splits and Noise. It checks the last 14 days of mail, including archived mail, for deliveries due today.${on && cost != null ? ' The last delivery check cost ' + costLabel(cost) + '.' : ''}`}
+            text={`Your AI sorts new mail in ${email} into topic splits and Noise.${on && state.deliveryConsent ? ' It checks the last 14 days of mail, including archived mail, for deliveries due today.' : ''}${on && state.deliveryConsent && cost != null ? ' The last delivery check cost ' + costLabel(cost) + '.' : ''}`}
           />
         </span>
         <input
@@ -47,6 +52,7 @@ function AccountSortInbox({ email, ...props }: Props & { email: string }) {
           role="switch"
           type="checkbox"
           checked={on}
+          aria-describedby={showDisclosure && !on ? disclosure : undefined}
           disabled={owner.busy || !ready}
           onChange={(event) => {
             const enabled = event.target.checked
@@ -56,6 +62,24 @@ function AccountSortInbox({ email, ...props }: Props & { email: string }) {
           }}
         />
       </label>
+      {showDisclosure && (
+        <p className="setting-note" id={disclosure}>
+          <DeliveryDisclosure enablingSort={!on} />
+        </p>
+      )}
+      {sortingOnly && (
+        <button type="button" className="text-button accent" disabled={owner.busy}
+          aria-describedby={disclosure}
+          onClick={() => void owner.run(async (current) => {
+            if (!(await owner.ready(current)) || !current()) return
+            await window.volplane.aiDeliveryConsent({
+              accountId: props.accountId, allow: true,
+              ...(state.deliveryConsent === false ? { previous: false } : {})
+            })
+          })}>
+          Include deliveries
+        </button>
+      )}
       {owner.message && (
         <p className="setting-note" role="status">
           {owner.message}
@@ -151,13 +175,14 @@ function useAutomation({ accountId, ai, onChange }: Props) {
     await window.volplane.saveAutomation({
       accountId,
       revision: fresh.revision,
+      ...(fields.noiseSorting && fields.topicOrganize && fields.autoOrganize ? { includeDeliveries: true } : {}),
       autoOrganize: fields.autoOrganize ?? fresh.autoOrganize,
       topicOrganize: fields.topicOrganize ?? fresh.topicOrganize,
       noiseSorting: fields.noiseSorting ?? fresh.noiseSorting,
       autoCleanup: fields.autoCleanup ?? fresh.autoCleanup
     })
   }
-  return { busy, message, setMessage, run, save, organize, organization, running, topics }
+  return { busy, message, setMessage, run, ready, save, organize, organization, running, topics }
 }
 // The mail a run read, closed until opened.
 function MailUsed({ source }: { source: { messageIds: string[]; messages: { id: string; subject: string; from: string }[] } }) {

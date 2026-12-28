@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { MailRepository } from '../../data/repository'
 import { expired, localDay, openParcel, type Delivery, type Parcel } from '../../shared/deliveries'
+import type { WorkflowState } from '../../shared/workflow'
 import { sortsNewMail } from './topics'
 import { AppError } from '../errors'
 import {
@@ -11,6 +12,10 @@ import {
   deliveryRequest,
   receiptFor
 } from './deliveries'
+
+export function tracksDeliveries(state: WorkflowState) {
+  return state.deliveryConsent === true && sortsNewMail(state)
+}
 
 function currentVerdict(target: Parcel, parcels: Parcel[]) {
   if (!target.check) return
@@ -25,7 +30,7 @@ function currentVerdict(target: Parcel, parcels: Parcel[]) {
 // and the facts needed to display today's line cross the bridge.
 export function deliveryList(repo: MailRepository, accountId: string, now: number): Delivery[] {
   const active = repo.parcels(accountId).filter((p) => !expired(p, now))
-  if (!active.length || !sortsNewMail(repo.workflow(accountId))) return []
+  if (!active.length || !tracksDeliveries(repo.workflow(accountId))) return []
   const today = localDay(now)
   return active
     .filter((p) => openParcel(p) && p.due === today)
@@ -46,7 +51,7 @@ export function markReceived(repo: MailRepository, accountId: string, id: string
   const parcels = repo.parcels(accountId)
   const parcel = parcels.find((p) => p.id === id)
   if (
-    !sortsNewMail(repo.workflow(accountId)) ||
+    !tracksDeliveries(repo.workflow(accountId)) ||
     !parcel ||
     expired(parcel, Date.now()) ||
     (undo ? parcel.received !== undo : !openParcel(parcel))
@@ -83,7 +88,7 @@ export function deliveryWork(
   // How many new messages to send. None leaves only second checks.
   limit: number
 ) {
-  if (!sortsNewMail(repo.workflow(accountId))) return null
+  if (!tracksDeliveries(repo.workflow(accountId))) return null
   const original = repo.parcels(accountId)
   const parcels = original.filter((p) => !expired(p, now))
   const cutoff = new Date(now)
