@@ -6,7 +6,6 @@ import {
   applyDeliveryAnswer,
   applyDeliveryCheck,
   checkEvidence,
-  DELIVERY_BATCH,
   deliveryCheck,
   deliveryRequest,
   receiptFor
@@ -88,7 +87,8 @@ export function deliveryWork(
   repo: MailRepository,
   accountId: string,
   now: number,
-  updates: boolean
+  // How many new messages to send. None leaves only second checks.
+  limit: number
 ) {
   const settings = repo.deliverySettings(accountId)
   if (!settings.enabled) return null
@@ -97,7 +97,7 @@ export function deliveryWork(
   const cutoff = new Date(now)
   cutoff.setDate(cutoff.getDate() - 14)
   const since = Math.max(settings.since, cutoff.getTime())
-  const messages = updates ? repo.deliveryMail(accountId, since, DELIVERY_BATCH) : []
+  const messages = limit ? repo.deliveryMail(accountId, since, limit) : []
   const update = messages.length
     ? deliveryRequest(messages, parcels, now, repo.deliveryReceipts(accountId))
     : null
@@ -135,6 +135,12 @@ export function deliveryWork(
           ).size !== messages.length)
       )
         throw new AppError('cancelled', 'The mail used for delivery tracking changed.')
+    },
+    // One message the model can't answer for is passed over, so the mail after it still counts.
+    skip: () => {
+      if (messages.length !== 1) return false
+      repo.saveDeliveryBatch(accountId, parcels, messages, since)
+      return true
     },
     apply: (text: string | null) => {
       if (update && text !== null) {

@@ -1,5 +1,5 @@
 import { deliveryList, deliveryWork, markReceived } from './delivery-tracking'
-import { DELIVERY_OUTPUT } from './deliveries'
+import { DELIVERY_BATCH, DELIVERY_OUTPUT } from './deliveries'
 import { localDay, noDeliveries } from '../../shared/deliveries'
 import { budget, clipped, fileTokens, promptTokens, tokens, turnTokens } from './budget'
 import { COMPACT_INSTRUCTIONS, compactInput, fingerprint, fitsCheckpoint, historyBlocks, planHistory, searchHistory } from './memory'
@@ -733,7 +733,13 @@ export class AiService {
     try {
       while (authorized() && checks < 3) {
         const before = stamp()
-        const work = deliveryWork(this.repo, accountId, Date.now(), batches < 3)
+        const work = deliveryWork(
+          this.repo,
+          accountId,
+          Date.now(),
+          // After a failure, fewer at a time (30, 7, 1), so one message can't hold back the rest.
+          batches < 3 ? Math.max(1, DELIVERY_BATCH >> (2 * Math.min(failures, 3))) : 0
+        )
         if (!work) {
           if (batches < 3) this.deliveryIdle.set(accountId, before)
           return
@@ -744,6 +750,7 @@ export class AiService {
         const adapter = adapters[provider]
         let output = ''
         let cost: number | null = null
+        let answered = false
         try {
           const secret = await this.secret(provider, profile, record, signal)
           if (!authorized()) return
@@ -758,7 +765,7 @@ export class AiService {
             signal,
             {
               text: (delta) => {
-                if (output.length + delta.length > DELIVERY_OUTPUT)
+                if ((answered = output.length + delta.length > DELIVERY_OUTPUT))
                   throw new AppError('invalid', 'Delivery tracking returned too much.')
                 output += delta
               },
@@ -766,6 +773,7 @@ export class AiService {
             },
             this.request
           )
+          answered = true
           if (!authorized()) return
           if (result.state !== 'completed' || result.calls?.length)
             throw new AppError('provider', 'Delivery tracking did not finish.')
@@ -780,6 +788,8 @@ export class AiService {
           // No second attempt for unchanged evidence, even on failure. Leave the parcel visible.
           if (work.checking) work.apply(null)
           failures++
+          // Only what the model answered badly, alone and repeatedly. Never a lost connection.
+          if (answered && !work.checking && failures > 2 && work.skip()) failures = 0
           this.repo.saveDeliverySettings(accountId, {
             ...settings,
             failures,

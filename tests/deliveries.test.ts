@@ -126,9 +126,8 @@ describe('delivery updates', () => {
   it.each([
     { parcel: 'p9' },
     { sources: ['m2'] },
-    { name: 'x'.repeat(121) },
+    { name: null },
     { due: '2026-02-30' },
-    { due: localDay(now, 370) },
     { status: 'missing' },
     { url: 'invalid' },
     { received: true }
@@ -138,6 +137,31 @@ describe('delivery updates', () => {
       update(ordered, [out], { ...add, parcel: 'p1', status: 'delivered' }, { ...add, ...bad })
     ).toThrow('invalid')
     expect(ordered).toEqual(before)
+  })
+  // What real models do: null for unknown, a shop's endless product title, a far-off year.
+  it('tidies an answer that is only untidy', () => {
+    const [parcel] = update([], [first], {
+      ...add,
+      name: 'Blue bowl\u200b ' + 'x'.repeat(200),
+      shop: null,
+      carrier: '',
+      due: localDay(now, 370)
+    })
+    expect(parcel!.name).toHaveLength(120)
+    expect(parcel!.name).toMatch(/^Blue bowl x/)
+    expect(parcel).toMatchObject({ trackingNumber: 'T-123', status: 'ordered' })
+    expect([parcel!.shop, parcel!.carrier, parcel!.due]).toEqual([undefined, undefined, undefined])
+  })
+  it('never closes a parcel through a box with another tracking number', () => {
+    const list = update(ordered, [out], {
+      ...add,
+      parcel: 'p1',
+      trackingNumber: 'T-999',
+      status: 'delivered'
+    })
+    expect(list).toHaveLength(2)
+    expect(list[0]).toEqual(ordered[0])
+    expect(list[1]).toMatchObject({ trackingNumber: 'T-999', status: 'delivered' })
   })
   it.each(['show', 'unsure', 'arrived', null] as const)(
     'a second opinion of %s is remembered only for identical evidence',
@@ -195,7 +219,7 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     expect(repo.deliverySettings(account).enabled).toBe(false)
     expect(repo.deliveryMail(account, 0, 30).map((m) => m.id)).toEqual(['first', 'out'])
     repo.saveDeliverySettings(account, { ...noDeliveries, enabled: true })
-    const work = deliveryWork(repo, account, now, true)!
+    const work = deliveryWork(repo, account, now, 30)!
     work.apply(
       JSON.stringify({ changes: [{ ...add, sources: ['m1', 'm2'], status: 'out_for_delivery' }] })
     )
@@ -210,7 +234,7 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     repo = new MailRepository(path)
     const late = mail('late', 'Tracking T-123')
     save([first, out, late])
-    const next = deliveryWork(repo, account, now, true)!
+    const next = deliveryWork(repo, account, now, 30)!
     next.apply(JSON.stringify({ changes: [{ ...add, parcel: 'p1', status: 'shipped' }] }))
     expect(deliveryList(repo, account, now)).toHaveLength(0)
     expect(update(repo.parcels(account), [late], add).filter(openParcel)).toHaveLength(0)
@@ -222,10 +246,10 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     expect(deliveryList(repo, account, now)[0]!.sources.map((s) => s.id)).toEqual(['first'])
     markReceived(repo, account, id)
     const later = now + 16 * 86400000
-    expect(deliveryWork(repo, account, later, true)).toBeNull()
+    expect(deliveryWork(repo, account, later, 30)).toBeNull()
     expect(repo.parcels(account)).toEqual([])
     save([first, mail('again', 'T-123 late duplicate', later)])
-    deliveryWork(repo, account, later, true)!.apply(JSON.stringify({ changes: [add] }))
+    deliveryWork(repo, account, later, 30)!.apply(JSON.stringify({ changes: [add] }))
     expect(deliveryList(repo, account, later)).toEqual([])
     repo.commit(account, [], ['synthetic'], repo.state(account))
     expect(repo.deliveryReceipts(account)).toEqual([])
@@ -257,15 +281,15 @@ it('reads a preview once, revisits the body, and discards a response if its mail
       partial: { attachments: false }
     }
     save(preview)
-    const listed = deliveryWork(repo, id, now, true)!
+    const listed = deliveryWork(repo, id, now, 30)!
     expect(JSON.parse(listed.input.prompt).mail[0]).toMatchObject({
       previewOnly: true,
       text: preview.preview
     })
     listed.apply(JSON.stringify({ changes: [add] }))
-    expect(deliveryWork(repo, id, now, true)).toBeNull()
+    expect(deliveryWork(repo, id, now, 30)).toBeNull()
     save({ ...first, labels: ['INBOX'] })
-    const body = deliveryWork(repo, id, now, true)!
+    const body = deliveryWork(repo, id, now, 30)!
     expect(JSON.parse(body.input.prompt).mail[0]).toMatchObject({
       previewOnly: false,
       text: first.text,
@@ -277,7 +301,7 @@ it('reads a preview once, revisits the body, and discards a response if its mail
     save({ ...first, labels: ['SPAM'] })
     expect(() => body.current()).toThrow('changed')
     expect(repo.parcels(id)).toEqual([])
-    expect(deliveryWork(repo, id, now, true)).toBeNull()
+    expect(deliveryWork(repo, id, now, 30)).toBeNull()
     save(first)
     expect(repo.deliveryMail(id, 0, 30)).toHaveLength(1)
   } finally {

@@ -2055,3 +2055,50 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+// Synthetic mail. One message the model never answers properly for must not hold back the rest.
+it('narrows a failing batch and passes over the one message behind it', async () => {
+  const { MailRepository } = await import('../src/data/repository')
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-delivery-skip-'))
+  const repo = new MailRepository(join(directory, 'mail.sqlite3'))
+  const id = 'isolated-account'
+  const now = Date.now()
+  const messages = Array.from({ length: 9 }, (_, i) =>
+    cached('m' + i, 'dispatch', now - 9000 + i, 'dispatch@example.invalid', 'inbox@example.invalid', i ? 'News' : 'Odd')
+  )
+  repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
+  repo.commit(id, [{ id: 'dispatch', messages }], [], repo.state(id))
+  const sizes: number[] = []
+  const request: AiFetch = (url, init) => {
+    const content: string[] = []
+    if (String(url).endsWith('/chat/completions')) {
+      const body = JSON.stringify(JSON.parse(String(init?.body)).messages)
+      sizes.push(body.split('previewOnly').length - 1)
+      content.push(body.includes('Odd') ? 'not JSON' : '{"changes":[]}')
+    }
+    return openRouterFetch({ cost: 0.012, content })(url, init)
+  }
+  const { service } = harness(request, undefined, repo)
+  const again = async (failures: number) => {
+    await vi.waitFor(() => expect(repo.deliverySettings(id)).toMatchObject({ failures, nextAt: expect.any(Number) }))
+    await flush()
+    repo.saveDeliverySettings(id, { ...repo.deliverySettings(id), nextAt: 0 })
+    service.deliveriesDue(id)
+  }
+  try {
+    await service.setKey('openrouter', KEY)
+    service.trackDeliveries(id, true)
+    await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(1))
+    await again(1)
+    await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(2))
+    await again(2)
+    await vi.waitFor(() => expect(repo.deliveryMail(id, 0, 30)).toHaveLength(8))
+    await again(0)
+    await vi.waitFor(() => expect(repo.deliveryMail(id, 0, 30)).toHaveLength(0))
+    expect(sizes).toEqual([9, 7, 1, 8])
+  } finally {
+    await service.stop()
+    repo.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
