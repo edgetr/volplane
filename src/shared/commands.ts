@@ -94,6 +94,7 @@ export const MAIL_COMMAND_IDS = [
   'restartUpdate',
   'senderInfo',
   'waitingView',
+  'onTheWay',
   'welcome',
   'cleanStart'
 ] as const
@@ -216,6 +217,7 @@ export type CommandContext = {
   actionConnected?: boolean
   // The Inbox (or All inboxes) has conversations waiting on the user's reply.
   hasWaiting?: boolean
+  hasDeliveries?: boolean
   // Done is on screen: E moves a conversation back to the Inbox there.
   doneView?: boolean
 }
@@ -417,6 +419,13 @@ const definitions: Definition[] = [
     binding: 'G W',
     sequence: 'w',
     enabled: (context) => !!context.hasAccount && !!context.hasWaiting,
+    matches: never
+  },
+  {
+    id: 'onTheWay',
+    label: 'On the way',
+    binding: '',
+    enabled: (context) => !!context.hasAccount && !!context.hasDeliveries,
     matches: never
   },
   // The one-time welcome, again from its first step.

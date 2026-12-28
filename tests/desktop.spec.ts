@@ -1,3 +1,4 @@
+import './delivery-desktop'
 import { _electron as electron, test, expect, type Page } from '@playwright/test'
 import { mkdtemp, rm, readdir, stat, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -98,7 +99,7 @@ test('actual Electron runtime: sandbox, narrow bridge, empty real cache and rest
         'accounts', 'allInboxes', 'waiting', 'senderLogos', 'unsubscribe', 'unsubscribed', 'importGoogleClient', 'forgetGoogleClient', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto', 'onAccounts', 'onOpenAccountThread', 'onOpenAccountDraft',
         'onOpenAiChat', 'aiPeople', 'aiSavePerson', 'aiForgetPerson', 'aiFiles', 'aiSaveFiles', 'aiChooseFolder', 'aiAutoDraftStatus', 'aiSaveAutoDraft', 'aiAutoDraft',
         'agents', 'saveAgents', 'addAgentProject', 'importAgentProject', 'chooseProjectsFolder', 'cancelAgentTask', 'openAgentProject', 'onAgents',
-        'aiStatus',
+        'aiStatus', 'aiDeliveries', 'aiTrackDeliveries', 'aiReceived',
         'aiKeyScope',
         'aiStyle',
         'aiLearnStyle',

@@ -6913,3 +6913,66 @@ iframe.mail-body:not([data-revealed]) {
     flex-shrink: 1;
   }
 }
+
+/* On the way shares the Inbox line and list dialog with other mail views. */
+.parcel-more {
+  flex: none;
+  color: var(--muted);
+}
+.parcels {
+  margin: 0 -8px;
+  container-type: inline-size;
+}
+.parcel-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  font-size: 0.9286rem;
+}
+.parcel-row:hover {
+  background: var(--hover);
+}
+.parcel-open {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  outline-offset: -2px;
+  transition: background var(--motion);
+}
+.parcel-open:active {
+  background: var(--tint);
+}
+.parcel-open strong {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.parcel-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8571rem;
+}
+.parcel-messages {
+  margin: 0 0 8px 12px;
+}
+.parcel-receipt {
+  justify-content: space-between;
+  padding: 6px 0 6px 10px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+@container (max-width: 420px) {
+  .parcel-row:not(.parcel-receipt) {
+    flex-wrap: wrap;
+  }
+  .parcel-open {
+    flex-basis: 100%;
+    padding-bottom: 2px;
+  }
+}

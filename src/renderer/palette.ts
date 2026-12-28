@@ -14,6 +14,7 @@ const PALETTE_ORDER = [
   'askAi',
   'inbox',
   'waitingView',
+  'onTheWay',
   'allInboxes',
   'account1',
   'account2',

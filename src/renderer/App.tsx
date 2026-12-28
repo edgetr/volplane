@@ -62,6 +62,7 @@ import { Outbox } from './Delivery'
 import { parseDraftAddresses, type DraftFields, type DraftView } from '../shared/drafts'
 import { AiProviderSettings, useAi } from './AiProvider'
 import { useTour } from './tour'
+import { DeliveryLine, OnTheWay, useDeliveries } from './Deliveries'
 import { CleanStartDialog, CleanToast } from './CleanStart'
 import { AiSetupCard } from './AiSetupCard'
 import {
@@ -530,6 +531,7 @@ export function App() {
   accountsRef.current = accounts
   const [accountSetup, setAccountSetup] = useState<{ personal?: boolean; replaceAccountId?: string } | null>(null)
   const [accountNavigation, setAccountNavigation] = useState<{
+    messageId?: string
     accountId: string
     id: string
     draft: boolean
@@ -1036,6 +1038,12 @@ export function App() {
   // (`listLayoutKnown`), so the line never lands over rows already drawn.
   const [waitingAnswered, setWaitingAnswered] = useState(false)
   const accountsRevision = accounts?.accounts.map((item) => item.revision ?? 0).join(',')
+  const deliveries = useDeliveries(
+    chat.status,
+    popupId ? undefined : status.account?.id,
+    listAll,
+    listAll ? (accountsRevision ?? '') : String(status.revision)
+  )
   useEffect(() => {
     if (!status.account || popupId) {
       setWaiting(null)
@@ -1141,6 +1149,7 @@ export function App() {
     labelPicker ||
     showOutbox ||
     showScheduled ||
+    deliveries.open ||
     !!remindTarget ||
     !!draftList
   // A list dialog opens on its first item. One with no item yet starts on its first control
@@ -2698,9 +2707,9 @@ export function App() {
   const toList = () => focusRow(selectedRef.current ?? rows[0]?.id ?? null)
   // Search, a composer, the palette or Ask AI taking over ends any read on its way.
   useEffect(() => {
-    if (palette || searchOpen || activeDraft || askOpen) stopReading()
+    if (palette || deliveries.open || searchOpen || activeDraft || askOpen) stopReading()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, searchOpen, !!activeDraft, askOpen])
+  }, [palette, deliveries.open, searchOpen, !!activeDraft, askOpen])
   // A window narrowed past side by side keeps the list on screen unless focus was in the reader.
   const wasWide = useRef(wide)
   useEffect(() => {
@@ -3833,7 +3842,11 @@ export function App() {
     })
   const listLayoutKnown =
     listLaidOut ||
-    (settingsLoaded && !!ai.status && (waitingAnswered || !status.account || !!popupId) && firstLogosKnown)
+    (settingsLoaded &&
+      !!ai.status &&
+      (!deliveries.enabled || !!deliveries.rows) &&
+      (waitingAnswered || !status.account || !!popupId) &&
+      firstLogosKnown)
   useLayoutEffect(() => {
     if (loaded && listLayoutKnown && !listLaidOut) setListLaidOut(true)
   }, [loaded, listLayoutKnown, listLaidOut])
@@ -4014,6 +4027,7 @@ export function App() {
       setDraftList(null)
       setShowOutbox(false)
       setShowScheduled(false)
+      deliveries.setOpen(false)
       setRemindTarget(null)
       if (!follow) setNav(false)
       if (!keepSettings) setSettingsOpen(false)
@@ -4187,7 +4201,7 @@ export function App() {
       return
     setAccountNavigation(null)
     if (accountNavigation.draft) void openDraft(accountNavigation.id)
-    else void open(accountNavigation.id)
+    else void open(accountNavigation.id, accountNavigation.messageId)
   }, [accountNavigation, status.account?.id])
   const threadAi = async (task: 'summary' | 'replies') => {
     if (!status.account || !thread) return
@@ -4254,6 +4268,7 @@ export function App() {
       setLabelPicker(false)
       setShowOutbox(false)
       setShowScheduled(false)
+      deliveries.setOpen(false)
       setRemindTarget(null)
       setDraftList(null)
       setNav(false)
@@ -4366,6 +4381,7 @@ export function App() {
       canCreateLabel: labelPicker && !!newLabel.trim() && pickerCanModify,
       actionCanModify: actionAccount.canModify && !activeDraft,
       actionConnected: actionAccount.connected,
+      hasDeliveries: deliveries.enabled,
       hasWaiting: (waiting?.total ?? 0) > 0 || filter === 'WAITING',
       hasFailed:
         !!latestAction &&
@@ -4442,6 +4458,7 @@ export function App() {
       drafts: opened(() => void showDrafts()),
       outbox: opened(() => setShowOutbox((value) => !value)),
       scheduled: opened(() => setShowScheduled(true)),
+      onTheWay: opened(() => deliveries.setOpen(true)),
       remind: opened(() => setRemindTarget(reading ? thread!.id : (targets[0] ?? null))),
       reply: () => startReply('reply'),
       replyAll: () => startReply('replyAll'),
@@ -4811,6 +4828,7 @@ export function App() {
       commands.filter((entry) => {
         const account = /^account([1-9])$/.exec(entry.id)
         if (account) return accountTitles.length > 1 && Number(account[1]) <= accountTitles.length
+        if (entry.id === 'onTheWay') return deliveries.enabled
         return entry.id !== 'allInboxes' || accountTitles.length > 1
       })
   const menuProjection = currentCommands
@@ -5077,6 +5095,7 @@ export function App() {
       ai.status.topics.accountId === status.account?.id &&
       'Sorting new mail into splits',
     ai.status?.drafting && 'Drafting replies',
+    ai.status?.delivery?.running && 'Checking deliveries',
     // Only while it moves: a download that reached its estimate, or that has gone quiet (waiting on
     // Gmail, paused for quota), keeps the bar out of sight.
     status.backfill &&
@@ -5650,6 +5669,9 @@ export function App() {
                   <span className="waiting-names">{waitingNames}</span>
                 </button>
               )}
+              {listLayoutKnown && inboxActive && filter === 'all' && deliveries.due.length > 0 && (
+                <DeliveryLine due={deliveries.due} onOpen={command('onTheWay').execute} />
+              )}
               {/* Results announced to a screen reader; on screen the list itself says it. */}
               {searchActive && !!searchResult?.rows.length && (
                 <p className="visually-hidden" role="status">
@@ -6217,6 +6239,40 @@ export function App() {
           </div>
         )}
       </div>
+      <Dialog.Root open={deliveries.open} onOpenChange={deliveries.setOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content
+            className="dialog list-dialog"
+            aria-describedby={undefined}
+            onOpenAutoFocus={openOnList}
+            onKeyDown={listKeys}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              restoreDialogFocus()
+            }}
+          >
+            <DialogHeading title="On the way" />
+            <OnTheWay
+              rows={deliveries.rows}
+              error={deliveries.error}
+              accountName={(id) => listAll ? accounts?.accounts.find((a) => a.account.id === id)?.account.email : undefined}
+              onOpen={(accountId, source) => {
+                deliveries.setOpen(false)
+                if (accountId === status.account?.id) {
+                  void open(source.threadId, source.id)
+                  return
+                }
+                setAccountNavigation({ accountId, id: source.threadId, messageId: source.id, draft: false })
+                void switchAccount(accountId).catch((cause) => {
+                  setAccountNavigation(null)
+                  setError(errorMessage(cause))
+                })
+              }}
+            />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <Dialog.Root open={showOutbox} onOpenChange={setShowOutbox}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />

@@ -317,3 +317,55 @@ function AccountAutomationSettings(props: Props) {
     </section>
   )
 }
+
+export function DeliverySetting({
+  ai,
+  accountId,
+  email
+}: Pick<Props, 'ai' | 'accountId'> & { email: string }) {
+  const id = useId()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const status = ai.status?.delivery
+  const on = !!status?.accounts.includes(accountId)
+  const cost = on && status?.cost != null ? ` The last request cost ${costLabel(status.cost)}.` : ''
+  return (
+    <section className="settings-section" aria-label="Deliveries">
+      <label className="setting-row" htmlFor={id}>
+        <span>
+          Track deliveries
+          <Hint
+            text={`Your AI provider gets the sender, subject, date and an excerpt of each message received by ${email}, plus parcel details. Tracking starts with the last 14 days, including archived mail.${cost}`}
+          />
+        </span>
+        <input
+          id={id}
+          className="switch"
+          role="switch"
+          type="checkbox"
+          checked={on}
+          aria-label="Track deliveries"
+          disabled={busy || (!on && !accountAiReady(ai.status, accountId))}
+          onChange={(event) => {
+            setBusy(true)
+            setError(false)
+            void window.volplane
+              .aiTrackDeliveries({ accountId, enabled: event.target.checked })
+              .then(ai.setStatus, () => setError(true))
+              .finally(() => setBusy(false))
+          }}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="setting-note">
+          Couldn’t change delivery tracking. Try again.
+        </p>
+      )}
+      {on && status?.failed && (
+        <p role="status" className="setting-note">
+          Couldn’t check deliveries. Volplane will try again later.
+        </p>
+      )}
+    </section>
+  )
+}
