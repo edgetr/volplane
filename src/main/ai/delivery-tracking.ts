@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { MailRepository } from '../../data/repository'
-import { expired, localDay, openParcel, type Delivery, type Parcel } from '../../shared/deliveries'
+import { deliverySince, expired, localDay, openParcel, type Delivery, type Parcel } from '../../shared/deliveries'
 import type { WorkflowState } from '../../shared/workflow'
 import { sortsNewMail } from './topics'
 import { AppError } from '../errors'
@@ -17,9 +17,9 @@ export function tracksDeliveries(state: WorkflowState) {
   return state.deliveryConsent === true && sortsNewMail(state)
 }
 
-function currentVerdict(target: Parcel, parcels: Parcel[]) {
+function currentVerdict(target: Parcel, parcels: Parcel[], now: number) {
   if (!target.check) return
-  const { refs } = checkEvidence(target, parcels)
+  const { refs } = checkEvidence(target, parcels, now)
   return refs.length === target.check.refs.length &&
     refs.every((ref, i) => ref.id === target.check!.refs[i])
     ? target.check.verdict
@@ -42,7 +42,7 @@ export function deliveryList(repo: MailRepository, accountId: string, now: numbe
         name: parcel.name,
         source: { id, threadId },
         outForDelivery: parcel.status === 'out_for_delivery',
-        verdict: currentVerdict(parcel, active) ?? 'show'
+        verdict: currentVerdict(parcel, active, now) ?? 'show'
       }
     })
 }
@@ -70,11 +70,14 @@ export function markReceived(repo: MailRepository, accountId: string, id: string
 // The first pass may see a delivery as a separate parcel. A second opinion may change
 // only the wording. No check has authority to close a parcel.
 function nextCheck(repo: MailRepository, accountId: string, parcels: Parcel[], now: number) {
+  const since = deliverySince(now)
   for (const target of parcels) {
     if (!openParcel(target) || target.due !== localDay(now)) continue
-    const { refs } = checkEvidence(target, parcels)
+    const { refs } = checkEvidence(target, parcels, now)
     if (!refs.length) continue
-    const ids = [...target.sources.slice(-3), ...refs].map((s) => s.id)
+    const ids = [...target.sources.slice(-3), ...refs]
+      .filter((s) => s.date >= since)
+      .map((s) => s.id)
     const check = deliveryCheck(target, parcels, repo.messagesById(accountId, ids), now)
     if (check) return check
   }
@@ -91,9 +94,7 @@ export function deliveryWork(
   if (!tracksDeliveries(repo.workflow(accountId))) return null
   const original = repo.parcels(accountId)
   const parcels = original.filter((p) => !expired(p, now))
-  const cutoff = new Date(now)
-  cutoff.setDate(cutoff.getDate() - 14)
-  const since = cutoff.getTime()
+  const since = deliverySince(now)
   const messages = limit ? repo.deliveryMail(accountId, since, limit) : []
   const update = messages.length
     ? deliveryRequest(messages, parcels, now, repo.deliveryReceipts(accountId))
@@ -108,6 +109,7 @@ export function deliveryWork(
   return {
     input,
     checking: !!check,
+    firstId: messages[0]?.id,
     // While a batch or an earlier check is running, don't show a new estimate
     // that has contradictory mail queued for a second opinion.
     pending: parcels
@@ -116,8 +118,8 @@ export function deliveryWork(
           p.id === check?.target.id ||
           (openParcel(p) &&
             p.due === localDay(now) &&
-            !currentVerdict(p, parcels) &&
-            checkEvidence(p, parcels).refs.length)
+            !currentVerdict(p, parcels, now) &&
+            checkEvidence(p, parcels, now).refs.length)
       )
       .map((p) => p.id),
     current: () => {

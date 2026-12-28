@@ -906,3 +906,93 @@ it('the navigation starts as its kept setting leaves it, sliding only once the w
   const css = readFileSync(resolve('src/renderer/styles.css'), 'utf8')
   expect(css).toMatch(/\.app-shell:not\(\[data-settled\]\) > \.sidebar \{\s*transition: none;\s*\}/)
 })
+
+it('suppresses the mailbox toast Undo button while a delivery receipt Undo holds Z', async () => {
+  const state = mount({ journal: true, undoes: true })
+  const parcelId = '00000000-0000-4000-8000-000000000001'
+  const token = '00000000-0000-4000-8000-000000000002'
+  let received = false
+  Object.assign(window.volplane, {
+    aiDeliveries: vi.fn(async () => ({
+      rows: received
+        ? []
+        : [{ accountId: 'work', id: parcelId, name: 'Blue bowl', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const }],
+      offer: null
+    })),
+    aiReceived: vi.fn(async ({ undo }: { undo?: string }) => {
+      received = !undo
+      return undo ? null : token
+    })
+  })
+  state.reopen()
+  const receive = await screen.findByRole('button', { name: 'Already got it, Blue bowl' })
+  await waitFor(() => expect(focusedRow()).toBe('w1'))
+  // Archive w1, then click Already got it before the archive toast disappears.
+  await state.user.keyboard('e')
+  const archiveToast = (await screen.findByText(/Marked done/)).closest('.toast') as HTMLElement
+  expect(within(archiveToast).getByRole('button', { name: /Undo/ })).toBeTruthy()
+  await state.user.click(receive)
+  const receiptToast = (await screen.findByText(/Received/)).closest('.toast') as HTMLElement
+  expect(within(receiptToast).getByRole('button', { name: /Undo/ })).toBeTruthy()
+  // The archive toast must not offer Undo while Z would undo the delivery receipt instead.
+  expect(within(archiveToast).queryByRole('button', { name: /Undo/ })).toBeNull()
+  // Undoing the receipt restores the parcel without touching the archive, then archive Undo works.
+  await state.user.click(within(receiptToast).getByRole('button', { name: /Undo/ }))
+  expect(state.bridge.undoAction).not.toHaveBeenCalled()
+  const restoredUndo = await within(archiveToast).findByRole('button', { name: /Undo/ })
+  await state.user.click(restoredUndo)
+  await waitFor(() => expect(state.bridge.undoAction).toHaveBeenCalledTimes(1))
+}, 10000)
+
+it('opening a delivery in split view marks an unread Inbox thread read and preserves cursor for archived sources', async () => {
+  const state = mount()
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn(async (input: { id: string }) => (input.id === 'w-archived' ? archived : baseThread(input))),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w-archived' ? archived : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000010', name: 'Inbox parcel', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000011', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  const inboxParcel = await screen.findByRole('button', { name: /Expected today Inbox parcel/ })
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Clicking an unread parcel outside the current selection must open deliberately (read + refresh), not passively.
+  await state.user.click(inboxParcel)
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+  await waitFor(() => expect(reads(state.bridge)).toContain('work:w2'))
+  expect(window.volplane.refreshThread).toHaveBeenCalledWith({ accountId: 'work', id: 'w2' })
+  // Opening an archived parcel opens it in the reader, keeps the Inbox cursor on w2, and Escape returns focus there.
+  const archivedParcel = screen.getByRole('button', { name: /Out for delivery Archived parcel/ })
+  await state.user.click(archivedParcel)
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  expect(window.volplane.refreshThread).toHaveBeenCalledWith({ accountId: 'work', id: 'w-archived' })
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(focusedRow()).toBe('w2'))
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+}, 10000)

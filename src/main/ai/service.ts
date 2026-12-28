@@ -747,7 +747,9 @@ export class AiService {
     }
     let batches = 0,
       checks = 0,
-      failures = settings.failures
+      failures = settings.failures,
+      badMessage = settings.badMessage,
+      badAttempts = settings.badAttempts ?? 0
     try {
       while (authorized() && checks < 3) {
         const before = stamp()
@@ -807,20 +809,30 @@ export class AiService {
           // Only a bad model answer settles the check. A lost connection or provider fault retries after backoff.
           if (answered && work.checking) work.apply(null)
           failures++
-          // Only what the model answered badly, alone and repeatedly. Never a lost connection.
-          if (answered && !work.checking && failures > 2 && work.skip()) failures = 0
+          // Count malformed model answers separately from transport faults, bound to the affected message.
+          if (answered && !work.checking && work.firstId) {
+            badAttempts = badMessage === work.firstId ? badAttempts + 1 : 1
+            badMessage = work.firstId
+            if (badAttempts >= 3 && work.skip()) {
+              failures = 0
+              badMessage = undefined
+              badAttempts = 0
+            }
+          }
           this.repo.saveDeliverySettings(accountId, {
-            ...settings,
+            nextAt: Date.now() + Math.min(TOPIC_RETRY * 2 ** (failures - 1), TOPIC_RETRY_MAX),
             failures,
             cost,
-            nextAt: Date.now() + Math.min(TOPIC_RETRY * 2 ** (failures - 1), TOPIC_RETRY_MAX)
+            ...(badMessage ? { badMessage, badAttempts } : {})
           })
           if (error instanceof AiProviderError && error.detail.recovery === 'setup')
             this.recordError(error, profile)
           return
         }
         failures = 0
-        this.repo.saveDeliverySettings(accountId, { ...settings, nextAt: 0, failures, cost })
+        badMessage = undefined
+        badAttempts = 0
+        this.repo.saveDeliverySettings(accountId, { nextAt: 0, failures, cost })
         if (work.checking) checks++
         else batches++
       }

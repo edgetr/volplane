@@ -2337,11 +2337,16 @@ export function App() {
             .map((message) => message.id)
     })
   }, [thread?.id])
+  const readerFocusVersion = useRef(0)
   const focusMessage = (id: string, held = focusHeld) => {
     setActiveMessage(id)
+    const turn = ++readerFocusVersion.current
     requestAnimationFrame(() => {
-      if (held()) return
-      document.querySelector<HTMLButtonElement>(`[data-message="${id}"] .message-header`)?.focus()
+      if (turn !== readerFocusVersion.current || held()) return
+      const target =
+        document.querySelector<HTMLButtonElement>(`[data-message="${id}"] .message-header`) ??
+        readerRef.current
+      target?.focus()
     })
   }
   const moveMessage = (step: number) => {
@@ -2580,9 +2585,16 @@ export function App() {
     if (row)
       setKeptRead({ ...row, unread: false, labels: row.labels.filter((label) => label !== 'UNREAD') })
   }
+  // A deliberate open (`passing = false`) in flight or awaiting focus in the reader: passive
+  // side-by-side preview must not supersede it before focus lands.
+  const explicitOpen = useRef<number | null>(null)
+  useEffect(() => {
+    if (inReader) explicitOpen.current = null
+  }, [inReader])
   // A move the user made: the conversation it lands on may count as read after it stays, and a
   // read conversation kept in the Unread filter goes.
   const moveCursor = (id: string) => {
+    explicitOpen.current = null
     cursorMoved.current = id
     setKeptRead(null)
   }
@@ -2609,7 +2621,8 @@ export function App() {
     const owner = rowAccount(id)
     if (owner && owner !== accountRef.current) {
       ++openVersion.current
-      setSelected(id)
+      if (!passing) explicitOpen.current = openVersion.current
+      if (passing || rowsRef.current.some((row) => row.id === id)) setSelected(id)
       try {
         await follow(owner)
       } catch (e) {
@@ -2620,13 +2633,14 @@ export function App() {
       return openRef.current(id, cited, passing, dwells)
     }
     const version = ++openVersion.current
+    if (!passing) explicitOpen.current = version
     timingStart('open', id)
     const readIntent = readIntentVersion.current
     // A source opened from Ask AI asked for focus; anything else leaves it in Ask AI. Neither
     // takes it from text the user went on to type while the conversation loaded.
     const held = passing ? () => true : heldSince(!!cited)
     if (cited) pendingCitation.current = { id: cited, held }
-    setSelected(id)
+    if (passing || rowsRef.current.some((row) => row.id === id)) setSelected(id)
     if (!passing) setChecked([])
     setOpening(true)
     setError(null)
@@ -2636,8 +2650,9 @@ export function App() {
     const show = (value: Thread) => {
       flushSync(() => setThread(value))
       timingEnd('open')
+      const turn = ++readerFocusVersion.current
       requestAnimationFrame(() => {
-        if (version !== openVersion.current || held()) return
+        if (version !== openVersion.current || turn !== readerFocusVersion.current || held()) return
         if (cited && value.messages.some((message) => message.id === cited))
           focusMessage(cited, held)
         else readerRef.current?.focus()
@@ -2706,6 +2721,7 @@ export function App() {
       }
     } catch (e) {
       if (cited) pendingCitation.current = null
+      if (explicitOpen.current === version) explicitOpen.current = null
       if (version === openVersion.current) setError(errorMessage(e))
     } finally {
       if (version === openVersion.current) setOpening(false)
@@ -2731,8 +2747,16 @@ export function App() {
     }
   }
   // Side by side: Escape or Left in the reader returns focus to the list, at the conversation the
-  // reader still shows.
-  const toList = () => focusRow(selectedRef.current ?? rows[0]?.id ?? null)
+  // reader still shows (or the preserved cursor when an unlisted conversation was opened).
+  const toList = () => {
+    explicitOpen.current = null
+    readerFocusVersion.current++
+    const target =
+      selectedRef.current && rowsRef.current.some((row) => row.id === selectedRef.current)
+        ? selectedRef.current
+        : (rowsRef.current[0]?.id ?? null)
+    focusRow(target)
+  }
   // Search, a composer, the palette or Ask AI taking over ends any read on its way.
   useEffect(() => {
     if (palette || searchOpen || activeDraft || askOpen) stopReading()
@@ -2754,6 +2778,7 @@ export function App() {
   // shows (J and K there open the next on purpose).
   useEffect(() => {
     if (!sideBySide || !ready || popupId || activeDraft || reading) return
+    if (explicitOpen.current !== null && explicitOpen.current === openVersion.current) return
     if (!selected) {
       if (thread) back('pointer')
       return
@@ -2792,6 +2817,7 @@ export function App() {
     focusRow(row.id)
   }
   const back = (origin: 'keyboard' | 'pointer' = 'keyboard') => {
+    explicitOpen.current = null
     ++openVersion.current
     setOpening(false)
     setThread(null)
@@ -6157,9 +6183,11 @@ export function App() {
             <span className="toast-text">
               {'undo' in localUndo ? <>Received <bdi>{localUndo.name}</bdi></> : 'Conversation sorted'}
             </span>
-            <button ref={localUndoButton} className="text-button" onClick={() => void undoLocal()}>
-              Undo <Kbd binding={command('undo').binding} />
-            </button>
+            {!discarding.pending && (
+              <button ref={localUndoButton} className="text-button" onClick={() => void undoLocal()}>
+                Undo <Kbd binding={command('undo').binding} />
+              </button>
+            )}
           </div>
         )}
         {toastVisible && latestAction && !pendingAction && (
@@ -6171,8 +6199,11 @@ export function App() {
           >
             <span className="toast-text">{actionLabel}</span>
             {/* Undo is offered where Z would act: on the action it names, or after an Undo (then
-                for the step before). A failed or older action keeps none. */}
-            {command('undo').enabled &&
+                for the step before). A failed or older action keeps none, nor when a draft or
+                local Undo takes Z first. */}
+            {!discarding.pending &&
+              !localUndo &&
+              command('undo').enabled &&
               undoSteps.length > 0 &&
               (latestAction.undoOf ||
                 batchesOf(latestAction, operationList).some((value) => value.id === undoSteps[0]!.id)) && (
@@ -6257,7 +6288,7 @@ export function App() {
         {pendingAction && (
           <div className="toast" role="status">
             <span className="toast-text">{pendingAction}</span>
-            {pendingAction !== 'Undone' && command('undo').enabled && (
+            {pendingAction !== 'Undone' && !discarding.pending && !localUndo && command('undo').enabled && (
               <button className="text-button" onClick={() => command('undo').execute()}>
                 {command('undo').label}
                 <Kbd binding={command('undo').binding} />

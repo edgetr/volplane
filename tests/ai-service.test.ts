@@ -2210,3 +2210,58 @@ it('retries a second check after a transient failure and settles it on a malform
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+// Synthetic mail. Transport/network errors never count toward permanently skipping a message,
+// and malformed-answer counts stay bound to the affected message.
+it('never counts network errors toward skipping a delivery message', async () => {
+  const { MailRepository } = await import('../src/data/repository')
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-delivery-net-skip-'))
+  const repo = new MailRepository(join(directory, 'mail.sqlite3'))
+  const id = 'isolated-account'
+  const now = Date.now()
+  const messages = Array.from({ length: 9 }, (_, i) =>
+    cached('m' + i, 'dispatch', now - 9000 + i, 'dispatch@example.invalid', 'inbox@example.invalid', i ? 'News' : 'Odd')
+  )
+  repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
+  repo.commit(id, [{ id: 'dispatch', messages }], [], repo.state(id))
+  let callsSeen = 0
+  const request: AiFetch = (url, init) => {
+    if (String(url).endsWith('/chat/completions')) {
+      callsSeen++
+      if (callsSeen <= 2) return Promise.reject(new TypeError('network down'))
+      const body = JSON.stringify(JSON.parse(String(init?.body)).messages)
+      const content = [body.includes('Odd') ? 'not JSON' : '{"changes":[]}']
+      return openRouterFetch({ cost: 0.012, content })(url, init)
+    }
+    return openRouterFetch({ cost: 0.012, content: [] })(url, init)
+  }
+  const { service } = harness(request, undefined, repo)
+  const retry = async (failures: number) => {
+    await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(failures))
+    await flush()
+    repo.saveDeliverySettings(id, { ...repo.deliverySettings(id), nextAt: 0 })
+    service.deliveriesDue(id)
+  }
+  try {
+    await service.setKey('openrouter', KEY)
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = state.deliveryConsent = true })
+    service.automationChanged(id)
+    // Two network errors narrow the batch to 1, then one malformed answer must NOT skip m0.
+    await retry(1)
+    await retry(2)
+    await retry(3)
+    expect(repo.deliveryMail(id, 0, 30)).toHaveLength(9)
+    expect(repo.deliverySettings(id)).toMatchObject({ badMessage: 'm0', badAttempts: 1 })
+    // A second malformed answer still does not skip m0; the third actual malformed answer does.
+    await retry(4)
+    expect(repo.deliveryMail(id, 0, 30)).toHaveLength(9)
+    expect(repo.deliverySettings(id)).toMatchObject({ badMessage: 'm0', badAttempts: 2 })
+    await vi.waitFor(() => expect(repo.deliveryMail(id, 0, 30)).toHaveLength(8))
+    expect(repo.deliverySettings(id)).toMatchObject({ failures: 0 })
+    expect(repo.deliverySettings(id).badMessage).toBeUndefined()
+  } finally {
+    await service.stop()
+    repo.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})

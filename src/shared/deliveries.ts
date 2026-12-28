@@ -69,6 +69,12 @@ export function localDay(instant: number, offset = 0) {
   ].join('-')
 }
 
+export function deliverySince(now: number) {
+  const cutoff = new Date(now)
+  cutoff.setDate(cutoff.getDate() - 14)
+  return cutoff.getTime()
+}
+
 export function expired(parcel: Parcel, now: number) {
   const cutoff = localDay(now, -14)
   return (!parcel.due || parcel.due <= cutoff) && localDay(parcel.sources.at(-1)!.date) <= cutoff
@@ -81,7 +87,9 @@ export const DeliverySettings = z
   .object({
     nextAt: z.number(),
     failures: z.number().int().nonnegative(),
-    cost: z.number().nonnegative().nullable()
+    cost: z.number().nonnegative().nullable(),
+    badMessage: Id.optional(),
+    badAttempts: z.number().int().nonnegative().optional()
   })
   .strict()
 export type DeliverySettings = z.infer<typeof DeliverySettings>

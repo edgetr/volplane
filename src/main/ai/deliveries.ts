@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Message } from '../../shared/contracts'
 import {
+  deliverySince,
   expired,
   localDay,
   openParcel,
@@ -195,9 +196,14 @@ export function applyDeliveryAnswer(
       given && (given < localDay(latest, -14) || given > localDay(latest, 366)) ? undefined : given
     const named = parcel === null ? undefined : parcels.get(parcel)
     if (parcel !== null && (!named || changed.has(named.id))) throw invalid()
-    // Another tracking number is another box, even when the model merges the two. Closing one
-    // must not close the other, so it gets an entry of its own.
-    const old = named && different(named.trackingNumber, fields.trackingNumber) ? undefined : named
+    // Another tracking number, or another order number without a matching tracking number, is
+    // another parcel, even when the model merges the two. Closing one must not close the other.
+    const conflict =
+      !!named &&
+      (different(named.trackingNumber, fields.trackingNumber) ||
+        (!(named.trackingNumber && fields.trackingNumber) &&
+          different(named.orderNumber, fields.orderNumber)))
+    const old = conflict ? undefined : named
     if (old) changed.add(old.id)
     if (!old && request.receipts.length) {
       const identity = receiptFor(fields)
@@ -287,7 +293,8 @@ const otherParcel = (target: Parcel, arrived: z.infer<typeof Arrivals>['arrived'
 
 // Also consider an independent delivery confirmation the first pass left separate, even
 // when it couldn't name the shop. An explicit possible match can cite other kinds of mail.
-export function checkEvidence(target: Parcel, parcels: Parcel[]) {
+export function checkEvidence(target: Parcel, parcels: Parcel[], now: number) {
+  const since = deliverySince(now)
   const others = parcels.filter(
     (p) =>
       p.id !== target.id &&
@@ -299,7 +306,9 @@ export function checkEvidence(target: Parcel, parcels: Parcel[]) {
   )
   return {
     others,
-    refs: unique([...target.possible, ...others.map((p) => p.sources.at(-1)!)]).slice(-10)
+    refs: unique([...target.possible, ...others.map((p) => p.sources.at(-1)!)])
+      .filter((ref) => ref.date >= since)
+      .slice(-10)
   }
 }
 
@@ -310,15 +319,17 @@ export function deliveryCheck(
   now: number
 ) {
   if (!openParcel(target) || expired(target, now) || target.due !== localDay(now)) return null
+  const since = deliverySince(now)
   const { others, refs } = checkEvidence(
     target,
-    parcels.filter((p) => !expired(p, now))
+    parcels.filter((p) => !expired(p, now)),
+    now
   )
   if (!refs.length) return null
   const quoted = (refs: ParcelSource[]) =>
     refs.flatMap((ref) => {
       const mail = messages.find((m) => m.id === ref.id)
-      return mail && receivedMail(mail) ? [excerpt(mail)] : []
+      return mail && mail.date >= since && receivedMail(mail) ? [excerpt(mail)] : []
     })
   const evidence = quoted(refs)
   if (!evidence.length) return null

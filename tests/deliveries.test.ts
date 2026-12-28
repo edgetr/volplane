@@ -191,6 +191,54 @@ describe('delivery updates', () => {
     expect(list[0]).toEqual(ordered[0])
     expect(list[1]).toMatchObject({ trackingNumber: 'T-999', status: 'delivered' })
   })
+  it('never closes a parcel through another order number unless a matching tracking number links them', () => {
+    const { trackingNumber: _, ...withoutTracking } = add
+    const orderA = update([], [first], { ...withoutTracking, orderNumber: 'ORD-A', status: 'shipped', due: localDay(now) })
+    const split = update(orderA, [delivered], {
+      ...withoutTracking,
+      parcel: 'p1',
+      orderNumber: 'ORD-B',
+      status: 'delivered'
+    })
+    expect(split).toHaveLength(2)
+    expect(split[0]).toEqual(orderA[0])
+    expect(openParcel(split[0]!)).toBe(true)
+    expect(split[1]).toMatchObject({ orderNumber: 'ORD-B', status: 'delivered' })
+    const trackedA = update([], [first], { ...add, orderNumber: 'ORD-A', status: 'shipped', due: localDay(now) })
+    const merged = update(trackedA, [delivered], {
+      ...add,
+      parcel: 'p1',
+      orderNumber: 'ORD-B',
+      status: 'delivered'
+    })
+    expect(merged).toHaveLength(1)
+    expect(merged[0]!.status).toBe('delivered')
+  })
+  it('keeps second-check excerpts inside the 14-day window while retaining older parcel facts locally', () => {
+    const preorderDate = now - 35 * 86400000
+    const preorder = mail('preorder', 'Secret 35-day-old preorder body text', preorderDate)
+    const oldEvidence = mail('old-ev', 'Old delivery notice from 20 days ago', now - 20 * 86400000)
+    const parcel: Parcel = {
+      ...ordered[0]!,
+      due: localDay(now),
+      sources: [{ id: preorder.id, threadId: preorder.threadId, date: preorderDate }],
+      possible: [{ id: oldEvidence.id, threadId: oldEvidence.threadId, date: oldEvidence.date }]
+    }
+    // Evidence older than 14 days produces no second check.
+    expect(deliveryCheck(parcel, [parcel], [preorder, oldEvidence], now)).toBeNull()
+    // Recent evidence runs the check, but excludes the 35-day-old preorder body excerpt.
+    const recent = {
+      ...parcel,
+      possible: [{ id: delivered.id, threadId: delivered.threadId, date: delivered.date }]
+    }
+    const check = deliveryCheck(recent, [recent], [preorder, delivered], now)!
+    expect(check).not.toBeNull()
+    const payload = JSON.parse(check.prompt)
+    expect(payload.target.name).toBe('Blue bowl')
+    expect(payload.mail).toEqual([])
+    expect(payload.evidence).toHaveLength(1)
+    expect(check.prompt).not.toContain('Secret 35-day-old preorder body text')
+  })
   it.each(['show', 'unsure', null] as const)(
     'a second opinion of %s is remembered only for identical evidence',
     (verdict) => {
