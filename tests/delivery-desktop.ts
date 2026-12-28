@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { applyDeliveryCheck, deliveryCheck } from '../src/main/ai/deliveries'
 import { MailRepository } from '../src/data/repository'
 import { DEFAULT_SETTINGS } from '../src/shared/settings'
-import { localDay, noDeliveries, type Parcel } from '../src/shared/deliveries'
+import { localDay, type Parcel } from '../src/shared/deliveries'
 
 const launch = (directory: string) => {
   const env = { ...process.env, VOLPLANE_USER_DATA: directory } as Record<string, string>
@@ -52,12 +52,16 @@ async function seed(directory: string) {
       notifications: false,
       badge: false
     })
-    for (const id of ['one', 'two']) {
+    for (const [index, id] of ['one', 'two', 'three'].entries()) {
       const email = id + '@example.invalid'
       repo.setAccount({ id, email, name: 'Synthetic' })
       const messages = [
         'Blue bowl ordered',
-        'Blue bowl shipped',
+        id === 'two'
+          ? 'Reading lamp dispatched'
+          : id === 'three'
+            ? 'Desk mat dispatched'
+            : 'Blue bowl shipped',
         'Parcel dispatched',
         'Lamp ordered',
         'Desk mat shipped'
@@ -68,7 +72,7 @@ async function seed(directory: string) {
         from: 'dispatch@example.invalid',
         to: email,
         labels: i === 1 ? ['INBOX', 'CATEGORY_UPDATES'] : [],
-        date: now - (5 - i + Number(id === 'two')) * 60000,
+        date: now - (5 - i + index * 10) * 60000,
         html: '',
         attachments: [],
         text: subject
@@ -101,22 +105,35 @@ async function seed(directory: string) {
           date: messages[i]!.date
         }))
       })
-      const bowl = parcel('Blue bowl', [0, 1], localDay(now))
-      const possible = parcel('Other mail', [4]).sources
-      const checked = (target: Parcel, verdict: string) => {
+      const today = localDay(now)
+      const unsure = (target: Parcel) => {
+        const possible = parcel('Other mail', [4]).sources
         const check = deliveryCheck({ ...target, possible }, [], messages, now)!
-        return applyDeliveryCheck(check, JSON.stringify({ verdict }))
+        return applyDeliveryCheck(check, '{"verdict":"unsure"}')
       }
       const parcels: Parcel[] =
         id === 'one'
-          ? [bowl]
-          : [
-              checked(bowl, 'unsure'),
-              { ...parcel('Reading lamp', [3], localDay(now, 1)), status: 'ordered' },
-              parcel('Desk mat', [4]),
-              checked(parcel('Studio parcel', [2], localDay(now)), 'arrived')
+          ? [
+              parcel('Blue bowl', [0, 1], today),
+              parcel('Books', [2], localDay(now, 1)),
+              parcel('Paper', [3], localDay(now, -1)),
+              parcel('Clips', [4])
             ]
-      repo.saveDeliverySettings(id, { ...noDeliveries, enabled: true, since: now - 86400000 })
+          : id === 'two'
+            ? [unsure(parcel('Reading lamp', [1], today))]
+            : [
+                parcel(
+                  'Handwoven cotton blanket with a geometric border in soft blue and pale grey for a double bed with matching cushions',
+                  [0],
+                  today
+                ),
+                { ...parcel('Desk mat', [1], today), status: 'out_for_delivery' },
+                parcel('Tray', [2], today),
+                unsure(parcel('Glass pitcher', [3], today))
+              ]
+      repo.editWorkflow(id, repo.workflow(id).revision, (state) => {
+        state.autoOrganize = state.topicOrganize = state.noiseSorting = true
+      })
       repo.saveDeliveryBatch(id, parcels, messages, 0)
     }
   } finally {
@@ -125,7 +142,7 @@ async function seed(directory: string) {
 }
 
 for (const theme of ['light', 'dark'] as const)
-  test('On the way in the Inbox, All inboxes, the palette and Settings in ' + theme, async () => {
+  test('Inbox deliveries, All inboxes, Undo and sorting in ' + theme, async () => {
     test.slow()
     const directory = await mkdtemp(join(tmpdir(), 'volplane-parcel-desktop-'))
     await seed(directory)
@@ -142,8 +159,10 @@ for (const theme of ['light', 'dark'] as const)
         await page.screenshot({ path: join(folder, name + '.png'), animations: 'disabled' })
       }
       const expected = page.getByRole('button', { name: /Expected today.*Blue bowl/ })
-      const unsure = page.getByRole('button', { name: /Did this arrive.*Blue bowl/ })
-      const dialog = page.getByRole('dialog', { name: 'On the way' })
+      const unsure = page.getByRole('button', { name: /Did this arrive.*Reading lamp/ })
+      const lines = page.locator('.parcel-line')
+      const receive = page.getByRole('button', { name: 'Already got it, Blue bowl' })
+      const undo = page.locator('.toast').getByRole('button', { name: /Undo/ })
       // Only the synthetic account below uses this isolated process. Never put its
       // generated test input on the network.
       await app.evaluate(() => {
@@ -168,63 +187,64 @@ for (const theme of ['light', 'dark'] as const)
         .getByRole('button', { name: 'Inbox', exact: true })
         .click()
       await expect(expected).toBeVisible()
-      await expect(page.locator('.waiting-line')).toHaveCount(1)
-      await capture(theme + '-inbox')
+      await expect(lines).toHaveCount(1)
+      await capture(theme + '-one')
       await expected.focus()
-      await page.keyboard.press('Enter')
-      await expect(dialog).toBeVisible()
-      await expect(dialog.locator('.parcel-open')).toBeFocused()
       await page.keyboard.press('Tab')
-      await page.keyboard.press('Tab')
+      await expect(receive).toBeFocused()
       await page.keyboard.press('Enter')
-      await expect(dialog.getByRole('button', { name: /Undo receipt/ })).toBeFocused()
-      await expect(dialog.getByText('Nothing on the way')).toBeVisible()
-      await capture(theme + '-undo')
+      await expect(undo).toBeFocused()
+      await expect(lines).toHaveCount(0)
+      await capture(theme + '-toast')
       await page.keyboard.press('z')
-      await expect(dialog.locator('.parcel-open')).toBeFocused()
-
-      await dialog.getByRole('button', { name: /Already got it/ }).click()
-      await expect(dialog.getByRole('button', { name: /Undo receipt/ })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(expected).toHaveCount(0)
-      await page.keyboard.press(key + '+k')
-      await page.keyboard.type('On the way')
-      await page.keyboard.press('Enter')
-      await expect(dialog.getByText('Nothing on the way')).toBeVisible()
-      await capture(theme + '-empty')
+      await expect(expected).toBeVisible()
+      await receive.click()
+      await expect(lines).toHaveCount(0)
+      await undo.click()
+      await expected.press('Enter')
+      await expect(page.locator('.reader')).toContainText('Blue bowl shipped')
       await page.keyboard.press('Escape')
 
       await page.keyboard.press(key + '+2')
       await expect(unsure).toBeVisible()
       await expect(page.getByRole('button', { name: /Waiting on you/ })).toBeVisible()
       await capture(theme + '-both')
-      await unsure.click()
-      await expect(dialog.locator('.parcel-open')).toHaveCount(4)
-      await expect(dialog.getByText('Probably arrived')).toBeVisible()
-      await page.keyboard.press('j')
-      await expect(dialog.getByRole('button', { name: /Reading lamp.*Ordered/ })).toBeFocused()
-      await page.keyboard.press('ArrowUp')
-      await expect(dialog.locator('.parcel-open').first()).toBeFocused()
-      await capture(theme + '-list')
-      await dialog.getByRole('button', { name: '2 messages for Blue bowl' }).click()
-      await capture(theme + '-sources')
-      await dialog.getByRole('button', { name: /Blue bowl ordered/ }).click()
-      await expect(dialog).toHaveCount(0)
-      await expect(page.locator('.reader')).toContainText('Blue bowl ordered')
-      await page.keyboard.press('Escape')
+      await page.keyboard.press(key + '+3')
+      await expect(lines).toHaveCount(3)
+      expect(await page.getByRole('button', { name: /Waiting on you/ }).count()).toBe(0)
+      await expect(lines.first()).toContainText('Did this arrive?')
+      await expect(lines.nth(1)).toContainText('Handwoven')
+      await expect(lines.last()).toContainText('Out for delivery')
+      await capture(theme + '-three')
+      await main.evaluate((win) => win.setSize(1300, 760))
+      await expect(page.locator('.workspace.split')).toBeVisible()
+      const long = lines.nth(1)
+      await expect(
+        long.getByRole('button', { name: /Already got it.*matching cushions/ })
+      ).toBeVisible()
+      expect(
+        await long
+          .locator('.waiting-names')
+          .evaluate((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth)
+      ).toBe(true)
+      expect(await long.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true)
+      await expect(page.locator('.reader')).toContainText('Desk mat dispatched')
+      await capture(theme + '-long')
       await page.keyboard.press(key + '+1')
       const selected = () =>
         page.evaluate(async () => (await window.volplane.accounts({})).selectedAccountId)
       await expect.poll(selected).toBe('one')
+      await expect(expected).toBeVisible()
       await page.keyboard.press('g')
       await page.keyboard.press('a')
       await expect(unsure).toBeVisible()
+      await expect(lines).toHaveCount(3)
+      await expect(lines.nth(1)).toContainText('Did this arrive?')
       await expect.poll(selected).toBe('one')
-      await unsure.click()
-      await expect(dialog.getByText('two@example.invalid').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: /Waiting on you/ })).toBeVisible()
       await capture(theme + '-all')
-      await dialog.locator('.parcel-open').first().press('Enter')
-      await expect(page.locator('.reader')).toContainText('Blue bowl shipped')
+      await unsure.click()
+      await expect(page.locator('.reader')).toContainText('Reading lamp dispatched')
       await expect.poll(selected).toBe('two')
       await page.keyboard.press('Escape')
       await page.keyboard.press(key + '+2')
@@ -234,11 +254,9 @@ for (const theme of ['light', 'dark'] as const)
         .getByRole('navigation', { name: 'Settings sections' })
         .getByRole('button', { name: 'AI', exact: true })
         .click()
-      const setting = page.getByRole('switch', { name: 'Track deliveries' })
+      const setting = page.getByRole('switch', { name: /^Sort my inbox/ })
       await expect(setting).toBeChecked()
-      await setting.focus()
-      await capture(theme + '-settings')
-      await page.keyboard.press('Space')
+      await setting.press('Space')
       await expect(setting).not.toBeChecked()
       await expect(setting).toBeEnabled()
       await expect

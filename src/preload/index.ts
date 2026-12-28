@@ -146,7 +146,6 @@ const bridge: Bridge = {
   resetPhoto: input => call('resetPhoto', input),
   aiStatus: (input) => call('aiStatus', input),
   aiDeliveries: input => call('aiDeliveries', input),
-  aiTrackDeliveries: input => call('aiTrackDeliveries', input),
   aiReceived: input => call('aiReceived', input),
   aiSetKey: (input) => call('aiSetKey', input),
   aiRemoveKey: (input) => call('aiRemoveKey', input),

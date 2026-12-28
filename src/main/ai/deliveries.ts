@@ -247,9 +247,8 @@ export function applyDeliveryAnswer(
 const checkInstructions = `Could this parcel already have arrived? ${boundary}
 Compare the target and its mail with the possible evidence. Two orders from one shop with different contents do not suggest arrival. Respect distinct tracking numbers and split shipments. A carrier and a shop can describe the same parcel differently. A failed attempt is not delivery.
 Return one verdict:
-{"verdict":"arrived"} only if the evidence indicates this very parcel arrived. Time alone or the same shop alone is insufficient.
-{"verdict":"unsure"} if it may be the same parcel and nothing says otherwise. A carrier's parcel that names no shop, order or contents may be the one a shop reports delivered after it was sent, unless that delivery has its own carrier or tracking number. The parcel stays visible and the user is asked whether it came.
-{"verdict":"show"} if the target is known to be something else: its contents, order or tracking number differ from what was delivered.`
+{"verdict":"unsure"} whenever this parcel may already have arrived, even if the match seems certain. A carrier's parcel that names no shop, order or contents may be the one a shop reports delivered after it was sent, unless that delivery has its own carrier or tracking number. The parcel stays visible and the user is asked whether it came.
+{"verdict":"show"} if nothing suggests arrival or the target is known to be something else, for example because its contents, order or tracking number differ from what was delivered.`
 
 // Also consider an independent delivery confirmation the first pass left separate, even
 // when it couldn't name the shop. An explicit possible match can cite other kinds of mail.

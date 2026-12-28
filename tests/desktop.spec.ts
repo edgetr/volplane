@@ -11,11 +11,11 @@ import { parseable } from '../src/shared/html-cost'
 // Windows has no POSIX modes; the profile folder's ACL keeps Volplane's files private there.
 const posix = process.platform !== 'win32'
 
-const launchWith = (directory: string) =>
+const launchWith = (directory: string, args: string[] = []) =>
   electron.launch({
     ...(process.env.VOLPLANE_EXECUTABLE
-      ? { executablePath: process.env.VOLPLANE_EXECUTABLE, args: [] }
-      : { args: [resolve('out/main/index.js')] }),
+      ? { executablePath: process.env.VOLPLANE_EXECUTABLE, args }
+      : { args: [resolve('out/main/index.js'), ...args] }),
     env: { ...process.env, VOLPLANE_USER_DATA: directory }
   })
 
@@ -68,7 +68,7 @@ test('AI keys use actual protected storage; corrupt AI storage leaves mail start
 
 test('actual Electron runtime: sandbox, narrow bridge, empty real cache and restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'volplane-desktop-runtime-'))
-  const launch = () => launchWith(directory)
+  const launch = () => launchWith(directory, ['--use-mock-keychain'])
   let app = await launch()
   try {
     const page = await app.firstWindow()
@@ -99,7 +99,7 @@ test('actual Electron runtime: sandbox, narrow bridge, empty real cache and rest
         'accounts', 'allInboxes', 'waiting', 'senderLogos', 'unsubscribe', 'unsubscribed', 'importGoogleClient', 'forgetGoogleClient', 'connectAccount', 'cancelAccountConnection', 'selectAccount', 'renameAccount', 'accountRemoval', 'removeAccount', 'choosePhoto', 'resetPhoto', 'onAccounts', 'onOpenAccountThread', 'onOpenAccountDraft',
         'onOpenAiChat', 'aiPeople', 'aiSavePerson', 'aiForgetPerson', 'aiFiles', 'aiSaveFiles', 'aiChooseFolder', 'aiAutoDraftStatus', 'aiSaveAutoDraft', 'aiAutoDraft',
         'agents', 'saveAgents', 'addAgentProject', 'importAgentProject', 'chooseProjectsFolder', 'cancelAgentTask', 'openAgentProject', 'onAgents',
-        'aiStatus', 'aiDeliveries', 'aiTrackDeliveries', 'aiReceived',
+        'aiStatus', 'aiDeliveries', 'aiReceived',
         'aiKeyScope',
         'aiStyle',
         'aiLearnStyle',

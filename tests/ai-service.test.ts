@@ -1272,7 +1272,7 @@ function organizerHarness(response: string) {
 }
 it('organizer shares only eligible sampled mail and commits a validated grouped sender split through its owner', async () => {
   calls.length = 0
-  const { service, save, state } = organizerHarness('{"splits":[{"name":"School","senders":["teacher@school.invalid","admin@school.invalid"]}]}')
+  const { service, save, state } = organizerHarness('{"splits":[{"name":"DELIVERIES","senders":["teacher@school.invalid"]},{"name":"School","senders":["teacher@school.invalid","admin@school.invalid"]}]}')
   await service.setKey('openrouter', KEY)
   // An earlier failure's error goes once the user organizes again.
   ;(service as unknown as { error: unknown }).error = { message: 'No credit', code: null, param: null, status: 402, requestId: null, recovery: 'usage' }
@@ -1941,7 +1941,7 @@ it.each(['switch', 'model', 'provider', 'key'])(
       return gate.request(url, init)
     }
     const id = 'isolated-account'
-    let settings = { enabled: false, since: 0, nextAt: 0, failures: 0, cost: null as number | null }
+    let settings = { nextAt: 0, failures: 0, cost: null as number | null }
     const saveDeliveryBatch = vi.fn()
     const repo = {
       account: () => ({ id, email: 'inbox@example.invalid', name: 'Synthetic' }),
@@ -1970,19 +1970,23 @@ it.each(['switch', 'model', 'provider', 'key'])(
     )
     await service.setKey('openrouter', KEY)
     service.deliveriesDue(id)
+    await flush()
     expect(signal).toBeUndefined()
-    service.trackDeliveries(id, true)
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = true })
+    service.automationChanged(id)
     await gate.started
     expect(signal?.aborted).toBe(false)
-    if (change === 'switch') service.trackDeliveries(id, false)
-    else if (change === 'model') await service.model('paid/model')
+    if (change === 'switch') {
+      repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = false })
+      service.automationChanged(id)
+    } else if (change === 'model') await service.model('paid/model')
     else if (change === 'provider') await service.selectProvider('openai')
     else await service.setKey('openrouter', KEY + '2')
     expect(signal?.aborted).toBe(true)
     gate.release()
     await flush()
     expect(saveDeliveryBatch).not.toHaveBeenCalled()
-    expect(settings).toMatchObject({ enabled: change !== 'switch', failures: 0, cost: null })
+    expect(settings).toEqual({ nextAt: 0, failures: 0, cost: null })
     await service.stop()
   }
 )
@@ -2013,7 +2017,7 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
         { parcel: null, sources: ['m2'], name: 'Parcel', status: 'shipped', due: localDay(now) }
       ]
     }),
-    '{"verdict":"arrived"}',
+    '{"verdict":"unsure"}',
     '{"changes":[]}',
     '{"changes":[{"parcel":"p9"}]}'
   ]
@@ -2025,8 +2029,22 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
   const { service } = harness(request, undefined, repo)
   try {
     await service.setKey('openrouter', KEY)
-    service.trackDeliveries(id, true)
-    await vi.waitFor(() => expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'arrived' }]))
+    // The key alone, Auto organize alone and topic sorting alone do not share mail.
+    service.deliveriesDue(id)
+    await flush()
+    expect(count).toBe(0)
+    for (const autoOrganize of [true, false]) {
+      repo.editWorkflow(id, repo.workflow(id).revision, (state) => {
+        state.autoOrganize = autoOrganize
+        state.topicOrganize = !autoOrganize
+      })
+      service.automationChanged(id)
+      await flush()
+      expect(count).toBe(0)
+    }
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.autoOrganize = true })
+    service.automationChanged(id)
+    await vi.waitFor(() => expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'unsure' }]))
     expect(count).toBe(2)
     expect(repo.deliverySettings(id).cost).toBe(0.012)
     const sent = calls
@@ -2046,7 +2064,7 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
     service.deliveriesDue(id)
     expect(count).toBe(4)
     expect(repo.deliveryMail(id, 0, 30).map((m) => m.id)).toEqual(['four'])
-    expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'arrived' }])
+    expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'unsure' }])
     await service.removeKey('openrouter')
     expect(service.deliveries(id, false)).toEqual([])
   } finally {
@@ -2087,7 +2105,8 @@ it('narrows a failing batch and passes over the one message behind it', async ()
   }
   try {
     await service.setKey('openrouter', KEY)
-    service.trackDeliveries(id, true)
+    repo.editWorkflow(id, repo.workflow(id).revision, (state) => { state.noiseSorting = true })
+    service.automationChanged(id)
     await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(1))
     await again(1)
     await vi.waitFor(() => expect(repo.deliverySettings(id).failures).toBe(2))

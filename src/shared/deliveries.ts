@@ -23,7 +23,7 @@ export const ParcelFields = z
   .strict()
 const Source = z.object({ id: Id, threadId: Id, date: z.number().int().nonnegative() }).strict()
 export type ParcelSource = z.infer<typeof Source>
-export const Verdict = z.enum(['show', 'arrived', 'unsure'])
+export const Verdict = z.enum(['show', 'unsure'])
 export const Parcel = ParcelFields.extend({
   id: z.string().uuid(),
   sources: z.array(Source).min(1),
@@ -50,9 +50,10 @@ export const Receipt = z
 export type Receipt = z.infer<typeof Receipt>
 
 // The renderer needs just these fields. A source always comes from the cache, never a model ID.
-export const Delivery = Parcel.pick({ id: true, name: true, status: true, due: true }).extend({
+export const Delivery = Parcel.pick({ id: true, name: true }).extend({
   accountId: Id,
-  sources: z.array(Source.extend({ subject: z.string() })).min(1),
+  source: Source.pick({ id: true, threadId: true }),
+  outForDelivery: z.boolean(),
   verdict: Verdict
 })
 export type Delivery = z.infer<typeof Delivery>
@@ -77,8 +78,6 @@ export const openParcel = (parcel: Parcel) =>
 
 export const DeliverySettings = z
   .object({
-    enabled: z.boolean(),
-    since: z.number(),
     nextAt: z.number(),
     failures: z.number().int().nonnegative(),
     cost: z.number().nonnegative().nullable()
@@ -86,8 +85,6 @@ export const DeliverySettings = z
   .strict()
 export type DeliverySettings = z.infer<typeof DeliverySettings>
 export const noDeliveries: DeliverySettings = {
-  enabled: false,
-  since: 0,
   nextAt: 0,
   failures: 0,
   cost: null

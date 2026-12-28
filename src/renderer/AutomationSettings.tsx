@@ -29,13 +29,17 @@ function AccountSortInbox({ email, ...props }: Props & { email: string }) {
   const owner = useAutomation(props)
   // Without a key it shows off, whatever is saved: nothing sorts until a key is in.
   const ready = accountAiReady(props.ai.status, props.accountId)
+  const status = props.ai.status
+  const cost = status?.accountId === props.accountId ? status.delivery?.cost : null
   const on = ready && (state.autoOrganize || state.topicOrganize || state.noiseSorting)
   return (
     <section className="settings-section" aria-label="Sorting">
       <label className="setting-row" htmlFor={id}>
         <span>
           Sort my inbox
-          <Hint text={`Sorts new mail in ${email} into topic splits and Noise.`} />
+          <Hint
+            text={`Your AI sorts new mail in ${email} into topic splits and Noise. It checks the last 14 days of mail, including archived mail, for deliveries due today.${on && cost != null ? ' The last delivery check cost ' + costLabel(cost) + '.' : ''}`}
+          />
         </span>
         <input
           id={id}
@@ -312,58 +316,6 @@ function AccountAutomationSettings(props: Props) {
       {message && (
         <p className="setting-note" role="status">
           {message}
-        </p>
-      )}
-    </section>
-  )
-}
-
-export function DeliverySetting({
-  ai,
-  accountId,
-  email
-}: Pick<Props, 'ai' | 'accountId'> & { email: string }) {
-  const id = useId()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
-  const status = ai.status?.delivery
-  const on = !!status?.accounts.includes(accountId)
-  const cost = on && status?.cost != null ? ` The last request cost ${costLabel(status.cost)}.` : ''
-  return (
-    <section className="settings-section" aria-label="Deliveries">
-      <label className="setting-row" htmlFor={id}>
-        <span>
-          Track deliveries
-          <Hint
-            text={`Your AI provider gets the sender, subject, date and an excerpt of each message received by ${email}, plus parcel details. Tracking starts with the last 14 days, including archived mail.${cost}`}
-          />
-        </span>
-        <input
-          id={id}
-          className="switch"
-          role="switch"
-          type="checkbox"
-          checked={on}
-          aria-label="Track deliveries"
-          disabled={busy || (!on && !accountAiReady(ai.status, accountId))}
-          onChange={(event) => {
-            setBusy(true)
-            setError(false)
-            void window.volplane
-              .aiTrackDeliveries({ accountId, enabled: event.target.checked })
-              .then(ai.setStatus, () => setError(true))
-              .finally(() => setBusy(false))
-          }}
-        />
-      </label>
-      {error && (
-        <p role="alert" className="setting-note">
-          Couldn’t change delivery tracking. Try again.
-        </p>
-      )}
-      {on && status?.failed && (
-        <p role="status" className="setting-note">
-          Couldn’t check deliveries. Volplane will try again later.
         </p>
       )}
     </section>

@@ -163,7 +163,7 @@ describe('delivery updates', () => {
     expect(list[0]).toEqual(ordered[0])
     expect(list[1]).toMatchObject({ trackingNumber: 'T-999', status: 'delivered' })
   })
-  it.each(['show', 'unsure', 'arrived', null] as const)(
+  it.each(['show', 'unsure', null] as const)(
     'a second opinion of %s is remembered only for identical evidence',
     (verdict) => {
       const work = deliveryCheck(separate[0]!, separate, [first, out, delivered], now)!
@@ -174,7 +174,7 @@ describe('delivery updates', () => {
       expect(
         deliveryCheck(checked, separate, [first, out, { ...delivered, text: 'More details' }], now)
       ).not.toBeNull()
-      expect(() => applyDeliveryCheck(work, '{"verdict":"delete"}')).toThrow('invalid')
+      expect(() => applyDeliveryCheck(work, '{"verdict":"arrived"}')).toThrow('invalid')
     }
   )
   it('checks an ambiguous message without linking or closing it', () => {
@@ -216,15 +216,20 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     raw.exec('DROP TABLE delivery_seen; DROP TABLE delivery_receipts')
     raw.close()
     repo = new MailRepository(path)
-    expect(repo.deliverySettings(account).enabled).toBe(false)
+    expect(repo.deliverySettings(account)).toEqual(noDeliveries)
     expect(repo.deliveryMail(account, 0, 30).map((m) => m.id)).toEqual(['first', 'out'])
-    repo.saveDeliverySettings(account, { ...noDeliveries, enabled: true })
+    expect(deliveryWork(repo, account, now, 30)).toBeNull()
+    repo.editWorkflow(account, 0, (state) => {
+      state.noiseSorting = true
+    })
     const work = deliveryWork(repo, account, now, 30)!
     work.apply(
       JSON.stringify({ changes: [{ ...add, sources: ['m1', 'm2'], status: 'out_for_delivery' }] })
     )
     expect(repo.deliveryMail(account, 0, 30)).toHaveLength(0)
     const id = repo.parcels(account)[0]!.id
+    expect(deliveryList(repo, account, now)).toHaveLength(1)
+    expect(deliveryList(repo, account, now + 86400000)).toEqual([])
     const token = markReceived(repo, account, id)!
     expect(deliveryList(repo, account, now)).toHaveLength(0)
     expect(repo.deliveryReceipts(account)).toHaveLength(1)
@@ -240,10 +245,19 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     expect(update(repo.parcels(account), [late], add).filter(openParcel)).toHaveLength(0)
     markReceived(repo, account, id, token)
     expect(repo.deliveryReceipts(account)).toEqual([])
-    expect(deliveryList(repo, account, now)[0]!.sources).toHaveLength(3)
+    expect(deliveryList(repo, account, now)[0]!.source.id).toBe('late')
+    expect(repo.parcels(account)[0]!.sources).toHaveLength(3)
     expect(() => markReceived(repo, account, id, token)).toThrow('changed')
     save([first, { ...out, labels: ['TRASH'] }, { ...late, labels: ['SPAM'] }])
-    expect(deliveryList(repo, account, now)[0]!.sources.map((s) => s.id)).toEqual(['first'])
+    expect(deliveryList(repo, account, now)[0]!.source.id).toBe('first')
+    const receipt = markReceived(repo, account, id)!
+    markReceived(repo, account, id, receipt)
+    const laterMail = mail('redelivery', 'Arriving today', now + 1000)
+    save([first, laterMail])
+    deliveryWork(repo, account, now, 30)!.apply(
+      JSON.stringify({ changes: [{ ...add, parcel: 'p1', status: 'out_for_delivery' }] })
+    )
+    expect(deliveryList(repo, account, now)[0]?.source.id).toBe('redelivery')
     markReceived(repo, account, id)
     const later = now + 16 * 86400000
     expect(deliveryWork(repo, account, later, 30)).toBeNull()
@@ -257,9 +271,40 @@ it('migrates a populated cache, batches messages rather than threads, respects r
     repo.saveParcels(account, arriving)
     repo.removeAccount(account)
     expect(repo.parcels(account)).toEqual([])
-    expect(repo.deliverySettings(account).enabled).toBe(false)
+    expect(repo.deliverySettings(account)).toEqual(noDeliveries)
   } finally {
     if (repo.open) repo.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('starts with the last 14 local days and advances the cutoff even for late downloads', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'volplane-delivery-lookback-'))
+  const repo = new MailRepository(join(dir, 'mail.sqlite3'))
+  const id = 'synthetic'
+  const cutoff = new Date(now)
+  cutoff.setDate(cutoff.getDate() - 14)
+  try {
+    repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
+    repo.editWorkflow(id, 0, (state) => {
+      state.noiseSorting = true
+    })
+    const messages = [
+      mail('old', 'Older than the cutoff', cutoff.getTime() - 1),
+      mail('edge', 'At the cutoff', cutoff.getTime())
+    ]
+    const save = () => repo.commit(id, [{ id: 'synthetic', messages }], [], repo.state(id))
+    save()
+    const work = deliveryWork(repo, id, now, 30)!
+    expect(JSON.parse(work.input.prompt).mail.map((m: { text: string }) => m.text)).toEqual([
+      'At the cutoff'
+    ])
+    work.apply('{"changes":[]}')
+    messages.push(mail('late', 'Earlier mail downloaded later', cutoff.getTime() + 1))
+    save()
+    expect(deliveryWork(repo, id, now + 2000, 30)).toBeNull()
+  } finally {
+    repo.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })
@@ -272,7 +317,9 @@ it('reads a preview once, revisits the body, and discards a response if its mail
     repo.commit(id, [{ id, messages: [message] }], [], repo.state(id))
   try {
     repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
-    repo.saveDeliverySettings(id, { ...noDeliveries, enabled: true })
+    repo.editWorkflow(id, 0, (state) => {
+      state.noiseSorting = true
+    })
     const preview = {
       ...first,
       labels: ['INBOX'],
@@ -286,7 +333,7 @@ it('reads a preview once, revisits the body, and discards a response if its mail
       previewOnly: true,
       text: preview.preview
     })
-    listed.apply(JSON.stringify({ changes: [add] }))
+    listed.apply(JSON.stringify({ changes: [{ ...add, due: localDay(now) }] }))
     expect(deliveryWork(repo, id, now, 30)).toBeNull()
     save({ ...first, labels: ['INBOX'] })
     const body = deliveryWork(repo, id, now, 30)!

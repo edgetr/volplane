@@ -3369,16 +3369,15 @@ export class MailRepository {
       rows.map((row) => row.id)
     )
   }
-  deliverySubjects(accountId: string, ids: string[]) {
+  deliverySources(accountId: string, ids: string[]) {
     const labels = this.sql.labels
     const rows = this.db
       .prepare(
-        `SELECT id,coalesce(subject,json_extract(data,'$.subject')) AS subject
-      FROM messages m WHERE account_id=? AND id IN (SELECT value FROM json_each(?))
+        `SELECT id FROM messages m WHERE account_id=? AND id IN (SELECT value FROM json_each(?))
       AND NOT (${junk(labels)} OR ${hasLabel(labels, 'SENT')} OR ${hasLabel(labels, 'DRAFT')})`
       )
-      .all(accountId, JSON.stringify(ids)) as { id: string; subject: string }[]
-    return new Map(rows.map((row) => [row.id, row.subject]))
+      .all(accountId, JSON.stringify(ids)) as { id: string }[]
+    return new Set(rows.map((row) => row.id))
   }
   saveDeliveryBatch(
     accountId: string,
@@ -3409,7 +3408,7 @@ export class MailRepository {
     const parcels = this.parcels(accountId)
     if (!parcels.length) return
     const ids = new Set(parcels.flatMap((p) => [...p.sources, ...p.possible].map((s) => s.id)))
-    const live = this.deliverySubjects(accountId, [...ids])
+    const live = this.deliverySources(accountId, [...ids])
     if (live.size === ids.size) return
     const kept = parcels
       .map((p) => ({

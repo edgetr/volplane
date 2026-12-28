@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { MailRepository } from '../../data/repository'
 import { expired, localDay, openParcel, type Delivery, type Parcel } from '../../shared/deliveries'
+import { sortsNewMail } from './topics'
 import { AppError } from '../errors'
 import {
   applyDeliveryAnswer,
@@ -20,45 +21,37 @@ function currentVerdict(target: Parcel, parcels: Parcel[]) {
     : undefined
 }
 
+// Cache commits remove ineligible sources. Only the latest surviving message
+// and the facts needed to display today's line cross the bridge.
 export function deliveryList(repo: MailRepository, accountId: string, now: number): Delivery[] {
-  if (!repo.deliverySettings(accountId).enabled) return []
   const active = repo.parcels(accountId).filter((p) => !expired(p, now))
-  const parcels = active.filter(openParcel)
-  const subjects = repo.deliverySubjects(
-    accountId,
-    parcels.flatMap((p) => p.sources.map((s) => s.id))
-  )
-  return parcels.flatMap((p) => {
-    const sources = p.sources
-      .filter((s) => subjects.has(s.id))
-      .map((s) => ({ ...s, subject: subjects.get(s.id)!.slice(0, 300) }))
-      .reverse()
-    return sources.length
-      ? [
-          {
-            accountId,
-            id: p.id,
-            name: p.name,
-            status: p.status,
-            due: p.due,
-            verdict: currentVerdict(p, active) ?? 'show',
-            sources
-          }
-        ]
-      : []
-  })
+  if (!active.length || !sortsNewMail(repo.workflow(accountId))) return []
+  const today = localDay(now)
+  return active
+    .filter((p) => openParcel(p) && p.due === today)
+    .map((parcel) => {
+      const { id, threadId } = parcel.sources.at(-1)!
+      return {
+        accountId,
+        id: parcel.id,
+        name: parcel.name,
+        source: { id, threadId },
+        outForDelivery: parcel.status === 'out_for_delivery',
+        verdict: currentVerdict(parcel, active) ?? 'show'
+      }
+    })
 }
 
 export function markReceived(repo: MailRepository, accountId: string, id: string, undo?: string) {
   const parcels = repo.parcels(accountId)
   const parcel = parcels.find((p) => p.id === id)
   if (
-    !repo.deliverySettings(accountId).enabled ||
+    !sortsNewMail(repo.workflow(accountId)) ||
     !parcel ||
     expired(parcel, Date.now()) ||
     (undo ? parcel.received !== undo : !openParcel(parcel))
   )
-    throw new AppError('busy', 'This parcel changed. Open On the way again.')
+    throw new AppError('busy', 'This delivery changed. Check your Inbox again.')
   parcel.received = undo ? undefined : randomUUID()
   repo.saveReceipt(
     accountId,
@@ -70,7 +63,7 @@ export function markReceived(repo: MailRepository, accountId: string, id: string
 }
 
 // The first pass may see a delivery as a separate parcel. A second opinion may change
-// only the line and its wording. No check has authority to close a parcel.
+// only the wording. No check has authority to close a parcel.
 function nextCheck(repo: MailRepository, accountId: string, parcels: Parcel[], now: number) {
   for (const target of parcels) {
     if (!openParcel(target) || target.due !== localDay(now)) continue
@@ -90,13 +83,12 @@ export function deliveryWork(
   // How many new messages to send. None leaves only second checks.
   limit: number
 ) {
-  const settings = repo.deliverySettings(accountId)
-  if (!settings.enabled) return null
+  if (!sortsNewMail(repo.workflow(accountId))) return null
   const original = repo.parcels(accountId)
   const parcels = original.filter((p) => !expired(p, now))
   const cutoff = new Date(now)
   cutoff.setDate(cutoff.getDate() - 14)
-  const since = Math.max(settings.since, cutoff.getTime())
+  const since = cutoff.getTime()
   const messages = limit ? repo.deliveryMail(accountId, since, limit) : []
   const update = messages.length
     ? deliveryRequest(messages, parcels, now, repo.deliveryReceipts(accountId))
@@ -129,7 +121,7 @@ export function deliveryWork(
       if (
         revision !== repo.revision() &&
         (JSON.stringify(repo.parcels(accountId)) !== JSON.stringify(original) ||
-          repo.deliverySubjects(
+          repo.deliverySources(
             accountId,
             messages.map((m) => m.id)
           ).size !== messages.length)

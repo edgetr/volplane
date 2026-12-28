@@ -8,7 +8,7 @@ import { AccountsSettings } from './AccountQuickSettings'
 import { AiProviderSettings } from './AiProvider'
 import { WritingPreferences, type Ai } from './Ai'
 import { WorkflowSettings } from './WorkflowSettings'
-import { AutomationSettings, DeliverySetting, SortInboxSetting } from './AutomationSettings'
+import { AutomationSettings, SortInboxSetting } from './AutomationSettings'
 import { NoiseLearning } from './NoiseLearning'
 import { AutoDraftSettings, FileAccessSettings, PeopleMemorySettings } from './AiAssist'
 import { CodingAgentsSettings } from './Agents'
@@ -452,9 +452,6 @@ export function SettingsContent({
                 email={status.account.email}
                 onChange={() => void reloadWorkflow()}
               />
-            )}
-            {accountId && status.account && (
-              <DeliverySetting key={`deliveries:${accountId}`} ai={ai} accountId={accountId} email={status.account.email} />
             )}
             {accountId && <AutoDraftSettings key={`drafts:${accountId}`} ai={ai} accountId={accountId} part="switch" />}
           </>

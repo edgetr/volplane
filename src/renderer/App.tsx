@@ -62,7 +62,8 @@ import { Outbox } from './Delivery'
 import { parseDraftAddresses, type DraftFields, type DraftView } from '../shared/drafts'
 import { AiProviderSettings, useAi } from './AiProvider'
 import { useTour } from './tour'
-import { DeliveryLine, OnTheWay, useDeliveries } from './Deliveries'
+import type { Delivery } from '../shared/deliveries'
+import { DeliveryLine, useDeliveries } from './Deliveries'
 import { CleanStartDialog, CleanToast } from './CleanStart'
 import { AiSetupCard } from './AiSetupCard'
 import {
@@ -877,17 +878,28 @@ export function App() {
   const [askRequest, setAskRequest] = useState<{ key: number; accountId: string; chat: string; question?: string } | null>(null)
   const [askFocus, setAskFocus] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
-  const [splitUndo, setSplitUndo] = useState<{
+  const [receiving, setReceiving] = useState<string | null>(null)
+  const localUndoButton = useRef<HTMLButtonElement>(null)
+  const [localUndo, setLocalUndo] = useState<{
+    accountId: string
+    id: string
+    name: string
+    undo: string
+    keyboard: boolean
+  } | {
     accountId: string
     threadId: string
     classification: Request<'correctSplit'>['classification']
     expectedCorrectionRevision: number
   } | null>(null)
+  useLayoutEffect(() => {
+    if (localUndo && 'undo' in localUndo && localUndo.keyboard) localUndoButton.current?.focus()
+  }, [localUndo])
   useEffect(() => {
-    if (!splitUndo) return
-    const timer = setTimeout(() => setSplitUndo(null), 10000)
+    if (!localUndo) return
+    const timer = setTimeout(() => setLocalUndo(null), 10000)
     return () => clearTimeout(timer)
-  }, [splitUndo])
+  }, [localUndo])
   const [insert, setInsert] = useState<{ id: number; text: string } | null>(null)
   const chat = useAi()
   // Conversations with a reply Volplane AI drafted, waiting on its card.
@@ -994,7 +1006,9 @@ export function App() {
   const readIntentVersion = useRef(0)
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
   const status = snapshot.status
-  useEffect(() => setSplitUndo(null), [status.account?.id])
+  useEffect(() => {
+    setLocalUndo((value) => value && 'undo' in value && allInboxesRef.current ? value : null)
+  }, [status.account?.id])
   accountRef.current = status.account?.id ?? null
   const connected = status.connection === 'connected'
   // Asked while the sign-in screen shows, before any mail is stored.
@@ -1033,37 +1047,35 @@ export function App() {
     id && listAll ? (allAccounts.get(id) ?? null) : (status.account?.id ?? null)
   // The conversations waiting on the user's reply, for the line over the Inbox (or All inboxes),
   // read again shortly after the lists change.
-  const [waiting, setWaiting] = useState<Result<'waiting'> | null>(null)
-  // Whether main has answered once since the window opened: the list's first paint waits for it
-  // (`listLayoutKnown`), so the line never lands over rows already drawn.
-  const [waitingAnswered, setWaitingAnswered] = useState(false)
+  // Only debounce refreshes within the same Inbox. An account switch needs
+  // both answers before drawing the rows, even when the previous Inbox had a line.
+  const lineScope = status.account && !popupId ? (listAll ? 'all' : 'account:' + status.account.id) : null
+  const [waitingResult, setWaitingResult] = useState<{ scope: string; value: Result<'waiting'> | null }>()
+  const waitingAnswered = !lineScope || waitingResult?.scope === lineScope
+  const waiting = waitingResult?.scope === lineScope ? waitingResult.value : null
   const accountsRevision = accounts?.accounts.map((item) => item.revision ?? 0).join(',')
   const deliveries = useDeliveries(
-    chat.status,
-    popupId ? undefined : status.account?.id,
+    chat.status?.delivery?.version,
+    lineScope,
     listAll,
     listAll ? (accountsRevision ?? '') : String(status.revision)
   )
   useEffect(() => {
-    if (!status.account || popupId) {
-      setWaiting(null)
-      return
-    }
+    if (!lineScope) return
     let active = true
     const timer = setTimeout(() => {
       void Promise.resolve()
         .then(() => window.volplane.waiting(listAll ? { all: true } : {}))
         .then(
-          (value) => active && setWaiting(value),
-          () => active && setWaiting(null)
+          (value) => active && setWaitingResult({ scope: lineScope, value }),
+          () => active && setWaitingResult({ scope: lineScope, value: null })
         )
-        .finally(() => active && setWaitingAnswered(true))
     }, waitingAnswered ? 250 : 0)
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [status.account?.id, status.revision, listAll, snapshot.rows, allRows, accountsRevision])
+  }, [lineScope, status.revision, listAll, snapshot.rows, allRows, accountsRevision])
   // The message whose sender popover is open, and the senders the user unsubscribed from in the
   // account on screen (lowercased).
   const [senderFor, setSenderFor] = useState<string | null>(null)
@@ -1149,7 +1161,6 @@ export function App() {
     labelPicker ||
     showOutbox ||
     showScheduled ||
-    deliveries.open ||
     !!remindTarget ||
     !!draftList
   // A list dialog opens on its first item. One with no item yet starts on its first control
@@ -1604,7 +1615,7 @@ export function App() {
         ...(source ? { source } : {})
       })
       if (accountIsCurrent(accountId, generation)) {
-        setSplitUndo({ accountId, threadId: thread.id, classification: previous,
+        setLocalUndo({ accountId, threadId: thread.id, classification: previous,
           expectedCorrectionRevision: saved.correctionRevisions[thread.id]! })
         await reloadWorkflow()
       }
@@ -1612,15 +1623,32 @@ export function App() {
       if (accountIsCurrent(accountId, generation)) setError(errorMessage(error))
     }
   }
-  const undoSplit = async () => {
-    const input = splitUndo, generation = accountGeneration.current
-    if (!input) return
-    setSplitUndo(null)
+  const receiveDelivery = async ({ id, name, accountId }: Delivery, keyboard: boolean) => {
+    setReceiving(id)
     try {
+      const undo = await window.volplane.aiReceived({ id, accountId })
+      if (!undo || (accountRef.current !== accountId && !allInboxesRef.current)) return
+      setLocalUndo({ id, accountId, name, undo, keyboard })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setReceiving(null)
+    }
+  }
+  const undoLocal = async () => {
+    const input = localUndo, generation = accountGeneration.current
+    if (!input) return
+    setLocalUndo(null)
+    try {
+      if ('undo' in input) {
+        const { id, accountId, undo } = input
+        await window.volplane.aiReceived({ id, accountId, undo })
+        return
+      }
       await window.volplane.correctSplit({ ...input, undo: true })
       if (accountIsCurrent(input.accountId, generation)) await reloadWorkflow()
     } catch (error) {
-      if (accountIsCurrent(input.accountId, generation)) setError(errorMessage(error))
+      if ('undo' in input || accountIsCurrent(input.accountId, generation)) setError(errorMessage(error))
     }
   }
   // Move to Split: the conversation's place among the custom splits, chosen by the user.
@@ -2707,9 +2735,9 @@ export function App() {
   const toList = () => focusRow(selectedRef.current ?? rows[0]?.id ?? null)
   // Search, a composer, the palette or Ask AI taking over ends any read on its way.
   useEffect(() => {
-    if (palette || deliveries.open || searchOpen || activeDraft || askOpen) stopReading()
+    if (palette || searchOpen || activeDraft || askOpen) stopReading()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, deliveries.open, searchOpen, !!activeDraft, askOpen])
+  }, [palette, searchOpen, !!activeDraft, askOpen])
   // A window narrowed past side by side keeps the list on screen unless focus was in the reader.
   const wasWide = useRef(wide)
   useEffect(() => {
@@ -3431,7 +3459,7 @@ export function App() {
     threadIds = targets,
     automatic: Automatic = false
   ) => {
-    if (!automatic) setSplitUndo(null)
+    if (!automatic) setLocalUndo(null)
     const account = status.account
     // A retry is the failed action's own, in its own account.
     const retry = automatic ? null : retryTarget
@@ -3826,13 +3854,18 @@ export function App() {
   useLayoutEffect(() => {
     if (settingsLoaded && settings.aiCard === 'show' && settings.welcome === 'done' && aiMissing && !popupId) setAiCard(true)
   }, [settingsLoaded, settings.aiCard, settings.welcome, aiMissing])
-  // The list's first paint waits for what decides the room over its rows (the AI card, the waiting
-  // line), at most `LAYOUT_WAIT_MS`, so the rows aren't drawn and then pushed down.
+  // The list waits at most LAYOUT_WAIT_MS for the lines, logos and setup card.
+  const [layoutTimeout, setLayoutTimeout] = useState<string | null>()
+  const linesKnown = waitingAnswered && deliveries !== undefined
   useEffect(() => {
-    if (!loaded || listLaidOut) return
-    const timer = setTimeout(() => setListLaidOut(true), LAYOUT_WAIT_MS)
+    if (!loaded || (listLaidOut && linesKnown)) return
+    setLayoutTimeout(undefined)
+    const timer = setTimeout(() => {
+      setLayoutTimeout(lineScope)
+      setListLaidOut(true)
+    }, LAYOUT_WAIT_MS)
     return () => clearTimeout(timer)
-  }, [loaded, listLaidOut])
+  }, [loaded, listLaidOut, lineScope, linesKnown])
   // Beside the reader a sender with no logo takes no slot, so its row waits for the answer too.
   const firstLogosKnown =
     !sideBySide ||
@@ -3841,12 +3874,7 @@ export function App() {
       return !accountId || item.kind !== 'row' || rowLogo.answered(rowLogoItem(accountId, item.row))
     })
   const listLayoutKnown =
-    listLaidOut ||
-    (settingsLoaded &&
-      !!ai.status &&
-      (!deliveries.enabled || !!deliveries.rows) &&
-      (waitingAnswered || !status.account || !!popupId) &&
-      firstLogosKnown)
+    listLaidOut || (linesKnown && settingsLoaded && !!ai.status && firstLogosKnown)
   useLayoutEffect(() => {
     if (loaded && listLayoutKnown && !listLaidOut) setListLaidOut(true)
   }, [loaded, listLayoutKnown, listLaidOut])
@@ -4027,7 +4055,6 @@ export function App() {
       setDraftList(null)
       setShowOutbox(false)
       setShowScheduled(false)
-      deliveries.setOpen(false)
       setRemindTarget(null)
       if (!follow) setNav(false)
       if (!keepSettings) setSettingsOpen(false)
@@ -4164,17 +4191,17 @@ export function App() {
       throw cause
     }
   }
+  const routeAccount = (value: { accountId: string; id: string; messageId?: string }, draft: boolean) => {
+    setAccountNavigation({ ...value, draft })
+    void switchAccount(value.accountId).catch((cause) => {
+      setAccountNavigation(null)
+      setError(errorMessage(cause))
+    })
+  }
   useEffect(() => {
     if (popupId) return
-    const route = (value: { accountId: string; id: string }, draft: boolean) => {
-      setAccountNavigation({ ...value, draft })
-      void switchAccount(value.accountId).catch((cause) => {
-        setAccountNavigation(null)
-        setError(errorMessage(cause))
-      })
-    }
-    const stopThread = window.volplane.onOpenAccountThread?.((value) => route(value, false))
-    const stopDraft = window.volplane.onOpenAccountDraft?.((value) => route(value, true))
+    const stopThread = window.volplane.onOpenAccountThread?.((value) => routeAccount(value, false))
+    const stopDraft = window.volplane.onOpenAccountDraft?.((value) => routeAccount(value, true))
     const stopChat = window.volplane.onOpenAiChat?.((value) => {
       const open = () => {
         setAskRequest({ key: Date.now(), accountId: value.accountId, chat: value.id })
@@ -4268,7 +4295,6 @@ export function App() {
       setLabelPicker(false)
       setShowOutbox(false)
       setShowScheduled(false)
-      deliveries.setOpen(false)
       setRemindTarget(null)
       setDraftList(null)
       setNav(false)
@@ -4369,7 +4395,7 @@ export function App() {
       hasTabs: !!status.account && !activeDraft && splitStrip,
       canCancelAction: latestAction?.state === 'queued' && !pending,
       canUndoDraft: !!discarding.pending && !activeDraft,
-      canUndoSplit: !!splitUndo && !activeDraft,
+      canUndoLocal: !!localUndo && !activeDraft,
       // An action or an Undo on its way: Z queues behind it rather than waiting for it to end.
       actionPending: !!pendingAction,
       // A step back in the journal, or an action still on its way (its Undo queues behind it).
@@ -4381,7 +4407,6 @@ export function App() {
       canCreateLabel: labelPicker && !!newLabel.trim() && pickerCanModify,
       actionCanModify: actionAccount.canModify && !activeDraft,
       actionConnected: actionAccount.connected,
-      hasDeliveries: deliveries.enabled,
       hasWaiting: (waiting?.total ?? 0) > 0 || filter === 'WAITING',
       hasFailed:
         !!latestAction &&
@@ -4458,7 +4483,6 @@ export function App() {
       drafts: opened(() => void showDrafts()),
       outbox: opened(() => setShowOutbox((value) => !value)),
       scheduled: opened(() => setShowScheduled(true)),
-      onTheWay: opened(() => deliveries.setOpen(true)),
       remind: opened(() => setRemindTarget(reading ? thread!.id : (targets[0] ?? null))),
       reply: () => startReply('reply'),
       replyAll: () => startReply('replyAll'),
@@ -4542,7 +4566,7 @@ export function App() {
       undo: () => {
         // A draft discarded just now comes back before any mail action is undone.
         if (discarding.pending) return discarding.undo()
-        if (splitUndo) return void undoSplit()
+        if (localUndo) return void undoLocal()
         readIntentVersion.current++
         // In All inboxes the action is undone in its own account; its conversation comes back at
         // the cursor, which brings that account on screen.
@@ -4828,7 +4852,6 @@ export function App() {
       commands.filter((entry) => {
         const account = /^account([1-9])$/.exec(entry.id)
         if (account) return accountTitles.length > 1 && Number(account[1]) <= accountTitles.length
-        if (entry.id === 'onTheWay') return deliveries.enabled
         return entry.id !== 'allInboxes' || accountTitles.length > 1
       })
   const menuProjection = currentCommands
@@ -4966,6 +4989,7 @@ export function App() {
       (connected && status.sync !== 'syncing' && status.sync !== 'error' && status.sync !== 'offline' && !!status.lastSync))
   // The line over the Inbox (or All inboxes) naming who waits on a reply: the newest two people and
   // how many more.
+  const receivedId = localUndo && 'undo' in localUndo ? localUndo.id : null
   const waitingShown = listLayoutKnown && inboxActive && filter === 'all' && (waiting?.total ?? 0) > 0
   const waitingPeople = [...new Set((waiting?.rows ?? []).map((row) => displaySender(row.from)))]
   const waitingNames = `${waitingPeople.slice(0, 2).join(', ')}${waitingPeople.length > 2 ? ` +${waitingPeople.length - 2}` : ''}`
@@ -5643,8 +5667,13 @@ export function App() {
           </div>
         )}
         <div className="panes">
+          {/* Keep the rows mounted for measurement and keyboard focus on a view change.
+              Reveal the Inbox once both lines above it have their own answers. */}
           {listShown && (
-            <div className="list-pane">
+            <div
+              className="list-pane"
+              aria-busy={inboxActive && filter === 'all' && !linesKnown && layoutTimeout !== lineScope}
+            >
               {aiCard && listLayoutKnown && inboxActive && !listAll && status.account && (
                 <AiSetupCard
                   key={status.account.id}
@@ -5669,9 +5698,20 @@ export function App() {
                   <span className="waiting-names">{waitingNames}</span>
                 </button>
               )}
-              {listLayoutKnown && inboxActive && filter === 'all' && deliveries.due.length > 0 && (
-                <DeliveryLine due={deliveries.due} onOpen={command('onTheWay').execute} />
-              )}
+              {listLayoutKnown && inboxActive && filter === 'all' && deliveries?.map((parcel) => (
+                parcel.id !== receiving && parcel.id !== receivedId && (
+                  <DeliveryLine
+                    key={parcel.id}
+                    parcel={parcel}
+                    onReceive={(keyboard) => void receiveDelivery(parcel, keyboard)}
+                    onOpen={() => {
+                      const { accountId, source } = parcel
+                      if (accountId === status.account?.id) void open(source.threadId, source.id)
+                      else routeAccount({ accountId, id: source.threadId, messageId: source.id }, false)
+                    }}
+                  />
+                )
+              ))}
               {/* Results announced to a screen reader; on screen the list itself says it. */}
               {searchActive && !!searchResult?.rows.length && (
                 <p className="visually-hidden" role="status">
@@ -6108,10 +6148,12 @@ export function App() {
         </div>
       )}
       <div className="toasts">
-        {splitUndo && (
+        {localUndo && (
           <div className="toast" role="status">
-            <span className="toast-text">Conversation sorted</span>
-            <button className="text-button" onClick={() => void undoSplit()}>
+            <span className="toast-text">
+              {'undo' in localUndo ? <>Received <bdi>{localUndo.name}</bdi></> : 'Conversation sorted'}
+            </span>
+            <button ref={localUndoButton} className="text-button" onClick={() => void undoLocal()}>
               Undo <Kbd binding={command('undo').binding} />
             </button>
           </div>
@@ -6239,40 +6281,6 @@ export function App() {
           </div>
         )}
       </div>
-      <Dialog.Root open={deliveries.open} onOpenChange={deliveries.setOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content
-            className="dialog list-dialog"
-            aria-describedby={undefined}
-            onOpenAutoFocus={openOnList}
-            onKeyDown={listKeys}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              restoreDialogFocus()
-            }}
-          >
-            <DialogHeading title="On the way" />
-            <OnTheWay
-              rows={deliveries.rows}
-              error={deliveries.error}
-              accountName={(id) => listAll ? accounts?.accounts.find((a) => a.account.id === id)?.account.email : undefined}
-              onOpen={(accountId, source) => {
-                deliveries.setOpen(false)
-                if (accountId === status.account?.id) {
-                  void open(source.threadId, source.id)
-                  return
-                }
-                setAccountNavigation({ accountId, id: source.threadId, messageId: source.id, draft: false })
-                void switchAccount(accountId).catch((cause) => {
-                  setAccountNavigation(null)
-                  setError(errorMessage(cause))
-                })
-              }}
-            />
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
       <Dialog.Root open={showOutbox} onOpenChange={setShowOutbox}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />

@@ -68,6 +68,12 @@ it('validates the answer against what was sent and the limits read right before 
   // conversation named twice keeps its first place, so Trips gets only the fifth.
   expect(result.splits).toEqual([])
   expect(result.assignments).toEqual({ a: 'work', b: null, c: null, d: 'work', e: null })
+  const deliveries = topicOutcome(
+    '{"create":[{"name":"Deliveries","conversations":["n1","n2","n3"]}]}',
+    state, splits, fresh, unsorted
+  )
+  expect(deliveries.splits).toEqual([])
+  expect(deliveries.assignments).toMatchObject({ a: null, b: null, c: null })
   const full = {
     ...state,
     splits: [...state.splits, ...Array.from({ length: TOPIC_SPLITS }, (_, index) => custom(`t${index}`, { topic: true }))]
