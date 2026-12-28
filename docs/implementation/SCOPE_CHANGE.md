@@ -349,3 +349,7 @@ The owner enrolled in the paid Apple Developer Program. Official macOS releases 
 ## 2026-12-20 — Personal Google setup
 
 The owner asked for an optional, guided way to use a personal Google Desktop client in the regular download, without compiling Volplane. This supersedes the earlier decision to remove client import. Keep the built-in sign-in, source builds and the existing update boundaries. Each mailbox can use its own client.
+
+## 2026-12-28 — Delivery tracking from mail
+
+The owner approved a per-account AI switch, off by default, for tracking physical parcels from received mail. A shop's delivery confirmation can contradict an older estimate from a carrier. Compare the two before showing today's line, and keep uncertain arrivals visible in On the way. The model interprets mail across languages and senders. Volplane limits updates to the local parcel list and opens the original messages. This adds no hosted tracking, carrier requests, notifications or authority to change mail.

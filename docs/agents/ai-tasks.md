@@ -44,6 +44,14 @@ Noise has a separate account switch and runs without Auto organize. When only No
 
 Noise context uses only explicit saved corrections from the same account, never automatically classified members. `noiseExamples` balances up to 12 snapshots within 10,000 serialized characters; quoted mail remains untrusted data and labels are explicit user choices. Source disclosure and the request hash include those immutable snapshots, even if the live conversation later changes. Feedback changes increment the workflow epoch and abort pending inference. No extra learning request, model-written memory or provider route exists.
 
+## Delivery tracking
+
+`deliveriesDue` runs on enable and after sync. Each account gets up to three batches of 30 messages and three second checks per pass. Use the account's current authorization, profile and model, the sorting retry delays and OpenRouter cost readback. Abort and discard the result on switch, key, profile or model changes, removal, a receipt or shutdown. Check that the source mail still exists before sending and saving. Never log prompts or answers.
+
+`deliveryRequest` and `applyDeliveryAnswer` in `src/main/ai/deliveries.ts` work on plain messages and parcels. Send only bounded excerpts (a preview marked as such until a body is cached), the local day, sender, subject and parcel facts. Mail and previous answers are untrusted. Only the model decides whether a message describes an incoming physical parcel and which parcel it matches. Time alone never links mail. Keep separate orders distinct and preserve item wording. An entire answer must pass the strict schema, request-local keys, lengths, source and calendar checks before it can change the list. Out for delivery uses the message's local day. A failed attempt clears the date unless the mail gives a later one.
+
+Before showing a parcel due today, `deliveryCheck` compares it with possible evidence named by the first pass and separate deliveries that could be the same parcel. Skip absent or unchanged evidence. `applyDeliveryCheck` remembers the evidence digest and verdict. A failed check leaves the parcel visible. Unsure changes the wording. Arrived hides only the line and keeps Probably arrived in On the way. Only a clear delivery or cancellation, the user's receipt, losing every source or expiry removes an open parcel. Never construct a link or contact a shop or carrier.
+
 ## Next steps
 
 `NEXT` in `tasks.ts` asks Ask AI to end a reply with a `<next>` block of up to three follow-ups. `splitNext` (`src/shared/ai.ts`) removes the block from the completed answer, keeps steps under 80 characters, and drops any with an address, a link, angle brackets or hidden characters. The steps are stored on the turn (`next`). The panel offers them under the newest answer only while nothing is being asked, and a click asks the step like a typed question. A streaming answer hides the block as it arrives. A finished coding card offers its own steps the same way.

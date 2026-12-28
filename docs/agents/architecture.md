@@ -23,7 +23,7 @@ Main-process owners, all behind `src/data/repository.ts`:
 | Owner | Responsibility |
 | --- | --- |
 | `src/main/mail/` | sync, the background download of list details and prefetching of bodies, the Gmail quota, drafts, sends, operations, workflow, schedules ([detail](../../src/main/mail/AGENTS.md)) |
-| `src/main/ai/` | keys, providers, streaming, tasks, writing memory, files, drafting ([detail](../../src/main/ai/AGENTS.md)) |
+| `src/main/ai/` | keys, providers, streaming, tasks, writing memory, files, drafting, [delivery tracking](ai-tasks.md#delivery-tracking) ([detail](../../src/main/ai/AGENTS.md)) |
 | `src/main/agents/` | the user's own Claude Code and Codex CLIs: detection through the login shell's PATH (on Windows the app's PATH, `~\.local\bin` and `%APPDATA%\npm`), projects read from their records, and tasks run headless in a project folder, or with no project in a folder of their own (`workspace.ts`: `agent-tasks/<id>` under user data, which also holds the mail's attachments a task in a project takes along, removed a day after the task), one per folder, only from an approved card ([detail](ai-writing-and-agents.md#coding-agents)) |
 | `src/main/auth/loopback.ts` | the hardened 127.0.0.1 OAuth callback |
 | `src/main/auth/google-client.ts` | the default Google Desktop client. `import-google-client.ts` validates personal downloads. Only main holds staged client credentials |
@@ -67,7 +67,7 @@ site/            volplane.me, the static marketing site (Vercel project `volplan
 
 **Data ownership:**
 - Gmail owns server messages, thread membership, labels and confirmed delivery state.
-- SQLite owns the local cache, search index, drafts before upload, preferences, splits, reminders, the operation journal, measured body layouts, and Volplane AI's chats and summaries.
+- SQLite owns the local cache, search index, drafts before upload, preferences, splits, parcel records and receipts, reminders, the operation journal, measured body layouts, and Volplane AI's chats and summaries.
 - React owns temporary interaction state.
 - AI output is a suggestion or draft, never a mailbox fact.
 
