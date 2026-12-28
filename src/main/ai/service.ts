@@ -1,3 +1,6 @@
+import { deliveryList, deliveryWork, markReceived } from './delivery-tracking'
+import { DELIVERY_OUTPUT } from './deliveries'
+import { localDay, noDeliveries } from '../../shared/deliveries'
 import { budget, clipped, fileTokens, promptTokens, tokens, turnTokens } from './budget'
 import { COMPACT_INSTRUCTIONS, compactInput, fingerprint, fitsCheckpoint, historyBlocks, planHistory, searchHistory } from './memory'
 import { settleNamed } from '../shutdown'
@@ -310,10 +313,11 @@ export class AiService {
       : value
   }
   // A change to a key profile (its keys, provider, model or effort), or an account moving between
-  // profiles, fences what the accounts using it authorized and ends their sorting and drafting.
+  // profiles, fences what the accounts using it authorized and ends their background AI tasks.
   private configurationChanged(profile: string, accounts = this.accounts().filter((account) => this.profile(account.id) === profile).map((account) => account.id)) {
     this.accountPolicy.configurationChanged(accounts)
     this.endStudioFor(accounts)
+    for (const id of accounts) this.deliveryRuns.get(id)?.controller.abort()
     if (this.topicRun && accounts.includes(this.topicRun.accountId)) this.topicRun.controller.abort()
     if (this.draftRun && accounts.includes(this.draftRun.accountId)) this.draftRun.controller.abort()
   }
@@ -624,6 +628,180 @@ export class AiService {
       if (this.draftRun?.controller === controller) this.draftRun = null
       this.draftVersion++
       if (!this.stopped) this.emit()
+    }
+  }
+  private deliveryRuns = new Map<string, { controller: AbortController; checking: string[] }>()
+  private deliveryVersion = 0
+  private deliveryIdle = new Map<string, string>()
+  private deliveryStatus(accountId?: string): AiStatus['delivery'] {
+    if (!accountId || !this.repo.deliverySettings) return
+    const accounts = this.accounts()
+      .filter((a) => this.repo.deliverySettings(a.id).enabled)
+      .map((a) => a.id)
+    if (!accounts.length) return
+    const settings = this.repo.deliverySettings(accountId)
+    return {
+      accounts,
+      version: this.deliveryVersion,
+      running: this.deliveryRuns.has(accountId),
+      checking: [...this.deliveryRuns.values()].flatMap((run) => run.checking),
+      cost: settings.cost,
+      failed: settings.failures > 0
+    }
+  }
+  deliveries(accountId: string, all: boolean) {
+    this.connected(accountId)
+    const now = Date.now()
+    return (all ? this.accounts().map((a) => a.id) : [accountId]).flatMap((id) =>
+      deliveryList(this.repo, id, now)
+    )
+  }
+  received({ accountId, id, undo }: Request<'aiReceived'>) {
+    this.connected(accountId)
+    const receipt = markReceived(this.repo, accountId, id, undo)
+    this.deliveryRuns.get(accountId)?.controller.abort()
+    this.deliveryVersion++
+    this.deliveryIdle.delete(accountId)
+    this.emit()
+    return receipt
+  }
+  trackDeliveries(accountId: string, enabled: boolean) {
+    this.connected(accountId)
+    const profile = this.profile(accountId)
+    if (enabled && (this.connection(profile) !== 'connected' || this.busyKeys(profile, accountId)))
+      throw new AppError('unauthorized', 'Set up AI before turning on delivery tracking.')
+    if (enabled !== this.repo.deliverySettings(accountId).enabled) {
+      const start = new Date()
+      start.setDate(start.getDate() - 14)
+      this.repo.saveDeliverySettings(accountId, { ...noDeliveries, enabled, since: start.getTime() })
+      this.deliveryRuns.get(accountId)?.controller.abort()
+      this.deliveryIdle.delete(accountId)
+      this.deliveryVersion++
+      this.emit()
+      if (enabled) queueMicrotask(() => this.deliveriesDue(accountId))
+    }
+    return this.status(accountId)
+  }
+
+  // A successful sync or the user enabling this account starts a bounded pass. A day
+  // change can require a second opinion even when the cache hasn't changed.
+  deliveriesDue(accountId: string) {
+    if (this.stopped || this.deliveryRuns.get(accountId)?.controller.signal.aborted === false) return
+    void this.track(this.updateDeliveries(accountId)).catch(() => {})
+  }
+  private async updateDeliveries(accountId: string) {
+    const settings = this.repo.deliverySettings(accountId)
+    if (!settings.enabled || settings.nextAt > Date.now()) return
+    const stamp = () => `${this.repo.revision()}:${localDay(Date.now())}`
+    if (this.deliveryIdle.get(accountId) === stamp()) return
+    const profile = this.profile(accountId)
+    const provider = this.provider(profile)
+    const status = this.status(accountId)
+    const model = status.selectedModel
+    const record = provider && this.store.key(provider, profile)
+    if (
+      !provider ||
+      !record ||
+      !model ||
+      status.connection !== 'connected' ||
+      status.modelState !== 'ready' ||
+      this.busyKeys(profile, accountId) ||
+      !this.repo.account(accountId)
+    )
+      return
+    const controller = new AbortController()
+    const signal = controller.signal
+    const run = { controller, checking: [] as string[] }
+    const authorization = this.accountPolicy.authorization(provider, [accountId])
+    const authorized = () => {
+      const key = this.store.key(provider, profile)
+      return (
+        !signal.aborted &&
+        !this.stopped &&
+        !this.busyKeys(profile, accountId) &&
+        this.profile(accountId) === profile &&
+        this.provider(profile) === provider &&
+        key?.verifiedAt === record.verifiedAt &&
+        key.selectedModel === model &&
+        aiAuthorizationValid(this.repo, authorization) &&
+        this.repo.deliverySettings(accountId).enabled
+      )
+    }
+    let batches = 0,
+      checks = 0,
+      failures = settings.failures
+    try {
+      while (authorized() && checks < 3) {
+        const before = stamp()
+        const work = deliveryWork(this.repo, accountId, Date.now(), batches < 3)
+        if (!work) {
+          if (batches < 3) this.deliveryIdle.set(accountId, before)
+          return
+        }
+        this.deliveryRuns.set(accountId, run)
+        run.checking = work.pending
+        this.emit()
+        const adapter = adapters[provider]
+        let output = ''
+        let cost: number | null = null
+        try {
+          const secret = await this.secret(provider, profile, record, signal)
+          if (!authorized()) return
+          work.current()
+          const result = await adapter.stream(
+            secret,
+            model,
+            this.loaded(profile).models,
+            this.effort(profile, provider, model),
+            work.input.instructions,
+            [{ role: 'user', content: work.input.prompt }],
+            signal,
+            {
+              text: (delta) => {
+                if (output.length + delta.length > DELIVERY_OUTPUT)
+                  throw new AppError('invalid', 'Delivery tracking returned too much.')
+                output += delta
+              },
+              reasoning: () => {}
+            },
+            this.request
+          )
+          if (!authorized()) return
+          if (result.state !== 'completed' || result.calls?.length)
+            throw new AppError('provider', 'Delivery tracking did not finish.')
+          if (adapter.cost && result.responseId)
+            cost = await adapter.cost(record.key, result.responseId, this.request, signal).catch(() => null)
+          if (!authorized()) return
+          work.current()
+          work.apply(output)
+        } catch (error) {
+          if (!authorized() || (error instanceof AppError && error.code === 'cancelled')) return
+          work.current()
+          // No second attempt for unchanged evidence, even on failure. Leave the parcel visible.
+          if (work.checking) work.apply(null)
+          failures++
+          this.repo.saveDeliverySettings(accountId, {
+            ...settings,
+            failures,
+            cost,
+            nextAt: Date.now() + Math.min(TOPIC_RETRY * 2 ** (failures - 1), TOPIC_RETRY_MAX)
+          })
+          if (error instanceof AiProviderError && error.detail.recovery === 'setup')
+            this.recordError(error, profile)
+          return
+        }
+        failures = 0
+        this.repo.saveDeliverySettings(accountId, { ...settings, nextAt: 0, failures, cost })
+        this.deliveryVersion++
+        if (work.checking) checks++
+        else batches++
+      }
+    } finally {
+      if (this.deliveryRuns.get(accountId) === run) {
+        this.deliveryRuns.delete(accountId)
+        this.deliveryVersion++
+        this.emit()
+      }
     }
   }
   // Mode, explicit feedback and account consent changes end the account's sort at once.
@@ -1223,6 +1401,7 @@ export class AiService {
       request: this.current && (this.current.accountId ?? this.current.source?.accountId) === accountId ? this.current : null,
       organization: this.organization(accountId),
       topics: this.topicStatus(accountId),
+      delivery: this.deliveryStatus(accountId),
       ...(accountId ? { autoDrafts: this.readyDrafts(accountId) } : {}),
       ...(accountId && this.draftRun?.accountId === accountId ? { drafting: true } : {}),
       style: accountId && this.styleRun?.run.accountId === accountId ? this.styleRun.run : null,
@@ -1240,6 +1419,7 @@ export class AiService {
     this.configurationChanged(this.profile(accountId), [accountId])
     this.endCurrentFor([accountId])
     this.topicsChanged(accountId)
+    this.deliveryIdle.delete(accountId)
   }
   // The account's own AI keys leave this Mac. Its ID stays in `removed-accounts` (repository) until
   // they are gone, and a start finishes it should this fail.
@@ -1430,11 +1610,16 @@ export class AiService {
     }
   }
   // An account left with no key (its last key removed, or moved to keys of its own or back to shared
-  // ones that have none) gets Sort my inbox and Draft replies turned off: their switches show off
-  // without a key, so a key added later starts neither until the user turns it on. The key change
+  // ones that have none) gets sorting, tracking and drafting turned off. Adding a key later
+  // cannot restart them without the user turning them back on. The key change
   // itself is done by then, so a failed write here (a full disk) doesn't undo or fail it.
   private keyedFeaturesOff(accountId: string) {
     try {
+      if (this.repo.deliverySettings?.(accountId).enabled) {
+        this.repo.saveDeliverySettings(accountId,noDeliveries)
+        this.deliveryIdle.delete(accountId)
+        this.deliveryVersion++
+      }
       const state = this.repo.workflow(accountId)
       if (state.autoOrganize || state.topicOrganize || state.noiseSorting)
         this.repo.editWorkflow(accountId, state.revision, (next) => {
@@ -3824,6 +4009,7 @@ export class AiService {
     return null
   }
   async stop() {
+    for (const run of this.deliveryRuns.values()) run.controller.abort()
     this.stopped = true
     this.generation++
     this.cancelCurrent()

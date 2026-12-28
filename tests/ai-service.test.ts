@@ -1929,3 +1929,129 @@ it('a preview sends only the conversation\'s messages it may: no drafts, Trash o
   expect(body).toContain('Be brief.')
   await service.stop()
 })
+
+// Synthetic messages and a held stream, with no real key or network.
+it.each(['switch', 'model', 'provider', 'key'])(
+  'changing the %s aborts delivery tracking and a late completion cannot save',
+  async (change) => {
+    const gate = heldTopicResponse('{"changes":[]}')
+    let signal: AbortSignal | null | undefined
+    const request: AiFetch = (url, init) => {
+      if (String(url).endsWith('/chat/completions')) signal = init?.signal
+      return gate.request(url, init)
+    }
+    const id = 'isolated-account'
+    let settings = { enabled: false, since: 0, nextAt: 0, failures: 0, cost: null as number | null }
+    const saveDeliveryBatch = vi.fn()
+    const repo = {
+      account: () => ({ id, email: 'inbox@example.invalid', name: 'Synthetic' }),
+      revision: () => 1,
+      deliverySettings: () => settings,
+      saveDeliverySettings: (_: string, value: typeof settings) => {
+        settings = value
+      },
+      deliveryMail: () => [
+        cached('synthetic', 'synthetic', Date.now(), 'sender@example.invalid', OWNER, 'A parcel')
+      ],
+      parcels: () => [],
+      deliveryReceipts: () => [],
+      saveDeliveryBatch
+    } as unknown as MailRepository
+    const { service } = harness(
+      request,
+      {
+        keys: {
+          openai: { key: KEY, lastFour: '1234', verifiedAt: 1, selectedModel: null },
+          anthropic: null,
+          openrouter: null
+        }
+      },
+      repo
+    )
+    await service.setKey('openrouter', KEY)
+    service.deliveriesDue(id)
+    expect(signal).toBeUndefined()
+    service.trackDeliveries(id, true)
+    await gate.started
+    expect(signal?.aborted).toBe(false)
+    if (change === 'switch') service.trackDeliveries(id, false)
+    else if (change === 'model') await service.model('paid/model')
+    else if (change === 'provider') await service.selectProvider('openai')
+    else await service.setKey('openrouter', KEY + '2')
+    expect(signal?.aborted).toBe(true)
+    gate.release()
+    await flush()
+    expect(saveDeliveryBatch).not.toHaveBeenCalled()
+    expect(settings).toMatchObject({ enabled: change !== 'switch', failures: 0, cost: null })
+    await service.stop()
+  }
+)
+
+// Synthetic mail in the real cache. The provider returns two separate parcels and then
+// recognizes the shop's earlier confirmation as evidence about the carrier's estimate.
+it('checks a delivery once, records its cost and backs off on a malformed later update', async () => {
+  calls.length = 0
+  const { MailRepository } = await import('../src/data/repository')
+  const { localDay } = await import('../src/shared/deliveries')
+  const directory = await mkdtemp(join(tmpdir(), 'volplane-delivery-service-'))
+  const repo = new MailRepository(join(directory, 'mail.sqlite3'))
+  const id = 'isolated-account'
+  const now = Date.now()
+  const dispatch = (key: string, text: string, date: number) =>
+    cached(key, 'dispatch', date, 'dispatch@example.invalid', 'inbox@example.invalid', text)
+  const messages = [
+    dispatch('one', 'Your lamp was delivered', now - 4 * 86400000),
+    dispatch('two', 'Parcel expected today', now)
+  ]
+  repo.setAccount({ id, email: 'inbox@example.invalid', name: 'Synthetic' })
+  const save = () => repo.commit(id, [{ id: 'dispatch', messages }], [], repo.state(id))
+  save()
+  const answers = [
+    JSON.stringify({
+      changes: [
+        { parcel: null, sources: ['m1'], name: 'Lamp', status: 'delivered' },
+        { parcel: null, sources: ['m2'], name: 'Parcel', status: 'shipped', due: localDay(now) }
+      ]
+    }),
+    '{"verdict":"arrived"}',
+    '{"changes":[]}',
+    '{"changes":[{"parcel":"p9"}]}'
+  ]
+  let count = 0
+  const request: AiFetch = (url, init) => {
+    const content = String(url).endsWith('/chat/completions') ? [answers[count++]!] : []
+    return openRouterFetch({ cost: 0.012, content })(url, init)
+  }
+  const { service } = harness(request, undefined, repo)
+  try {
+    await service.setKey('openrouter', KEY)
+    service.trackDeliveries(id, true)
+    await vi.waitFor(() => expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'arrived' }]))
+    expect(count).toBe(2)
+    expect(repo.deliverySettings(id).cost).toBe(0.012)
+    const sent = calls
+      .filter((call) => call.url.endsWith('/chat/completions'))
+      .map((call) => JSON.parse(String(call.init?.body)))
+    for (const body of sent) expect(body.tools).toBeUndefined()
+    expect(JSON.stringify(sent[1])).toContain('Your lamp was delivered')
+    messages.push(dispatch('three', 'Synthetic news', now + 1))
+    save()
+    service.deliveriesDue(id)
+    await vi.waitFor(() => expect(repo.deliveryMail(id, 0, 30)).toHaveLength(0))
+    expect(count).toBe(3)
+    messages.push(dispatch('four', 'Another message', now + 2))
+    save()
+    service.deliveriesDue(id)
+    await vi.waitFor(() => expect(repo.deliverySettings(id).nextAt).toBeGreaterThan(Date.now()))
+    service.deliveriesDue(id)
+    expect(count).toBe(4)
+    expect(repo.deliveryMail(id, 0, 30).map((m) => m.id)).toEqual(['four'])
+    expect(service.deliveries(id, false)).toMatchObject([{ verdict: 'arrived' }])
+    await service.removeKey('openrouter')
+    expect(service.deliveries(id, false)).toEqual([])
+  } finally {
+    await service.stop()
+    repo.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})

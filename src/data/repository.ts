@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { DeliverySettings, noDeliveries, Parcel, Receipt } from '../shared/deliveries'
 import { Draft, type DraftFields, type DraftFile } from '../shared/drafts'
 import { SendOperation } from '../shared/sends'
 import { Schedule } from '../shared/schedules'
@@ -922,6 +923,13 @@ export class MailRepository {
       CREATE TABLE IF NOT EXISTS clean_batches(account_id TEXT NOT NULL,run_id TEXT NOT NULL,id TEXT NOT NULL,
         data TEXT NOT NULL,PRIMARY KEY(account_id,id));
       CREATE INDEX IF NOT EXISTS clean_batches_run ON clean_batches(account_id,run_id)`)
+    // Additive like Clean start. No rewrite of existing mail or change to the cache version.
+    this.db.exec(`CREATE TABLE IF NOT EXISTS delivery_seen(account_id TEXT NOT NULL,message_id TEXT NOT NULL,
+      partial INTEGER NOT NULL,date INTEGER NOT NULL,PRIMARY KEY(account_id,message_id),
+      FOREIGN KEY(account_id,message_id) REFERENCES messages(account_id,id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS delivery_receipts(account_id TEXT NOT NULL,message_id TEXT NOT NULL,
+      parcel_id TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(account_id,message_id,parcel_id),
+      FOREIGN KEY(account_id,message_id) REFERENCES messages(account_id,id) ON DELETE CASCADE)`)
     if (version < 20) this.storageMigration()
     // Schema 21 (1.1): the reader's stored layouts. After 20, whatever version the cache had.
     if ((this.db.pragma('user_version', { simple: true }) as number) < 21)
@@ -3298,6 +3306,124 @@ export class MailRepository {
       return row ? this.parsed(accountId, [row]) : []
     })
   }
+  clearDeliveries(accountId: string) {
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM app_settings WHERE key IN (?,?)')
+        .run(`parcels:${accountId}`, `ai-deliveries:${accountId}`)
+      this.db.prepare('DELETE FROM delivery_seen WHERE account_id=?').run(accountId)
+      this.db.prepare('DELETE FROM delivery_receipts WHERE account_id=?').run(accountId)
+    })()
+  }
+  deliverySettings(accountId: string) {
+    return this.setting(`ai-deliveries:${accountId}`, (value) => DeliverySettings.parse(value), noDeliveries)
+  }
+  saveDeliverySettings(accountId: string, settings: DeliverySettings) {
+    this.saveSetting(`ai-deliveries:${accountId}`, settings)
+  }
+  parcels(accountId: string): Parcel[] {
+    return this.setting(`parcels:${accountId}`, (value) => Parcel.array().parse(value), [])
+  }
+  saveParcels(accountId: string, parcels: Parcel[]) {
+    this.saveSetting(`parcels:${accountId}`, Parcel.array().parse(parcels))
+  }
+  deliveryReceipts(accountId: string): Receipt[] {
+    const rows = this.db
+      .prepare('SELECT DISTINCT receipt FROM delivery_receipts WHERE account_id=?')
+      .all(accountId) as { receipt: string }[]
+    return rows.map((row) => Receipt.parse(JSON.parse(row.receipt)))
+  }
+  saveReceipt(accountId: string, parcels: Parcel[], parcel: Parcel, receipt: Receipt | null) {
+    this.db.transaction(() => {
+      this.saveParcels(accountId, parcels)
+      if (receipt) {
+        const insert = this.db.prepare(
+          'INSERT INTO delivery_receipts(account_id,message_id,parcel_id,receipt) VALUES(?,?,?,?)'
+        )
+        for (const source of parcel.sources)
+          insert.run(accountId, source.id, parcel.id, JSON.stringify(receipt))
+      } else
+        this.db
+          .prepare('DELETE FROM delivery_receipts WHERE account_id=? AND parcel_id=?')
+          .run(accountId, parcel.id)
+    })()
+  }
+  // Use the recent thread index to find messages, including archived mail. A date cursor
+  // would miss earlier messages the background download brought in late. Reconsider a preview
+  // once if the actual body becomes available.
+  deliveryMail(accountId: string, since: number, limit: number) {
+    const { labels, partial } = this.sql
+    const rows = this.db
+      .prepare(
+        `SELECT m.id FROM threads t INDEXED BY thread_rows
+      CROSS JOIN messages m ON m.account_id=t.account_id AND m.thread_id=t.id
+      LEFT JOIN delivery_seen d ON d.account_id=m.account_id AND d.message_id=m.id
+      WHERE t.account_id=? AND t.date>=? AND m.date>=?
+        AND (d.partial IS NULL OR (d.partial=1 AND NOT (${partial})))
+        AND NOT (${junk(labels)} OR ${hasLabel(labels, 'SENT')} OR ${hasLabel(labels, 'DRAFT')})
+      ORDER BY m.date,m.id LIMIT ?`
+      )
+      .all(accountId, since, since, limit) as { id: string }[]
+    return this.messagesById(
+      accountId,
+      rows.map((row) => row.id)
+    )
+  }
+  deliverySubjects(accountId: string, ids: string[]) {
+    const labels = this.sql.labels
+    const rows = this.db
+      .prepare(
+        `SELECT id,coalesce(subject,json_extract(data,'$.subject')) AS subject
+      FROM messages m WHERE account_id=? AND id IN (SELECT value FROM json_each(?))
+      AND NOT (${junk(labels)} OR ${hasLabel(labels, 'SENT')} OR ${hasLabel(labels, 'DRAFT')})`
+      )
+      .all(accountId, JSON.stringify(ids)) as { id: string; subject: string }[]
+    return new Map(rows.map((row) => [row.id, row.subject]))
+  }
+  saveDeliveryBatch(
+    accountId: string,
+    parcels: Parcel[],
+    messages: Pick<Message, 'id' | 'partial' | 'date'>[],
+    since: number
+  ) {
+    this.db.transaction(() => {
+      this.saveParcels(accountId, parcels)
+      const seen = this.db.prepare(`INSERT INTO delivery_seen(account_id,message_id,partial,date)
+        VALUES(?,?,?,?) ON CONFLICT(account_id,message_id) DO UPDATE SET partial=excluded.partial`)
+      for (const m of messages) seen.run(accountId, m.id, Number(!!m.partial), m.date)
+      this.db.prepare('DELETE FROM delivery_seen WHERE account_id=? AND date<?').run(accountId, since)
+    })()
+  }
+  // Run at the end of a cache commit which could have removed a source. Keep a parcel
+  // while at least one mail survives, but never use a removed mail as evidence again.
+  private pruneDeliverySources(accountId: string, excluded: string[]) {
+    if (excluded.length) {
+      const ids = JSON.stringify(excluded)
+      for (const table of ['delivery_seen', 'delivery_receipts'])
+        this.db
+          .prepare(
+            `DELETE FROM ${table} WHERE account_id=? AND message_id IN (SELECT value FROM json_each(?))`
+          )
+          .run(accountId, ids)
+    }
+    const parcels = this.parcels(accountId)
+    if (!parcels.length) return
+    const ids = new Set(parcels.flatMap((p) => [...p.sources, ...p.possible].map((s) => s.id)))
+    const live = this.deliverySubjects(accountId, [...ids])
+    if (live.size === ids.size) return
+    const kept = parcels
+      .map((p) => ({
+        ...p,
+        sources: p.sources.filter((s) => live.has(s.id)),
+        possible: p.possible.filter((s) => live.has(s.id)),
+        check:
+          p.sources.some((s) => !live.has(s.id)) || p.check?.refs.some((id) => !live.has(id))
+            ? undefined
+            : p.check
+      }))
+      .filter((p) => p.sources.length)
+    this.saveParcels(accountId, kept)
+  }
   // Newest cached messages matching an explicit Ask AI scope; Trash and Spam are excluded.
   scopeMessages(
     accountId: string,
@@ -3511,6 +3637,8 @@ export class MailRepository {
           .prepare('DELETE FROM sync_pending WHERE account_id=? AND thread_id=?')
           .run(accountId, id)
       }
+      let lostSource = removed.length > 0
+      const excluded: string[] = []
       const existing = this.db.prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE account_id=? AND thread_id=?`)
       const summary = this.db.prepare(
         'UPDATE threads SET date=?,unread=?,starred=?,trash=?,spam=?,partial=?,row=?,facts=?,waiting_from=?,waiting_at=?,waiting_to=?,waiting_asks=?,done=? WHERE account_id=? AND id=?'
@@ -3561,8 +3689,13 @@ export class MailRepository {
           )
         const ids = new Set(thread.messages.map((m) => m.id))
         for (const [id, { row }] of before)
-          if (!ids.has(id)) this.db.prepare('DELETE FROM messages WHERE rowid=?').run(row.rowid)
+          if (!ids.has(id)) {
+            lostSource = true
+            this.db.prepare('DELETE FROM messages WHERE rowid=?').run(row.rowid)
+          }
         for (const m of thread.messages) {
+          if (before.has(m.id) && m.labels.some((label) => ['TRASH', 'SPAM', 'SENT', 'DRAFT'].includes(label)))
+            excluded.push(m.id)
           this.writeMessage(accountId, thread.id, m, before.get(m.id))
           // Mail the background download stores never notifies: what is unread in the Inbox, and
           // anything from the last two days (the notification look-back reaches one day back).
@@ -3593,6 +3726,7 @@ export class MailRepository {
             .prepare(`DELETE FROM sync_pending WHERE account_id=? AND thread_id=?${value.partial ? ' AND body=0' : ''}`)
             .run(accountId, thread.id)
       }
+      if (lostSource || excluded.length) this.pruneDeliverySources(accountId, excluded)
       for (const id of skipped) this.skip(accountId, id, true, false)
       for (const id of unanswered) this.skip(accountId, id, true, true)
       if (!searchOnly)

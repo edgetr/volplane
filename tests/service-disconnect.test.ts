@@ -31,6 +31,7 @@ const repoWith = (extra: Record<string, unknown> = {}) =>
   ({
     sends: () => [],
     schedules: () => [],
+    clearDeliveries: vi.fn(),
     account: () => account,
     state: () => ({ lastSync: 1 }),
     inbox: () => [], inboxWindow: () => ({ rows: [], rest: false }), inboxCounts: () => ({ total: 0, unread: 0 }), backfill: () => [],
@@ -144,6 +145,7 @@ it('reserves disconnect ownership while draining sync and writing protected cred
   expect(commit).not.toHaveBeenCalled()
   finishClear()
   expect((await disconnecting).connection).toBe('disconnected')
+  expect(repo.clearDeliveries).toHaveBeenCalledWith(account.id)
   service.poll()
   expect(provider.history).toHaveBeenCalledOnce()
   expect(commit).not.toHaveBeenCalled()

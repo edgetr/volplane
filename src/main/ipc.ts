@@ -249,7 +249,7 @@ export function registerIpc(
   const probedAhead = new Set<string>()
   const methods = Object.keys(requests) as Method[]
   // Sender logos are asked for by every account whose rows All inboxes shows.
-  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'cleanPreview', 'cleanStart', 'cleanControl']
+  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'aiReceived', 'cleanPreview', 'cleanStart', 'cleanControl']
   for (const method of methods) {
     ipcMain.handle(`volplane:${method}`, async (event, input: unknown) => {
       let taskOwner: TrustedWindow | undefined
@@ -336,6 +336,20 @@ export function registerIpc(
         }
         switch (method) {
           case 'aiStatus': value = ai!.status(windowAccountId); break
+          case 'aiDeliveries':
+          case 'aiTrackDeliveries':
+          case 'aiReceived': {
+            if (owner.draftId || owner.accountId || !windowAccountId)
+              throw new AppError('unauthorized', 'Manage deliveries from the main window.')
+            if (method === 'aiDeliveries') value = ai!.deliveries(windowAccountId, requests.aiDeliveries.parse(input).all)
+            else if (method === 'aiReceived') value = ai!.received(requests.aiReceived.parse(input))
+            else {
+              const request = requests.aiTrackDeliveries.parse(input)
+              keysFor(request.accountId)
+              value = ai!.trackDeliveries(request.accountId, request.enabled)
+            }
+            break
+          }
           // Key settings act on the keys the window's account uses: its own, or the shared ones. One
           // made for another account (the window switched meanwhile) is refused.
           case 'aiSetKey': { const request = requests.aiSetKey.parse(input); keysFor(request.accountId); value = await ai!.setKey(request.provider, request.key, windowAccountId); break }

@@ -501,8 +501,10 @@ export class MailService {
       await this.syncTask?.catch(() => {})
       await this.searchTask?.catch(() => {})
       await Promise.allSettled([...this.resources.values()])
+      const accountId = this.cachedAccount()?.id
       if (this.session) { await this.session.disconnect(); this.session.clear() }
       else { await this.store.setCredential(null); this.auth.clear() }
+      if (accountId) this.repo.clearDeliveries(accountId)
       this.connection = 'disconnected'
       this.sync = 'idle'
       this.notice = null
