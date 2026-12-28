@@ -250,6 +250,10 @@ type Automatic = false | 'silent'
 // it then never counts as read by staying there.
 const FOCUS_AWAY =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [data-layer="ask"], [data-layer="composer"], .search-field'
+// Surfaces opened over or beside the reader (dialogs, menus, palette, Ask AI, composer) that
+// temporarily take focus without returning the user to the list.
+const READER_OVERLAY =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [data-layer="ask"], [data-layer="composer"]'
 // How long a conversation the cursor shows beside the list stays on screen before it counts as
 // read, so stepping through the list with J and K marks nothing read on the way.
 const READ_DWELL = 1000
@@ -496,10 +500,25 @@ export function App() {
     }
   }, [])
   // Keyboard focus is in the reader beside the list (side by side): the reader's keys apply there.
+  // Dialogs, menus, composers and Ask AI opened from the reader keep it active until focus
+  // returns to the list or navigation.
   const [inReader, setInReader] = useState(false)
   useEffect(() => {
-    const track = () =>
-      setInReader(!!document.activeElement?.closest('.thread-view'))
+    const track = (event: FocusEvent) => {
+      const active =
+        event.type === 'focusout'
+          ? event.relatedTarget instanceof Element
+            ? event.relatedTarget
+            : null
+          : document.activeElement
+      if (!active) return
+      if (active.closest('.thread-view')) {
+        setInReader(true)
+      } else if (!active.closest(READER_OVERLAY)) {
+        if (active.closest('.list-pane')) explicitOpen.current = null
+        setInReader(false)
+      }
+    }
     document.addEventListener('focusin', track)
     document.addEventListener('focusout', track)
     return () => {
@@ -2590,12 +2609,9 @@ export function App() {
     if (row)
       setKeptRead({ ...row, unread: false, labels: row.labels.filter((label) => label !== 'UNREAD') })
   }
-  // A deliberate open (`passing = false`) in flight or awaiting focus in the reader: passive
-  // side-by-side preview must not supersede it before focus lands.
+  // A deliberate open (`passing = false`) in flight or viewing an explicitly opened conversation:
+  // passive side-by-side preview must not supersede it until the user returns to the list.
   const explicitOpen = useRef<number | null>(null)
-  useEffect(() => {
-    if (inReader) explicitOpen.current = null
-  }, [inReader])
   // A move the user made: the conversation it lands on may count as read after it stays, and a
   // read conversation kept in the Unread filter goes.
   const moveCursor = (id: string) => {
@@ -2658,6 +2674,11 @@ export function App() {
       flushSync(() => {
         setThread(value)
         if (openedAccount) setThreadOwner({ id: value.id, accountId: openedAccount })
+        if (cited && value.messages.some((message) => message.id === cited)) {
+          setExpandedMessages((previous) =>
+            previous.includes(cited) ? previous : [...previous, cited]
+          )
+        }
       })
       timingEnd('open')
       if (!focus || focusTurn === null) return
@@ -2762,6 +2783,7 @@ export function App() {
   const toList = () => {
     explicitOpen.current = null
     readerFocusVersion.current++
+    setInReader(false)
     const target =
       selectedRef.current && rowsRef.current.some((row) => row.id === selectedRef.current)
         ? selectedRef.current
@@ -2831,6 +2853,7 @@ export function App() {
     explicitOpen.current = null
     ++openVersion.current
     setOpening(false)
+    setInReader(false)
     setThread(null)
     setThreadOwner(null)
     if (origin === 'keyboard') requestAnimationFrame(() => focusRow(selectedRef.current))
@@ -3037,9 +3060,11 @@ export function App() {
     searchRequest.current = request
     // The next page comes as the list scrolls: what is checked and open stays.
     if (!more) {
+      explicitOpen.current = null
       cursorMoved.current = null
       setMailboxView(null)
       setChecked([])
+      setInReader(false)
       setThread(null)
       setThreadOwner(null)
       ++openVersion.current
@@ -3771,7 +3796,7 @@ export function App() {
     mode: PickerMode = 'applyLabel',
     ids: string[] | null = null,
     unlisted = false,
-    accountId = status.account?.id
+    accountId = (reading && openThreadOwner) || status.account?.id
   ) => {
     if (!status.account || !accountId) return
     const generation = accountGeneration.current, version = ++labelReadVersion.current
@@ -3779,10 +3804,12 @@ export function App() {
     const current = () =>
       version === labelReadVersion.current &&
       (accountIsCurrent(accountId, generation) || followedAway(session))
+    const pinned = ids ?? (reading && thread ? [thread.id] : null)
+    const pinnedUnlisted = unlisted || (ids === null && reading && !!thread && !visibleIds.has(thread.id))
     rememberFocus()
     setPickerMode(mode)
-    setPickerIds(ids)
-    setPickerUnlisted(unlisted)
+    setPickerIds(pinned)
+    setPickerUnlisted(pinnedUnlisted)
     setLabelQuery('')
     setLabels([])
     setLabelPicker(true)
@@ -4080,6 +4107,8 @@ export function App() {
     // must be able to consume its queued notification/draft navigation immediately.
     accountTransition.current = false
     flushSync(() => {
+      explicitOpen.current = null
+      setInReader(false)
       setThread(null)
       setThreadOwner(null)
       threadRef.current = null

@@ -1067,3 +1067,120 @@ it('Escape during a delayed delivery refresh keeps focus in the list, and archiv
     ).toBe(true)
   )
 }, 10000)
+
+it('dialog actions, command palette, Ask AI and same-thread delivery citations keep the right conversation and expand the cited message', async () => {
+  const state = mount()
+  const multiThread = {
+    id: 'w1',
+    messages: [
+      {
+        id: 'w1-older',
+        threadId: 'w1',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'w1 subject',
+        date: 1,
+        labels: ['INBOX'],
+        text: 'Older cited parcel update',
+        html: '',
+        attachments: []
+      },
+      {
+        id: 'w1-newer',
+        threadId: 'w1',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'w1 subject',
+        date: 2,
+        labels: ['INBOX'],
+        text: 'Newer follow-up message',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    labels: vi.fn(async () => [{ id: 'Label_Orders', name: 'Orders', type: 'user' as const }]),
+    thread: vi.fn(async (input: { id: string }) =>
+      input.id === 'w1' ? multiThread : input.id === 'w-archived' ? archived : baseThread(input)
+    ),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w1' ? multiThread : input.id === 'w-archived' ? archived : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000030', name: 'Same-thread parcel', source: { id: 'w1-older', threadId: 'w1' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000031', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Clicking a delivery citing a collapsed earlier message in the already-previewed thread expands and focuses it.
+  const olderHeader = () => document.querySelector<HTMLButtonElement>('[data-message="w1-older"] .message-header')
+  await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('false'))
+  await state.user.click(await screen.findByRole('button', { name: /Expected today Same-thread parcel/ }))
+  await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('true'))
+  await waitFor(() => expect(document.activeElement).toBe(olderHeader()))
+  // Open the archived delivery in split view: Labels (L), Move (V), Ask AI (⌘J) and Palette Trash must target w-archived, never w1.
+  await state.user.click(screen.getByRole('button', { name: /Out for delivery Archived parcel/ }))
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Ask AI keeps the archived conversation open instead of snapping back to w1.
+  await state.user.keyboard('{Meta>}j{/Meta}')
+  await wait(50)
+  expect(shown()).toBe('Archived parcel subject')
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Labels dialog (L) prepares applyLabel on w-archived.
+  await state.user.keyboard('l')
+  await state.user.click(await screen.findByRole('button', { name: 'Orders' }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'applyLabel', labelId: 'Label_Orders', threadIds: ['w-archived'] })
+    )
+  )
+  // Move dialog (V) prepares move on w-archived.
+  await state.user.keyboard('v')
+  await state.user.click(await screen.findByRole('button', { name: 'Orders' }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'move', labelId: 'Label_Orders', threadIds: ['w-archived'] })
+    )
+  )
+  // Command palette Move to Trash prepares trash on w-archived.
+  await state.user.keyboard('{Meta>}k{/Meta}')
+  const paletteInput = await screen.findByRole('combobox')
+  await state.user.type(paletteInput, 'Move to Trash')
+  await state.user.keyboard('{Enter}')
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'trash', threadIds: ['w-archived'] })
+    )
+  )
+  expect(
+    state.bridge.prepareAction.mock.calls.some(
+      ([input]) => ['applyLabel', 'move', 'trash'].includes(input.action) && input.threadIds.includes('w1')
+    )
+  ).toBe(false)
+}, 15000)
