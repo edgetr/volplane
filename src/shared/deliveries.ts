@@ -24,6 +24,7 @@ export const ParcelFields = z
 const Source = z.object({ id: Id, threadId: Id, date: z.number().int().nonnegative() }).strict()
 export type ParcelSource = z.infer<typeof Source>
 export const Verdict = z.enum(['show', 'unsure'])
+export type Verdict = z.infer<typeof Verdict>
 export const Parcel = ParcelFields.extend({
   id: z.string().uuid(),
   sources: z.array(Source).min(1),

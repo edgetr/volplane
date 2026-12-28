@@ -6,10 +6,10 @@ import {
   localDay,
   openParcel,
   ParcelFields,
-  Verdict,
   type Parcel,
   type ParcelSource,
-  type Receipt
+  type Receipt,
+  type Verdict
 } from '../../shared/deliveries'
 import { shownName } from '../../shared/text'
 import { AppError } from '../errors'
@@ -134,10 +134,8 @@ function parse<T>(schema: z.ZodType<T>, text: string) {
   try {
     return schema.parse(
       JSON.parse(
-        text
-          .trim()
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/, '')
+        // Some models fence the object or add a sentence around it.
+        text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)
       )
     )
   } catch {
@@ -244,11 +242,43 @@ export function applyDeliveryAnswer(
   return [...result.values()]
 }
 
-const checkInstructions = `Could this parcel already have arrived? ${boundary}
-Compare the target and its mail with the possible evidence. Two orders from one shop with different contents do not suggest arrival. Respect distinct tracking numbers and split shipments. A carrier and a shop can describe the same parcel differently. A failed attempt is not delivery.
-Return one verdict:
-{"verdict":"unsure"} whenever this parcel may already have arrived, even if the match seems certain. A carrier's parcel that names no shop, order or contents may be the one a shop reports delivered after it was sent, unless that delivery has its own carrier or tracking number. The parcel stays visible and the user is asked whether it came.
-{"verdict":"show"} if nothing suggests arrival or the target is known to be something else, for example because its contents, order or tracking number differ from what was delivered.`
+// The model reads what arrived and compares it; the code decides. Asked for a verdict outright,
+// models called any delivery on the same day a possible match, or contradicted their own comparison.
+const checkInstructions = `List the parcels this mail says have arrived, and compare each with the target, a parcel that is still expected. ${boundary}
+Return {"arrived":[]} with one entry for each parcel the evidence says was delivered, handed over, collected or left somewhere. An order, a dispatch, a failed attempt or a new date is no arrival. Return an empty list if nothing arrived. Entry:
+{"items":"","sameItems":"unknown","shop":"","sameShop":"unknown","carrier":"","sameCarrier":"unknown","orderNumber":"","trackingNumber":""}
+items, shop, carrier and the numbers are what the mail states about the parcel that arrived, in up to 10 words each, or "" if it states nothing. items are products: "your order" and "package" name none. shop is who sold it, never the carrier. carrier is who brought it, only where one is named.
+sameItems, sameShop and sameCarrier compare that with the target and its mail: "yes" if they match, also in other words or another language, "no" if both state it and they cannot be the same, "unknown" if either side does not state it. Other products from the same shop or the same order are "no" for sameItems.`
+const same = z.preprocess(
+  (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+  z.enum(['yes', 'no', 'unknown']).catch('unknown')
+)
+const Arrivals = z.object({
+  arrived: z
+    .array(
+      z.object({
+        items: fact(400),
+        sameItems: same,
+        shop: fact(100),
+        sameShop: same,
+        carrier: fact(100),
+        sameCarrier: same,
+        orderNumber: fact(100),
+        trackingNumber: fact(100)
+      })
+    )
+    .max(DELIVERY_BATCH)
+})
+// "DHL parcel" stands in for an unknown item. Compared as a product, it would differ from any.
+const itemOf = ({ name, contents, carrier }: Parcel) =>
+  contents ?? (carrier && normalized(name)!.includes(normalized(carrier)!) ? undefined : name)
+// A difference counts only where both sides state something.
+const otherParcel = (target: Parcel, arrived: z.infer<typeof Arrivals>['arrived'][number]) =>
+  different(target.trackingNumber, arrived.trackingNumber) ||
+  different(target.orderNumber, arrived.orderNumber) ||
+  (arrived.sameItems === 'no' && !!arrived.items && !!itemOf(target)) ||
+  (arrived.sameShop === 'no' && !!arrived.shop && !!target.shop) ||
+  (arrived.sameCarrier === 'no' && !!arrived.carrier && !!target.carrier)
 
 // Also consider an independent delivery confirmation the first pass left separate, even
 // when it couldn't name the shop. An explicit possible match can cite other kinds of mail.
@@ -288,7 +318,7 @@ export function deliveryCheck(
   const evidence = quoted(refs)
   if (!evidence.length) return null
   const prompt = JSON.stringify({
-    target: facts(target),
+    target: { ...facts(target), name: itemOf(target) && target.name },
     mail: quoted(target.sources.slice(-3)),
     evidence,
     deliveries: others.filter((p) => refs.some((ref) => ref.id === p.sources.at(-1)!.id)).map(facts)
@@ -309,7 +339,10 @@ export function applyDeliveryCheck(
   request: NonNullable<ReturnType<typeof deliveryCheck>>,
   text: string | null
 ): Parcel {
-  const verdict =
-    text === null ? 'show' : parse(z.object({ verdict: Verdict }).strict(), text).verdict
+  const verdict: Verdict =
+    text !== null &&
+    parse(Arrivals, text).arrived.some((entry) => !otherParcel(request.target, entry))
+      ? 'unsure'
+      : 'show'
   return { ...request.target, check: { evidence: request.evidence, verdict, refs: request.refs } }
 }

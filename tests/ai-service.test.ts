@@ -2017,7 +2017,7 @@ it('checks a delivery once, records its cost and backs off on a malformed later 
         { parcel: null, sources: ['m2'], name: 'Parcel', status: 'shipped', due: localDay(now) }
       ]
     }),
-    '{"verdict":"unsure"}',
+    '{"arrived":[{"items":"Lamp"}]}',
     '{"changes":[]}',
     '{"changes":[{"parcel":"p9"}]}'
   ]

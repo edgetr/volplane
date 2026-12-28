@@ -2490,7 +2490,7 @@ textarea,
 .workspace.split .waiting-line {
   padding-left: 38px;
 }
-/* The action stays at the end of the line even when the name is very long. */
+/* The action stays at the end of the line even when the name is very long, over the rows' dates. */
 .parcel-line {
   display: flex;
   align-items: center;
@@ -2505,6 +2505,10 @@ textarea,
 }
 .parcel-line .text-button {
   flex: none;
+  margin-right: 20px;
+}
+.workspace.split .parcel-line .text-button {
+  margin-right: 16px;
 }
 /* Composer */
 .composer {

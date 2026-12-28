@@ -109,7 +109,7 @@ async function seed(directory: string) {
       const unsure = (target: Parcel) => {
         const possible = parcel('Other mail', [4]).sources
         const check = deliveryCheck({ ...target, possible }, [], messages, now)!
-        return applyDeliveryCheck(check, '{"verdict":"unsure"}')
+        return applyDeliveryCheck(check, '{"arrived":[{}]}')
       }
       const parcels: Parcel[] =
         id === 'one'

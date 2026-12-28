@@ -167,7 +167,8 @@ describe('delivery updates', () => {
     'a second opinion of %s is remembered only for identical evidence',
     (verdict) => {
       const work = deliveryCheck(separate[0]!, separate, [first, out, delivered], now)!
-      const checked = applyDeliveryCheck(work, verdict ? JSON.stringify({ verdict }) : null)
+      const answer = JSON.stringify({ arrived: verdict === 'unsure' ? [{}] : [] })
+      const checked = applyDeliveryCheck(work, verdict ? answer : null)
       expect(checked.check?.verdict).toBe(verdict ?? 'show')
       expect(openParcel(checked)).toBe(true)
       expect(deliveryCheck(checked, separate, [first, out, delivered], now)).toBeNull()
@@ -177,6 +178,22 @@ describe('delivery updates', () => {
       expect(() => applyDeliveryCheck(work, '{"verdict":"arrived"}')).toThrow('invalid')
     }
   )
+  // The model compares, the code decides: only a fact both sides state sets two parcels apart.
+  it.each([
+    [{ name: 'Lamp', shop: 'Studio' }, { items: 'Lamp', shop: 'Studio', sameItems: 'yes' }, 'unsure'],
+    [{ name: 'Lamp', shop: 'Studio' }, { items: 'Rug', shop: 'Studio', sameItems: 'no' }, 'show'],
+    [{ name: 'Lamp', orderNumber: '1' }, { items: 'Lamp', orderNumber: '2' }, 'show'],
+    [{ name: 'Lamp' }, { items: '', sameItems: 'no', shop: 'Studio', sameShop: 'no' }, 'unsure'],
+    // A carrier's stand-in name is no product, so any shop's delivery could be this one.
+    [{ name: 'Post parcel', carrier: 'Post' }, { items: 'Lamp', sameItems: 'no', shop: 'Studio' }, 'unsure'],
+    [{ name: 'Post parcel', carrier: 'Post' }, { items: 'Lamp', carrier: 'Van', sameCarrier: 'no' }, 'show']
+  ] as const)('compares %j with an arrival of %j', (facts, arrived, verdict) => {
+    const { shop, carrier, orderNumber, trackingNumber, contents, ...rest } = separate[0]!
+    const target = { ...rest, ...facts }
+    const work = deliveryCheck(target, separate, [first, out, delivered], now)!
+    const text = 'Here it is:\n```json\n' + JSON.stringify({ arrived: [arrived] }) + '\n```\nDone.'
+    expect(applyDeliveryCheck(work, text).check?.verdict).toBe(verdict)
+  })
   it('checks an ambiguous message without linking or closing it', () => {
     const request = deliveryRequest([delivered], arriving, now)
     const list = applyDeliveryAnswer(
