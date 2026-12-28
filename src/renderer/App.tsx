@@ -1264,7 +1264,13 @@ export function App() {
   const focusView = (keyboard = false, held?: () => boolean) => {
     const generation = accountGeneration.current
     return requestAnimationFrame(() => {
-      if (generation !== accountGeneration.current || focusHeld() || held?.()) return
+      if (
+        generation !== accountGeneration.current ||
+        focusHeld() ||
+        held?.() ||
+        (explicitOpen.current !== null && explicitOpen.current === openVersion.current)
+      )
+        return
       const active = document.activeElement
       if (!keyboard && active && active !== document.body && !active.closest('[data-thread]'))
         return
@@ -3267,6 +3273,8 @@ export function App() {
     if (target) void switchAccount(target).catch((cause) => setError(errorMessage(cause)))
   }
   const openRowMenu = (id: string, at: Omit<RowMenu, 'id'>) => {
+    explicitOpen.current = null
+    setInReader(false)
     setSelected(id)
     setRowMenu({ id, ...at })
   }

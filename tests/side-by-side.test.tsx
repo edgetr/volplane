@@ -1184,3 +1184,102 @@ it('dialog actions, command palette, Ask AI and same-thread delivery citations k
     )
   ).toBe(false)
 }, 15000)
+
+it('right-clicking a row from an open delivery targets that row, and delayed cross-account delivery open keeps its thread', async () => {
+  const state = mount()
+  const archivedWork = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived work parcel',
+        date: 5,
+        labels: [],
+        text: 'Archived work body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const archivedPersonal = {
+    id: 'p-archived',
+    messages: [
+      {
+        id: 'p-archived-message',
+        threadId: 'p-archived',
+        from: 'carrier@example.test',
+        to: 'personal@example.test',
+        subject: 'Archived personal parcel',
+        date: 6,
+        labels: [],
+        text: 'Archived personal body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  let resolvePersonal: ((value: typeof archivedPersonal) => void) | null = null
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn((input: { id: string }) => {
+      if (input.id === 'w-archived') return Promise.resolve(archivedWork)
+      if (input.id === 'p-archived')
+        return new Promise<typeof archivedPersonal>((resolve) => {
+          resolvePersonal = resolve
+        })
+      return baseThread(input)
+    }),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w-archived'
+        ? archivedWork
+        : input.id === 'p-archived'
+          ? archivedPersonal
+          : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async ({ all }: { all: boolean }) => ({
+      rows: all
+        ? [
+            { accountId: 'personal', id: '00000000-0000-4000-8000-000000000041', name: 'Personal parcel', source: { id: 'p-archived-message', threadId: 'p-archived' }, outForDelivery: true, verdict: 'show' as const }
+          ]
+        : [
+            { accountId: 'work', id: '00000000-0000-4000-8000-000000000040', name: 'Work parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: false, verdict: 'show' as const }
+          ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  await state.user.click(await screen.findByRole('button', { name: /Expected today Work parcel/ }))
+  await waitFor(() => expect(shown()).toBe('Archived work parcel'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Right-click another Inbox row (w2) and choose Move to Trash: must target w2, never w-archived.
+  const rowW2 = document.querySelector('[data-item="w2"]') as HTMLElement
+  fireEvent.contextMenu(rowW2, { clientX: 40, clientY: 80 })
+  await state.user.click(await screen.findByRole('menuitem', { name: /Move to Trash/ }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'trash', threadIds: ['w2'] })
+    )
+  )
+  // From All inboxes, open another account's archived delivery whose cached read settles after the account-switch frame.
+  await state.user.keyboard('ga')
+  await screen.findByRole('heading', { name: 'All inboxes' })
+  await state.user.click(await screen.findByRole('button', { name: /Out for delivery Personal parcel/ }))
+  await waitFor(() => expect(resolvePersonal).toBeTruthy())
+  // Let the account-switch focusView frame run before the cached thread resolves.
+  await wait(60)
+  await act(async () => {
+    resolvePersonal!(archivedPersonal)
+  })
+  await waitFor(() => expect(shown()).toBe('Archived personal parcel'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await state.user.keyboard('s')
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'personal', action: 'star', threadIds: ['p-archived'] })
+    )
+  )
+}, 15000)
