@@ -270,6 +270,8 @@ export class PersonalWorkflow {
       state.autoCleanup = input.autoCleanup
       state.topicOrganize = topicOrganize
       state.noiseSorting = noiseSorting
+      if (!noiseSorting && !(state.autoOrganize && topicOrganize)) delete state.deliveryConsent
+      else if (input.includeDeliveries) state.deliveryConsent = true
     })
   }
   // Move to Split: the user's own choice for one conversation, which sorting never changes.

@@ -379,6 +379,7 @@ else if ((refusal = planFolder())) {
             ai?.organizeDue(accountId)
             ai?.topicsDue(accountId)
             ai?.autoDraftDue(accountId)
+            ai?.deliveriesDue(accountId)
           })
         }
       }, draft => {

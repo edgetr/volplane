@@ -68,6 +68,12 @@ it('validates the answer against what was sent and the limits read right before 
   // conversation named twice keeps its first place, so Trips gets only the fifth.
   expect(result.splits).toEqual([])
   expect(result.assignments).toEqual({ a: 'work', b: null, c: null, d: 'work', e: null })
+  const deliveries = topicOutcome(
+    '{"create":[{"name":"Deliveries","conversations":["n1","n2","n3"]}]}',
+    state, splits, fresh, unsorted
+  )
+  expect(deliveries.splits).toEqual([])
+  expect(deliveries.assignments).toMatchObject({ a: null, b: null, c: null })
   const full = {
     ...state,
     splits: [...state.splits, ...Array.from({ length: TOPIC_SPLITS }, (_, index) => custom(`t${index}`, { topic: true }))]
@@ -147,6 +153,20 @@ it('saving a sort keeps Move to Split choices and drops conversations no longer 
   // Removing a split returns its conversations to no split.
   workflow.saveSplits({ accountId: 'account', revision: state().revision, splits: state().splits.filter((split) => split.id !== 'work') })
   expect(state().topics.kept).toEqual({ split: null, manual: true, retired: true })
+})
+
+it('only the disclosed sorting action grants delivery checks, and switching off clears the grant', () => {
+  const { workflow, state } = owner({ ...defaultWorkflow(), noiseSorting: true })
+  const save = (noiseSorting: boolean, includeDeliveries?: true) =>
+    workflow.saveAutomation({
+      accountId: 'account', revision: state().revision, autoOrganize: false,
+      noiseSorting, autoCleanup: !state().autoCleanup, includeDeliveries
+    })
+  expect(save(true).deliveryConsent).toBeUndefined()
+  expect(save(true, true).deliveryConsent).toBe(true)
+  expect(save(true).deliveryConsent).toBe(true)
+  expect(save(false).deliveryConsent).toBeUndefined()
+  expect(save(true).deliveryConsent).toBeUndefined()
 })
 
 it('a sort started before a switch never saves, and a topic split given rules becomes a rule split', () => {

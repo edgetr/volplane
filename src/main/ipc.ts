@@ -249,7 +249,7 @@ export function registerIpc(
   const probedAhead = new Set<string>()
   const methods = Object.keys(requests) as Method[]
   // Sender logos are asked for by every account whose rows All inboxes shows.
-  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'cleanPreview', 'cleanStart', 'cleanControl']
+  const OWN_ACCOUNT_METHODS: Method[] = ['prepareAction', 'executeAction', 'bulkAction', 'undoAction', 'operations', 'cancelAction', 'reconcileAction', 'retryAction', 'labels', 'createLabel', 'senderLogos', 'aiReceived', 'aiDeliveryConsent', 'cleanPreview', 'cleanStart', 'cleanControl']
   for (const method of methods) {
     ipcMain.handle(`volplane:${method}`, async (event, input: unknown) => {
       let taskOwner: TrustedWindow | undefined
@@ -336,6 +336,16 @@ export function registerIpc(
         }
         switch (method) {
           case 'aiStatus': value = ai!.status(windowAccountId); break
+          case 'aiDeliveries':
+          case 'aiDeliveryConsent':
+          case 'aiReceived': {
+            if (owner.draftId || owner.accountId || !windowAccountId)
+              throw new AppError('unauthorized', 'Manage deliveries from the main window.')
+            if (method === 'aiDeliveries') value = ai!.deliveries(windowAccountId, requests.aiDeliveries.parse(input).all)
+            else if (method === 'aiDeliveryConsent') value = ai!.deliveryConsent(requests.aiDeliveryConsent.parse(input))
+            else value = ai!.received(requests.aiReceived.parse(input))
+            break
+          }
           // Key settings act on the keys the window's account uses: its own, or the shared ones. One
           // made for another account (the window switched meanwhile) is refused.
           case 'aiSetKey': { const request = requests.aiSetKey.parse(input); keysFor(request.accountId); value = await ai!.setKey(request.provider, request.key, windowAccountId); break }
@@ -482,12 +492,8 @@ export function registerIpc(
             break
           case 'saveAutomation': {
             const request = requests.saveAutomation.parse(input)
-            const saved = service.saveAutomation(request)
-            value = saved
-            ai?.topicsChanged(request.accountId)
-            // Enabling either sorter evaluates waiting mail without requiring another sync.
-            if (saved.noiseSorting || (saved.autoOrganize && saved.topicOrganize))
-              queueMicrotask(() => ai?.topicsDue(request.accountId))
+            value = service.saveAutomation(request)
+            ai?.automationChanged(request.accountId)
             break
           }
           case 'correctSplit': {

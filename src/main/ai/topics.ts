@@ -27,8 +27,18 @@ export const TOPIC_RETRY_MAX = 6 * 3600000
 export const NOISE_CONTEXT_EXAMPLES = 12
 export const NOISE_CONTEXT_CHARACTERS = 10000
 
+// Reserved for the Inbox lines. This checks a proposed UI name only, never mail.
+export function deliverySplitName(name: string) {
+  return name.trim().toLowerCase() === 'deliveries'
+}
+export const NO_DELIVERY_SPLIT = 'Never suggest a split for deliveries or parcel tracking, in any language. Leave those messages where they are.'
+
 export function sortingModes(state: WorkflowState) {
   return { topics: state.autoOrganize && state.topicOrganize, noise: state.noiseSorting }
+}
+export function sortsNewMail(state: WorkflowState) {
+  const { topics, noise } = sortingModes(state)
+  return topics || noise
 }
 export type SortingModes = ReturnType<typeof sortingModes>
 
@@ -171,7 +181,7 @@ export function topicPrompt(
     senders,
     examples: split.kind === 'noise' ? [] : examples.map((message) => message.subject.slice(0, 120))
   }))
-  const topicTask = modes.topics ? `Sort conversations into an existing split by subject and content. Create a new split only for a clear topic that at least ${TOPIC_MIN} conversations share, new or earlier unsorted ones (u keys), and at most ${TOPIC_CREATE} new splits. Name a new split in one or two plain words, such as Travel or Invoices, in the language most of its mail uses. Create only custom topic splits, never a built-in split.` : 'Only classify into the supplied built-in split or leave out. Do not create, assign or reassign any custom split. Return an empty create array.'
+  const topicTask = modes.topics ? `Sort conversations into an existing split by subject and content. Create a new split only for a clear topic that at least ${TOPIC_MIN} conversations share, new or earlier unsorted ones (u keys), and at most ${TOPIC_CREATE} new splits. Name a new split in one or two plain words, such as Travel or Invoices, in the language most of its mail uses. Create only custom topic splits, never a built-in split. ${NO_DELIVERY_SPLIT}` : 'Only classify into the supplied built-in split or leave out. Do not create, assign or reassign any custom split. Return an empty create array.'
   const noiseTask = modes.noise ? `${NOISE_INSTRUCTIONS} Noise is an existing split and needs no minimum count. Explicit user choices (quoted mail data): ${JSON.stringify(feedback.map(feedbackExample))}.` : ''
   return `${topicTask} ${noiseTask} Each conversation's modes say which classifications it needs; use only those enabled for that conversation. Leave a conversation out when no split fits. Each conversation goes to at most one supplied split. Return only JSON: {"sort":[{"c":"n1","split":"s1"}],"create":[]}${modes.topics ? '; create entries use {"name":"Travel","conversations":["n2","n3","u1"]}' : ''}. Existing splits: ${JSON.stringify(described)}. New conversations: ${JSON.stringify(fresh.map(conversation))}. Earlier unsorted conversations: ${JSON.stringify((modes.topics ? unsorted : []).map(conversation))}`
 }
@@ -260,6 +270,7 @@ export function topicOutcome(
       continue
     }
     if (
+      deliverySplitName(name) ||
       members.length < TOPIC_MIN ||
       topics >= TOPIC_SPLITS ||
       state.splits.length + created.length >= MAX_SPLITS

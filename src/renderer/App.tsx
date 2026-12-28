@@ -62,6 +62,8 @@ import { Outbox } from './Delivery'
 import { parseDraftAddresses, type DraftFields, type DraftView } from '../shared/drafts'
 import { AiProviderSettings, useAi } from './AiProvider'
 import { useTour } from './tour'
+import type { Delivery } from '../shared/deliveries'
+import { DeliveryLine, DeliveryOffer, useDeliveries } from './Deliveries'
 import { CleanStartDialog, CleanToast } from './CleanStart'
 import { AiSetupCard } from './AiSetupCard'
 import {
@@ -248,6 +250,10 @@ type Automatic = false | 'silent'
 // it then never counts as read by staying there.
 const FOCUS_AWAY =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [data-layer="ask"], [data-layer="composer"], .search-field'
+// Surfaces opened over or beside the reader (dialogs, menus, palette, Ask AI, composer) that
+// temporarily take focus without returning the user to the list.
+const READER_OVERLAY =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [data-layer="ask"], [data-layer="composer"]'
 // How long a conversation the cursor shows beside the list stays on screen before it counts as
 // read, so stepping through the list with J and K marks nothing read on the way.
 const READ_DWELL = 1000
@@ -494,10 +500,25 @@ export function App() {
     }
   }, [])
   // Keyboard focus is in the reader beside the list (side by side): the reader's keys apply there.
+  // Dialogs, menus, composers and Ask AI opened from the reader keep it active until focus
+  // returns to the list or navigation.
   const [inReader, setInReader] = useState(false)
   useEffect(() => {
-    const track = () =>
-      setInReader(!!document.activeElement?.closest('.thread-view'))
+    const track = (event: FocusEvent) => {
+      const active =
+        event.type === 'focusout'
+          ? event.relatedTarget instanceof Element
+            ? event.relatedTarget
+            : null
+          : document.activeElement
+      if (!active) return
+      if (active.closest('.thread-view')) {
+        setInReader(true)
+      } else if (!active.closest(READER_OVERLAY)) {
+        if (active.closest('.list-pane')) explicitOpen.current = null
+        setInReader(false)
+      }
+    }
     document.addEventListener('focusin', track)
     document.addEventListener('focusout', track)
     return () => {
@@ -530,6 +551,7 @@ export function App() {
   accountsRef.current = accounts
   const [accountSetup, setAccountSetup] = useState<{ personal?: boolean; replaceAccountId?: string } | null>(null)
   const [accountNavigation, setAccountNavigation] = useState<{
+    messageId?: string
     accountId: string
     id: string
     draft: boolean
@@ -780,6 +802,11 @@ export function App() {
   const selectedRef = useRef(selected)
   selectedRef.current = selected
   const [thread, setThread] = useState<Thread | null>(null)
+  const [threadOwner, setThreadOwner] = useState<{ id: string; accountId: string } | null>(null)
+  const threadOwnerRef = useRef(threadOwner)
+  threadOwnerRef.current = threadOwner
+  const openThreadOwner =
+    thread && threadOwner?.id === thread.id ? threadOwner.accountId : null
   const threadRef = useRef<Thread | null>(null)
   threadRef.current = thread
   const [checked, setChecked] = useState<string[]>([])
@@ -875,17 +902,28 @@ export function App() {
   const [askRequest, setAskRequest] = useState<{ key: number; accountId: string; chat: string; question?: string } | null>(null)
   const [askFocus, setAskFocus] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
-  const [splitUndo, setSplitUndo] = useState<{
+  const [receiving, setReceiving] = useState<string | null>(null)
+  const localUndoButton = useRef<HTMLButtonElement>(null)
+  const [localUndo, setLocalUndo] = useState<{
+    accountId: string
+    id: string
+    name: string
+    undo: string
+    keyboard: boolean
+  } | {
     accountId: string
     threadId: string
     classification: Request<'correctSplit'>['classification']
     expectedCorrectionRevision: number
   } | null>(null)
+  useLayoutEffect(() => {
+    if (localUndo && 'undo' in localUndo && localUndo.keyboard) localUndoButton.current?.focus()
+  }, [localUndo])
   useEffect(() => {
-    if (!splitUndo) return
-    const timer = setTimeout(() => setSplitUndo(null), 10000)
+    if (!localUndo) return
+    const timer = setTimeout(() => setLocalUndo(null), 10000)
     return () => clearTimeout(timer)
-  }, [splitUndo])
+  }, [localUndo])
   const [insert, setInsert] = useState<{ id: number; text: string } | null>(null)
   const chat = useAi()
   // Conversations with a reply Volplane AI drafted, waiting on its card.
@@ -992,7 +1030,9 @@ export function App() {
   const readIntentVersion = useRef(0)
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
   const status = snapshot.status
-  useEffect(() => setSplitUndo(null), [status.account?.id])
+  useEffect(() => {
+    setLocalUndo((value) => value && 'undo' in value && allInboxesRef.current ? value : null)
+  }, [status.account?.id])
   accountRef.current = status.account?.id ?? null
   const connected = status.connection === 'connected'
   // Asked while the sign-in screen shows, before any mail is stored.
@@ -1031,31 +1071,35 @@ export function App() {
     id && listAll ? (allAccounts.get(id) ?? null) : (status.account?.id ?? null)
   // The conversations waiting on the user's reply, for the line over the Inbox (or All inboxes),
   // read again shortly after the lists change.
-  const [waiting, setWaiting] = useState<Result<'waiting'> | null>(null)
-  // Whether main has answered once since the window opened: the list's first paint waits for it
-  // (`listLayoutKnown`), so the line never lands over rows already drawn.
-  const [waitingAnswered, setWaitingAnswered] = useState(false)
+  // Only debounce refreshes within the same Inbox. An account switch needs
+  // both answers before drawing the rows, even when the previous Inbox had a line.
+  const lineScope = status.account && !popupId ? (listAll ? 'all' : 'account:' + status.account.id) : null
+  const [waitingResult, setWaitingResult] = useState<{ scope: string; value: Result<'waiting'> | null }>()
+  const waitingAnswered = !lineScope || waitingResult?.scope === lineScope
+  const waiting = waitingResult?.scope === lineScope ? waitingResult.value : null
   const accountsRevision = accounts?.accounts.map((item) => item.revision ?? 0).join(',')
+  const deliveries = useDeliveries(
+    chat.status?.delivery?.version,
+    lineScope,
+    listAll,
+    JSON.stringify([listAll ? accountsRevision : status.revision, chat.status?.accountProviders])
+  )
   useEffect(() => {
-    if (!status.account || popupId) {
-      setWaiting(null)
-      return
-    }
+    if (!lineScope) return
     let active = true
     const timer = setTimeout(() => {
       void Promise.resolve()
         .then(() => window.volplane.waiting(listAll ? { all: true } : {}))
         .then(
-          (value) => active && setWaiting(value),
-          () => active && setWaiting(null)
+          (value) => active && setWaitingResult({ scope: lineScope, value }),
+          () => active && setWaitingResult({ scope: lineScope, value: null })
         )
-        .finally(() => active && setWaitingAnswered(true))
     }, waitingAnswered ? 250 : 0)
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [status.account?.id, status.revision, listAll, snapshot.rows, allRows, accountsRevision])
+  }, [lineScope, status.revision, listAll, snapshot.rows, allRows, accountsRevision])
   // The message whose sender popover is open, and the senders the user unsubscribed from in the
   // account on screen (lowercased).
   const [senderFor, setSenderFor] = useState<string | null>(null)
@@ -1220,7 +1264,13 @@ export function App() {
   const focusView = (keyboard = false, held?: () => boolean) => {
     const generation = accountGeneration.current
     return requestAnimationFrame(() => {
-      if (generation !== accountGeneration.current || focusHeld() || held?.()) return
+      if (
+        generation !== accountGeneration.current ||
+        focusHeld() ||
+        held?.() ||
+        (explicitOpen.current !== null && explicitOpen.current === openVersion.current)
+      )
+        return
       const active = document.activeElement
       if (!keyboard && active && active !== document.body && !active.closest('[data-thread]'))
         return
@@ -1595,7 +1645,7 @@ export function App() {
         ...(source ? { source } : {})
       })
       if (accountIsCurrent(accountId, generation)) {
-        setSplitUndo({ accountId, threadId: thread.id, classification: previous,
+        setLocalUndo({ accountId, threadId: thread.id, classification: previous,
           expectedCorrectionRevision: saved.correctionRevisions[thread.id]! })
         await reloadWorkflow()
       }
@@ -1603,15 +1653,32 @@ export function App() {
       if (accountIsCurrent(accountId, generation)) setError(errorMessage(error))
     }
   }
-  const undoSplit = async () => {
-    const input = splitUndo, generation = accountGeneration.current
-    if (!input) return
-    setSplitUndo(null)
+  const receiveDelivery = async ({ id, name, accountId }: Delivery, keyboard: boolean) => {
+    setReceiving(id)
     try {
+      const undo = await window.volplane.aiReceived({ id, accountId })
+      if (!undo || (accountRef.current !== accountId && !allInboxesRef.current)) return
+      setLocalUndo({ id, accountId, name, undo, keyboard })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setReceiving(null)
+    }
+  }
+  const undoLocal = async () => {
+    const input = localUndo, generation = accountGeneration.current
+    if (!input) return
+    setLocalUndo(null)
+    try {
+      if ('undo' in input) {
+        const { id, accountId, undo } = input
+        await window.volplane.aiReceived({ id, accountId, undo })
+        return
+      }
       await window.volplane.correctSplit({ ...input, undo: true })
       if (accountIsCurrent(input.accountId, generation)) await reloadWorkflow()
     } catch (error) {
-      if (accountIsCurrent(input.accountId, generation)) setError(errorMessage(error))
+      if ('undo' in input || accountIsCurrent(input.accountId, generation)) setError(errorMessage(error))
     }
   }
   // Move to Split: the conversation's place among the custom splits, chosen by the user.
@@ -2261,7 +2328,7 @@ export function App() {
     focusView()
   }, [ready, rows.length > 0])
   // A citation opened from another conversation is expanded and focused once that thread loads.
-  const pendingCitation = useRef<{ id: string; held: () => boolean } | null>(null)
+  const pendingCitation = useRef<{ id: string; held: () => boolean; turn: number | null } | null>(null)
   // A layout effect, so the new conversation's focus and expansion settle in the same task as
   // the conversation itself rather than waiting on the next key.
   useLayoutEffect(() => {
@@ -2280,7 +2347,7 @@ export function App() {
           citation.id
         ])
       ])
-      focusMessage(citation.id, citation.held)
+      focusMessage(citation.id, citation.held, citation.turn ?? undefined)
       return
     }
     setActiveMessage((previous) =>
@@ -2300,11 +2367,16 @@ export function App() {
             .map((message) => message.id)
     })
   }, [thread?.id])
-  const focusMessage = (id: string, held = focusHeld) => {
+  const readerFocusVersion = useRef(0)
+  const focusMessage = (id: string, held = focusHeld, keepTurn?: number) => {
     setActiveMessage(id)
+    const turn = keepTurn ?? ++readerFocusVersion.current
     requestAnimationFrame(() => {
-      if (held()) return
-      document.querySelector<HTMLButtonElement>(`[data-message="${id}"] .message-header`)?.focus()
+      if (turn !== readerFocusVersion.current || held()) return
+      const target =
+        document.querySelector<HTMLButtonElement>(`[data-message="${id}"] .message-header`) ??
+        readerRef.current
+      target?.focus()
     })
   }
   const moveMessage = (step: number) => {
@@ -2543,9 +2615,13 @@ export function App() {
     if (row)
       setKeptRead({ ...row, unread: false, labels: row.labels.filter((label) => label !== 'UNREAD') })
   }
+  // A deliberate open (`passing = false`) in flight or viewing an explicitly opened conversation:
+  // passive side-by-side preview must not supersede it until the user returns to the list.
+  const explicitOpen = useRef<number | null>(null)
   // A move the user made: the conversation it lands on may count as read after it stays, and a
   // read conversation kept in the Unread filter goes.
   const moveCursor = (id: string) => {
+    explicitOpen.current = null
     cursorMoved.current = id
     setKeptRead(null)
   }
@@ -2572,7 +2648,8 @@ export function App() {
     const owner = rowAccount(id)
     if (owner && owner !== accountRef.current) {
       ++openVersion.current
-      setSelected(id)
+      if (!passing) explicitOpen.current = openVersion.current
+      if (passing || rowsRef.current.some((row) => row.id === id)) setSelected(id)
       try {
         await follow(owner)
       } catch (e) {
@@ -2583,26 +2660,38 @@ export function App() {
       return openRef.current(id, cited, passing, dwells)
     }
     const version = ++openVersion.current
+    const focusTurn = passing ? null : ++readerFocusVersion.current
+    const openedAccount = accountRef.current
+    if (!passing) explicitOpen.current = version
     timingStart('open', id)
     const readIntent = readIntentVersion.current
     // A source opened from Ask AI asked for focus; anything else leaves it in Ask AI. Neither
     // takes it from text the user went on to type while the conversation loaded.
     const held = passing ? () => true : heldSince(!!cited)
-    if (cited) pendingCitation.current = { id: cited, held }
-    setSelected(id)
+    if (cited) pendingCitation.current = { id: cited, held, turn: focusTurn }
+    if (passing || rowsRef.current.some((row) => row.id === id)) setSelected(id)
     if (!passing) setChecked([])
     setOpening(true)
     setError(null)
     // Drawn at once, so the reader is there when focus moves on the next frame: after a menu or
     // a search result opened the conversation, that frame could come before React's own render
     // and leave focus nowhere. The cached copy takes focus too, rather than after the refresh.
-    const show = (value: Thread) => {
-      flushSync(() => setThread(value))
+    const show = (value: Thread, focus = true) => {
+      flushSync(() => {
+        setThread(value)
+        if (openedAccount) setThreadOwner({ id: value.id, accountId: openedAccount })
+        if (cited && value.messages.some((message) => message.id === cited)) {
+          setExpandedMessages((previous) =>
+            previous.includes(cited) ? previous : [...previous, cited]
+          )
+        }
+      })
       timingEnd('open')
+      if (!focus || focusTurn === null) return
       requestAnimationFrame(() => {
-        if (version !== openVersion.current || held()) return
+        if (version !== openVersion.current || focusTurn !== readerFocusVersion.current || held()) return
         if (cited && value.messages.some((message) => message.id === cited))
-          focusMessage(cited, held)
+          focusMessage(cited, held, focusTurn)
         else readerRef.current?.focus()
       })
     }
@@ -2664,11 +2753,13 @@ export function App() {
       if (version !== openVersion.current) return
       const value = await refresh(cached)
       if (version === openVersion.current && value !== cached) {
-        show(value)
+        // Update refreshed content without reclaiming focus after the user moved on (e.g. Escape).
+        show(value, !!(cited && !cached.messages.some((message) => message.id === cited)))
         await markRead(value)
       }
     } catch (e) {
       if (cited) pendingCitation.current = null
+      if (explicitOpen.current === version) explicitOpen.current = null
       if (version === openVersion.current) setError(errorMessage(e))
     } finally {
       if (version === openVersion.current) setOpening(false)
@@ -2694,8 +2785,17 @@ export function App() {
     }
   }
   // Side by side: Escape or Left in the reader returns focus to the list, at the conversation the
-  // reader still shows.
-  const toList = () => focusRow(selectedRef.current ?? rows[0]?.id ?? null)
+  // reader still shows (or the preserved cursor when an unlisted conversation was opened).
+  const toList = () => {
+    explicitOpen.current = null
+    readerFocusVersion.current++
+    setInReader(false)
+    const target =
+      selectedRef.current && rowsRef.current.some((row) => row.id === selectedRef.current)
+        ? selectedRef.current
+        : (rowsRef.current[0]?.id ?? null)
+    focusRow(target)
+  }
   // Search, a composer, the palette or Ask AI taking over ends any read on its way.
   useEffect(() => {
     if (palette || searchOpen || activeDraft || askOpen) stopReading()
@@ -2717,11 +2817,12 @@ export function App() {
   // shows (J and K there open the next on purpose).
   useEffect(() => {
     if (!sideBySide || !ready || popupId || activeDraft || reading) return
+    if (explicitOpen.current !== null && explicitOpen.current === openVersion.current) return
     if (!selected) {
       if (thread) back('pointer')
       return
     }
-    if (thread?.id === selected && rowAccount(selected) === accountRef.current) return
+    if (thread?.id === selected && (openThreadOwner ?? rowAccount(selected)) === accountRef.current) return
     void openRef.current(selected, undefined, true, cursorMoved.current === selected)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sideBySide, ready, selected, thread?.id, !!activeDraft, reading, status.account?.id])
@@ -2755,9 +2856,12 @@ export function App() {
     focusRow(row.id)
   }
   const back = (origin: 'keyboard' | 'pointer' = 'keyboard') => {
+    explicitOpen.current = null
     ++openVersion.current
     setOpening(false)
+    setInReader(false)
     setThread(null)
+    setThreadOwner(null)
     if (origin === 'keyboard') requestAnimationFrame(() => focusRow(selectedRef.current))
   }
   // Main discards the session on Cancel. A late page must neither hold a
@@ -2962,10 +3066,13 @@ export function App() {
     searchRequest.current = request
     // The next page comes as the list scrolls: what is checked and open stays.
     if (!more) {
+      explicitOpen.current = null
       cursorMoved.current = null
       setMailboxView(null)
       setChecked([])
+      setInReader(false)
       setThread(null)
+      setThreadOwner(null)
       ++openVersion.current
       setSearchResult(null)
     }
@@ -3088,8 +3195,12 @@ export function App() {
           ? [selected]
           : []
   const targetRows = rows.filter((row) => targets.includes(row.id))
-  // In All inboxes the targets belong to the account on screen (it follows the cursor).
-  const targetsHere = targets.every((id) => rowAccount(id) === status.account?.id)
+  // In All inboxes the targets belong to the account on screen (it follows the cursor); an open
+  // conversation keeps its verified owning account even when it is not listed in All inboxes.
+  const targetsHere = targets.every((id) =>
+    (reading && thread?.id === id && openThreadOwner ? openThreadOwner : rowAccount(id)) ===
+    status.account?.id
+  )
   const starred = reading
     ? thread!.messages.some((message) => message.labels.includes('STARRED'))
     : targetRows.length > 0 && targetRows.every((row) => row.labels?.includes('STARRED'))
@@ -3162,6 +3273,8 @@ export function App() {
     if (target) void switchAccount(target).catch((cause) => setError(errorMessage(cause)))
   }
   const openRowMenu = (id: string, at: Omit<RowMenu, 'id'>) => {
+    explicitOpen.current = null
+    setInReader(false)
     setSelected(id)
     setRowMenu({ id, ...at })
   }
@@ -3422,14 +3535,20 @@ export function App() {
     threadIds = targets,
     automatic: Automatic = false
   ) => {
-    if (!automatic) setSplitUndo(null)
+    if (!automatic) setLocalUndo(null)
     const account = status.account
     // A retry is the failed action's own, in its own account.
     const retry = automatic ? null : retryTarget
     if (!account || (!threadIds.length && !retry)) return
     // In All inboxes an action runs in the account of the conversations it names (never two at
     // once), which comes on screen first.
-    const owners = new Set(threadIds.map((id) => rowAccount(id) ?? account.id))
+    const owners = new Set(
+      threadIds.map((id) =>
+        threadRef.current?.id === id && threadOwnerRef.current?.id === id
+          ? threadOwnerRef.current.accountId
+          : (rowAccount(id) ?? account.id)
+      )
+    )
     if (!retry && owners.size > 1) return
     const [owner] = owners
     if (!retry && owner && owner !== account.id) {
@@ -3685,7 +3804,7 @@ export function App() {
     mode: PickerMode = 'applyLabel',
     ids: string[] | null = null,
     unlisted = false,
-    accountId = status.account?.id
+    accountId = (reading && openThreadOwner) || status.account?.id
   ) => {
     if (!status.account || !accountId) return
     const generation = accountGeneration.current, version = ++labelReadVersion.current
@@ -3693,10 +3812,12 @@ export function App() {
     const current = () =>
       version === labelReadVersion.current &&
       (accountIsCurrent(accountId, generation) || followedAway(session))
+    const pinned = ids ?? (reading && thread ? [thread.id] : null)
+    const pinnedUnlisted = unlisted || (ids === null && reading && !!thread && !visibleIds.has(thread.id))
     rememberFocus()
     setPickerMode(mode)
-    setPickerIds(ids)
-    setPickerUnlisted(unlisted)
+    setPickerIds(pinned)
+    setPickerUnlisted(pinnedUnlisted)
     setLabelQuery('')
     setLabels([])
     setLabelPicker(true)
@@ -3817,13 +3938,18 @@ export function App() {
   useLayoutEffect(() => {
     if (settingsLoaded && settings.aiCard === 'show' && settings.welcome === 'done' && aiMissing && !popupId) setAiCard(true)
   }, [settingsLoaded, settings.aiCard, settings.welcome, aiMissing])
-  // The list's first paint waits for what decides the room over its rows (the AI card, the waiting
-  // line), at most `LAYOUT_WAIT_MS`, so the rows aren't drawn and then pushed down.
+  // The list waits at most LAYOUT_WAIT_MS for the lines, logos and setup card.
+  const [layoutTimeout, setLayoutTimeout] = useState<string | null>()
+  const linesKnown = waitingAnswered && deliveries !== undefined
   useEffect(() => {
-    if (!loaded || listLaidOut) return
-    const timer = setTimeout(() => setListLaidOut(true), LAYOUT_WAIT_MS)
+    if (!loaded || (listLaidOut && linesKnown)) return
+    setLayoutTimeout(undefined)
+    const timer = setTimeout(() => {
+      setLayoutTimeout(lineScope)
+      setListLaidOut(true)
+    }, LAYOUT_WAIT_MS)
     return () => clearTimeout(timer)
-  }, [loaded, listLaidOut])
+  }, [loaded, listLaidOut, lineScope, linesKnown])
   // Beside the reader a sender with no logo takes no slot, so its row waits for the answer too.
   const firstLogosKnown =
     !sideBySide ||
@@ -3832,8 +3958,7 @@ export function App() {
       return !accountId || item.kind !== 'row' || rowLogo.answered(rowLogoItem(accountId, item.row))
     })
   const listLayoutKnown =
-    listLaidOut ||
-    (settingsLoaded && !!ai.status && (waitingAnswered || !status.account || !!popupId) && firstLogosKnown)
+    listLaidOut || (linesKnown && settingsLoaded && !!ai.status && firstLogosKnown)
   useLayoutEffect(() => {
     if (loaded && listLayoutKnown && !listLaidOut) setListLaidOut(true)
   }, [loaded, listLayoutKnown, listLaidOut])
@@ -3990,7 +4115,10 @@ export function App() {
     // must be able to consume its queued notification/draft navigation immediately.
     accountTransition.current = false
     flushSync(() => {
+      explicitOpen.current = null
+      setInReader(false)
       setThread(null)
+      setThreadOwner(null)
       threadRef.current = null
       setChecked([])
       setRowMenu(null)
@@ -4150,17 +4278,17 @@ export function App() {
       throw cause
     }
   }
+  const routeAccount = (value: { accountId: string; id: string; messageId?: string }, draft: boolean) => {
+    setAccountNavigation({ ...value, draft })
+    void switchAccount(value.accountId).catch((cause) => {
+      setAccountNavigation(null)
+      setError(errorMessage(cause))
+    })
+  }
   useEffect(() => {
     if (popupId) return
-    const route = (value: { accountId: string; id: string }, draft: boolean) => {
-      setAccountNavigation({ ...value, draft })
-      void switchAccount(value.accountId).catch((cause) => {
-        setAccountNavigation(null)
-        setError(errorMessage(cause))
-      })
-    }
-    const stopThread = window.volplane.onOpenAccountThread?.((value) => route(value, false))
-    const stopDraft = window.volplane.onOpenAccountDraft?.((value) => route(value, true))
+    const stopThread = window.volplane.onOpenAccountThread?.((value) => routeAccount(value, false))
+    const stopDraft = window.volplane.onOpenAccountDraft?.((value) => routeAccount(value, true))
     const stopChat = window.volplane.onOpenAiChat?.((value) => {
       const open = () => {
         setAskRequest({ key: Date.now(), accountId: value.accountId, chat: value.id })
@@ -4187,7 +4315,7 @@ export function App() {
       return
     setAccountNavigation(null)
     if (accountNavigation.draft) void openDraft(accountNavigation.id)
-    else void open(accountNavigation.id)
+    else void open(accountNavigation.id, accountNavigation.messageId)
   }, [accountNavigation, status.account?.id])
   const threadAi = async (task: 'summary' | 'replies') => {
     if (!status.account || !thread) return
@@ -4354,7 +4482,7 @@ export function App() {
       hasTabs: !!status.account && !activeDraft && splitStrip,
       canCancelAction: latestAction?.state === 'queued' && !pending,
       canUndoDraft: !!discarding.pending && !activeDraft,
-      canUndoSplit: !!splitUndo && !activeDraft,
+      canUndoLocal: !!localUndo && !activeDraft,
       // An action or an Undo on its way: Z queues behind it rather than waiting for it to end.
       actionPending: !!pendingAction,
       // A step back in the journal, or an action still on its way (its Undo queues behind it).
@@ -4525,7 +4653,7 @@ export function App() {
       undo: () => {
         // A draft discarded just now comes back before any mail action is undone.
         if (discarding.pending) return discarding.undo()
-        if (splitUndo) return void undoSplit()
+        if (localUndo) return void undoLocal()
         readIntentVersion.current++
         // In All inboxes the action is undone in its own account; its conversation comes back at
         // the cursor, which brings that account on screen.
@@ -4541,7 +4669,10 @@ export function App() {
           setAllRows(view.all)
           setSearchResult(view.search)
           setWorkflow(view.workflow)
-          if (view.thread && !thread && !elsewhere) setThread(view.thread)
+          if (view.thread && !thread && !elsewhere) {
+            setThread(view.thread)
+            if (status.account) setThreadOwner({ id: view.thread.id, accountId: status.account.id })
+          }
           setSelected(view.selected)
           requestAnimationFrame(() =>
             view.reading ? readerRef.current?.focus() : focusRow(view.selected)
@@ -4948,6 +5079,7 @@ export function App() {
       (connected && status.sync !== 'syncing' && status.sync !== 'error' && status.sync !== 'offline' && !!status.lastSync))
   // The line over the Inbox (or All inboxes) naming who waits on a reply: the newest two people and
   // how many more.
+  const receivedId = localUndo && 'undo' in localUndo ? localUndo.id : null
   const waitingShown = listLayoutKnown && inboxActive && filter === 'all' && (waiting?.total ?? 0) > 0
   const waitingPeople = [...new Set((waiting?.rows ?? []).map((row) => displaySender(row.from)))]
   const waitingNames = `${waitingPeople.slice(0, 2).join(', ')}${waitingPeople.length > 2 ? ` +${waitingPeople.length - 2}` : ''}`
@@ -5077,6 +5209,7 @@ export function App() {
       ai.status.topics.accountId === status.account?.id &&
       'Sorting new mail into splits',
     ai.status?.drafting && 'Drafting replies',
+    ai.status?.delivery?.running && 'Checking deliveries',
     // Only while it moves: a download that reached its estimate, or that has gone quiet (waiting on
     // Gmail, paused for quota), keeps the bar out of sight.
     status.backfill &&
@@ -5624,9 +5757,14 @@ export function App() {
           </div>
         )}
         <div className="panes">
+          {/* Keep the rows mounted for measurement and keyboard focus on a view change.
+              Reveal the Inbox once both lines above it have their own answers. */}
           {listShown && (
-            <div className="list-pane">
-              {aiCard && listLayoutKnown && inboxActive && !listAll && status.account && (
+            <div
+              className="list-pane"
+              aria-busy={inboxActive && filter === 'all' && !linesKnown && layoutTimeout !== lineScope}
+            >
+              {aiCard && aiMissing && !deliveries?.offer && listLayoutKnown && inboxActive && !listAll && status.account && (
                 <AiSetupCard
                   key={status.account.id}
                   ai={ai}
@@ -5638,6 +5776,10 @@ export function App() {
                   }}
                 />
               )}
+              {listLayoutKnown && inboxActive && filter === 'all' && settings.welcome === 'done' &&
+                deliveries?.offer && (
+                  <DeliveryOffer key={deliveries.offer.accountId} offer={deliveries.offer} onReturn={toList} />
+                )}
               {waitingShown && (
                 <button
                   type="button"
@@ -5650,6 +5792,20 @@ export function App() {
                   <span className="waiting-names">{waitingNames}</span>
                 </button>
               )}
+              {listLayoutKnown && inboxActive && filter === 'all' && deliveries?.rows.map((parcel) => (
+                parcel.id !== receiving && parcel.id !== receivedId && (
+                  <DeliveryLine
+                    key={parcel.id}
+                    parcel={parcel}
+                    onReceive={(keyboard) => void receiveDelivery(parcel, keyboard)}
+                    onOpen={() => {
+                      const { accountId, source } = parcel
+                      if (accountId === status.account?.id) void open(source.threadId, source.id)
+                      else routeAccount({ accountId, id: source.threadId, messageId: source.id }, false)
+                    }}
+                  />
+                )
+              ))}
               {/* Results announced to a screen reader; on screen the list itself says it. */}
               {searchActive && !!searchResult?.rows.length && (
                 <p className="visually-hidden" role="status">
@@ -6086,12 +6242,16 @@ export function App() {
         </div>
       )}
       <div className="toasts">
-        {splitUndo && (
+        {localUndo && (
           <div className="toast" role="status">
-            <span className="toast-text">Conversation sorted</span>
-            <button className="text-button" onClick={() => void undoSplit()}>
-              Undo <Kbd binding={command('undo').binding} />
-            </button>
+            <span className="toast-text">
+              {'undo' in localUndo ? <>Received <bdi>{localUndo.name}</bdi></> : 'Conversation sorted'}
+            </span>
+            {!discarding.pending && (
+              <button ref={localUndoButton} className="text-button" onClick={() => void undoLocal()}>
+                Undo <Kbd binding={command('undo').binding} />
+              </button>
+            )}
           </div>
         )}
         {toastVisible && latestAction && !pendingAction && (
@@ -6103,8 +6263,11 @@ export function App() {
           >
             <span className="toast-text">{actionLabel}</span>
             {/* Undo is offered where Z would act: on the action it names, or after an Undo (then
-                for the step before). A failed or older action keeps none. */}
-            {command('undo').enabled &&
+                for the step before). A failed or older action keeps none, nor when a draft or
+                local Undo takes Z first. */}
+            {!discarding.pending &&
+              !localUndo &&
+              command('undo').enabled &&
               undoSteps.length > 0 &&
               (latestAction.undoOf ||
                 batchesOf(latestAction, operationList).some((value) => value.id === undoSteps[0]!.id)) && (
@@ -6189,7 +6352,7 @@ export function App() {
         {pendingAction && (
           <div className="toast" role="status">
             <span className="toast-text">{pendingAction}</span>
-            {pendingAction !== 'Undone' && command('undo').enabled && (
+            {pendingAction !== 'Undone' && !discarding.pending && !localUndo && command('undo').enabled && (
               <button className="text-button" onClick={() => command('undo').execute()}>
                 {command('undo').label}
                 <Kbd binding={command('undo').binding} />

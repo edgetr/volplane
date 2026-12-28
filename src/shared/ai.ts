@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Delivery } from './deliveries'
 import { Split } from './workflow'
 import { Header } from './drafts'
 import { AGENT_FILES, AGENT_LIMITS, AgentAccessSchema, AgentRunStateSchema, CodingAgentSchema } from './agents'
@@ -790,6 +791,9 @@ export const AiStatus = z
     autoDrafts: z.array(Id).max(400).optional(),
     // Drafting replies is running for the account on screen (shown in the activity indicator).
     drafting: z.boolean().optional(),
+    delivery: z.object({
+      version: z.number(), running: z.boolean(), cost: z.number().nullable()
+    }).strict().optional(),
     // Learning the writing style of the account on screen, and a preview of it.
     style: StyleRun.nullable().optional(),
     stylePreview: StylePreview.nullable().optional(),
@@ -860,6 +864,13 @@ export const AutoDraftStatus = z
 export type AutoDraftStatus = z.infer<typeof AutoDraftStatus>
 export const aiRequests = {
   aiStatus: Empty,
+  aiDeliveries: z.object({ all: z.boolean() }).strict(),
+  aiDeliveryConsent: z.object({
+    accountId: Id,
+    allow: z.boolean(),
+    previous: z.literal(false).optional()
+  }).strict(),
+  aiReceived: z.object({ accountId: Id, id: z.string().uuid(), undo: z.string().uuid().optional() }).strict(),
   // Key settings name the account they were made for; main refuses them for another one.
   aiSetKey: z.object({ provider: AiProvider, key: z.string().trim().min(8).max(512), accountId: Id.optional() }).strict(),
   aiRemoveKey: z.object({ provider: AiProvider, accountId: Id.optional() }).strict(),
@@ -1007,6 +1018,12 @@ export function shownPayload(value: unknown): string {
 }
 export const aiResults = {
   aiStatus: AiStatus,
+  aiDeliveries: z.object({
+    rows: z.array(Delivery).max(3),
+    offer: z.object({ accountId: Id, email: z.string() }).strict().nullable()
+  }).strict(),
+  aiDeliveryConsent: z.null(),
+  aiReceived: z.string().uuid().nullable(),
   aiSetKey: AiStatus,
   aiRemoveKey: AiStatus,
   aiProvider: AiStatus,

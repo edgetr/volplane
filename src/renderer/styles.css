@@ -1159,6 +1159,10 @@ button.tab:hover {
   display: flex;
   flex-direction: column;
 }
+.list-pane[aria-busy='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
 .workspace.split .list-pane {
   flex: 0 0 var(--list-width);
   box-shadow: inset -1px 0 0 var(--line);
@@ -2450,7 +2454,7 @@ textarea,
 :root[data-theme='dark'] .sender-mark.icon {
   background: #fff;
 }
-/* The Inbox's line naming who waits on a reply. */
+/* Quiet lines above the Inbox for replies and deliveries. */
 .waiting-line {
   display: flex;
   align-items: baseline;
@@ -2485,6 +2489,26 @@ textarea,
 /* Aligned with the date labels, over the senders. */
 .workspace.split .waiting-line {
   padding-left: 38px;
+}
+/* The action stays at the end of the line even when the name is very long, over the rows' dates. */
+.parcel-line {
+  display: flex;
+  align-items: center;
+  margin: 0 8px 4px;
+  font-size: 0.8571rem;
+}
+.parcel-line .waiting-line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-right: 8px;
+}
+.parcel-line .text-button {
+  flex: none;
+  margin-right: 20px;
+}
+.workspace.split .parcel-line .text-button {
+  margin-right: 16px;
 }
 /* Composer */
 .composer {
@@ -6739,6 +6763,19 @@ textarea,
 .ai-setup-card p {
   margin: 0;
   color: var(--ink-2);
+}
+.delivery-offer {
+  overflow-wrap: anywhere;
+  max-height: 45%;
+  overflow: auto;
+}
+.delivery-policy {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.delivery-policy:hover {
+  color: var(--ink);
 }
 .ai-card-key {
   display: flex;

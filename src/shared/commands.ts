@@ -187,7 +187,7 @@ export type CommandContext = {
   canUndo?: boolean
   // A discarded draft is still within its Undo; local, so it needs no connection.
   canUndoDraft?: boolean
-  canUndoSplit?: boolean
+  canUndoLocal?: boolean
   // An action shown optimistically is still on its way; Undo queues behind it.
   actionPending?: boolean
   hasOperation?: boolean
@@ -578,7 +578,7 @@ const definitions: Definition[] = [
     binding: 'Z',
     enabled: (context) =>
       !!context.canUndoDraft ||
-      !!context.canUndoSplit ||
+      !!context.canUndoLocal ||
       (!!(context.actionCanModify ?? context.canModify) &&
         !!context.canUndo &&
         (!context.busy || !!context.actionPending)),

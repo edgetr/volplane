@@ -906,3 +906,380 @@ it('the navigation starts as its kept setting leaves it, sliding only once the w
   const css = readFileSync(resolve('src/renderer/styles.css'), 'utf8')
   expect(css).toMatch(/\.app-shell:not\(\[data-settled\]\) > \.sidebar \{\s*transition: none;\s*\}/)
 })
+
+it('suppresses the mailbox toast Undo button while a delivery receipt Undo holds Z', async () => {
+  const state = mount({ journal: true, undoes: true })
+  const parcelId = '00000000-0000-4000-8000-000000000001'
+  const token = '00000000-0000-4000-8000-000000000002'
+  let received = false
+  Object.assign(window.volplane, {
+    aiDeliveries: vi.fn(async () => ({
+      rows: received
+        ? []
+        : [{ accountId: 'work', id: parcelId, name: 'Blue bowl', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const }],
+      offer: null
+    })),
+    aiReceived: vi.fn(async ({ undo }: { undo?: string }) => {
+      received = !undo
+      return undo ? null : token
+    })
+  })
+  state.reopen()
+  const receive = await screen.findByRole('button', { name: 'Already got it, Blue bowl' })
+  await waitFor(() => expect(focusedRow()).toBe('w1'))
+  // Archive w1, then click Already got it before the archive toast disappears.
+  await state.user.keyboard('e')
+  const archiveToast = (await screen.findByText(/Marked done/)).closest('.toast') as HTMLElement
+  expect(within(archiveToast).getByRole('button', { name: /Undo/ })).toBeTruthy()
+  await state.user.click(receive)
+  const receiptToast = (await screen.findByText(/Received/)).closest('.toast') as HTMLElement
+  expect(within(receiptToast).getByRole('button', { name: /Undo/ })).toBeTruthy()
+  // The archive toast must not offer Undo while Z would undo the delivery receipt instead.
+  expect(within(archiveToast).queryByRole('button', { name: /Undo/ })).toBeNull()
+  // Undoing the receipt restores the parcel without touching the archive, then archive Undo works.
+  await state.user.click(within(receiptToast).getByRole('button', { name: /Undo/ }))
+  expect(state.bridge.undoAction).not.toHaveBeenCalled()
+  const restoredUndo = await within(archiveToast).findByRole('button', { name: /Undo/ })
+  await state.user.click(restoredUndo)
+  await waitFor(() => expect(state.bridge.undoAction).toHaveBeenCalledTimes(1))
+}, 10000)
+
+it('opening a delivery in split view marks an unread Inbox thread read and preserves cursor for archived sources', async () => {
+  const state = mount()
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn(async (input: { id: string }) => (input.id === 'w-archived' ? archived : baseThread(input))),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w-archived' ? archived : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000010', name: 'Inbox parcel', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000011', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  const inboxParcel = await screen.findByRole('button', { name: /Expected today Inbox parcel/ })
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Clicking an unread parcel outside the current selection must open deliberately (read + refresh), not passively.
+  await state.user.click(inboxParcel)
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+  await waitFor(() => expect(reads(state.bridge)).toContain('work:w2'))
+  expect(window.volplane.refreshThread).toHaveBeenCalledWith({ accountId: 'work', id: 'w2' })
+  // Opening an archived parcel opens it in the reader, keeps the Inbox cursor on w2, and Escape returns focus there.
+  const archivedParcel = screen.getByRole('button', { name: /Out for delivery Archived parcel/ })
+  await state.user.click(archivedParcel)
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  expect(window.volplane.refreshThread).toHaveBeenCalledWith({ accountId: 'work', id: 'w-archived' })
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(focusedRow()).toBe('w2'))
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+}, 10000)
+
+it('Escape during a delayed delivery refresh keeps focus in the list, and archived All inboxes deliveries keep actions', async () => {
+  const state = mount()
+  let finishRefresh: ((value: { id: string; messages: Message[] }) => void) | null = null
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn(async (input: { id: string }) => (input.id === 'w-archived' ? archived : baseThread(input))),
+    refreshThread: vi.fn((input: { accountId: string; id: string }) => {
+      if (input.id === 'w2')
+        return new Promise<{ id: string; messages: Message[] }>((resolve) => {
+          finishRefresh = resolve
+        })
+      return input.id === 'w-archived' ? Promise.resolve(archived) : baseRefresh(input)
+    }),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000020', name: 'Inbox parcel', source: { id: 'w2-message', threadId: 'w2' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000021', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  const inboxParcel = await screen.findByRole('button', { name: /Expected today Inbox parcel/ })
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Open listed delivery, press Escape while Gmail refresh is pending, then resolve refresh.
+  await state.user.click(inboxParcel)
+  await waitFor(() => expect(shown()).toBe('w2 subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await waitFor(() => expect(finishRefresh).toBeTruthy())
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(focusedRow()).toBe('w2'))
+  await act(async () => {
+    finishRefresh!({ id: 'w2', messages: [{ ...message('w2'), text: 'Refreshed body' }] })
+  })
+  await wait(80)
+  expect(focusedRow()).toBe('w2')
+  // In All inboxes, opening an archived delivery in the active account keeps Star / unread / Labels enabled.
+  await state.user.keyboard('ga')
+  await screen.findByRole('heading', { name: 'All inboxes' })
+  const archivedParcel = await screen.findByRole('button', { name: /Out for delivery Archived parcel/ })
+  await state.user.click(archivedParcel)
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await state.user.keyboard('s')
+  await waitFor(() =>
+    expect(
+      state.bridge.prepareAction.mock.calls.some(
+        ([input]) => input.accountId === 'work' && input.action === 'star' && input.threadIds.includes('w-archived')
+      )
+    ).toBe(true)
+  )
+}, 10000)
+
+it('dialog actions, command palette, Ask AI and same-thread delivery citations keep the right conversation and expand the cited message', async () => {
+  const state = mount()
+  const multiThread = {
+    id: 'w1',
+    messages: [
+      {
+        id: 'w1-older',
+        threadId: 'w1',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'w1 subject',
+        date: 1,
+        labels: ['INBOX'],
+        text: 'Older cited parcel update',
+        html: '',
+        attachments: []
+      },
+      {
+        id: 'w1-newer',
+        threadId: 'w1',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'w1 subject',
+        date: 2,
+        labels: ['INBOX'],
+        text: 'Newer follow-up message',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const archived = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived parcel subject',
+        date: 5,
+        labels: [],
+        text: 'Archived parcel body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    labels: vi.fn(async () => [{ id: 'Label_Orders', name: 'Orders', type: 'user' as const }]),
+    thread: vi.fn(async (input: { id: string }) =>
+      input.id === 'w1' ? multiThread : input.id === 'w-archived' ? archived : baseThread(input)
+    ),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w1' ? multiThread : input.id === 'w-archived' ? archived : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async () => ({
+      rows: [
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000030', name: 'Same-thread parcel', source: { id: 'w1-older', threadId: 'w1' }, outForDelivery: false, verdict: 'show' as const },
+        { accountId: 'work', id: '00000000-0000-4000-8000-000000000031', name: 'Archived parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: true, verdict: 'show' as const }
+      ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  await waitFor(() => expect(shown()).toBe('w1 subject'))
+  // Clicking a delivery citing a collapsed earlier message in the already-previewed thread expands and focuses it.
+  const olderHeader = () => document.querySelector<HTMLButtonElement>('[data-message="w1-older"] .message-header')
+  await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('false'))
+  await state.user.click(await screen.findByRole('button', { name: /Expected today Same-thread parcel/ }))
+  await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('true'))
+  await waitFor(() => expect(document.activeElement).toBe(olderHeader()))
+  // Open the archived delivery in split view: Labels (L), Move (V), Ask AI (⌘J) and Palette Trash must target w-archived, never w1.
+  await state.user.click(screen.getByRole('button', { name: /Out for delivery Archived parcel/ }))
+  await waitFor(() => expect(shown()).toBe('Archived parcel subject'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Ask AI keeps the archived conversation open instead of snapping back to w1.
+  await state.user.keyboard('{Meta>}j{/Meta}')
+  await wait(50)
+  expect(shown()).toBe('Archived parcel subject')
+  await state.user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Labels dialog (L) prepares applyLabel on w-archived.
+  await state.user.keyboard('l')
+  await state.user.click(await screen.findByRole('button', { name: 'Orders' }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'applyLabel', labelId: 'Label_Orders', threadIds: ['w-archived'] })
+    )
+  )
+  // Move dialog (V) prepares move on w-archived.
+  await state.user.keyboard('v')
+  await state.user.click(await screen.findByRole('button', { name: 'Orders' }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'move', labelId: 'Label_Orders', threadIds: ['w-archived'] })
+    )
+  )
+  // Command palette Move to Trash prepares trash on w-archived.
+  await state.user.keyboard('{Meta>}k{/Meta}')
+  const paletteInput = await screen.findByRole('combobox')
+  await state.user.type(paletteInput, 'Move to Trash')
+  await state.user.keyboard('{Enter}')
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'trash', threadIds: ['w-archived'] })
+    )
+  )
+  expect(
+    state.bridge.prepareAction.mock.calls.some(
+      ([input]) => ['applyLabel', 'move', 'trash'].includes(input.action) && input.threadIds.includes('w1')
+    )
+  ).toBe(false)
+}, 15000)
+
+it('right-clicking a row from an open delivery targets that row, and delayed cross-account delivery open keeps its thread', async () => {
+  const state = mount()
+  const archivedWork = {
+    id: 'w-archived',
+    messages: [
+      {
+        id: 'w-archived-message',
+        threadId: 'w-archived',
+        from: 'carrier@example.test',
+        to: 'owner@example.test',
+        subject: 'Archived work parcel',
+        date: 5,
+        labels: [],
+        text: 'Archived work body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  const archivedPersonal = {
+    id: 'p-archived',
+    messages: [
+      {
+        id: 'p-archived-message',
+        threadId: 'p-archived',
+        from: 'carrier@example.test',
+        to: 'personal@example.test',
+        subject: 'Archived personal parcel',
+        date: 6,
+        labels: [],
+        text: 'Archived personal body',
+        html: '',
+        attachments: []
+      }
+    ]
+  }
+  let resolvePersonal: ((value: typeof archivedPersonal) => void) | null = null
+  const baseThread = state.bridge.thread
+  const baseRefresh = state.bridge.refreshThread
+  Object.assign(window.volplane, {
+    thread: vi.fn((input: { id: string }) => {
+      if (input.id === 'w-archived') return Promise.resolve(archivedWork)
+      if (input.id === 'p-archived')
+        return new Promise<typeof archivedPersonal>((resolve) => {
+          resolvePersonal = resolve
+        })
+      return baseThread(input)
+    }),
+    refreshThread: vi.fn(async (input: { accountId: string; id: string }) =>
+      input.id === 'w-archived'
+        ? archivedWork
+        : input.id === 'p-archived'
+          ? archivedPersonal
+          : baseRefresh(input)
+    ),
+    aiDeliveries: vi.fn(async ({ all }: { all: boolean }) => ({
+      rows: all
+        ? [
+            { accountId: 'personal', id: '00000000-0000-4000-8000-000000000041', name: 'Personal parcel', source: { id: 'p-archived-message', threadId: 'p-archived' }, outForDelivery: true, verdict: 'show' as const }
+          ]
+        : [
+            { accountId: 'work', id: '00000000-0000-4000-8000-000000000040', name: 'Work parcel', source: { id: 'w-archived-message', threadId: 'w-archived' }, outForDelivery: false, verdict: 'show' as const }
+          ],
+      offer: null
+    }))
+  })
+  state.reopen()
+  await state.user.click(await screen.findByRole('button', { name: /Expected today Work parcel/ }))
+  await waitFor(() => expect(shown()).toBe('Archived work parcel'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  // Right-click another Inbox row (w2) and choose Move to Trash: must target w2, never w-archived.
+  const rowW2 = document.querySelector('[data-item="w2"]') as HTMLElement
+  fireEvent.contextMenu(rowW2, { clientX: 40, clientY: 80 })
+  await state.user.click(await screen.findByRole('menuitem', { name: /Move to Trash/ }))
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'work', action: 'trash', threadIds: ['w2'] })
+    )
+  )
+  // From All inboxes, open another account's archived delivery whose cached read settles after the account-switch frame.
+  await state.user.keyboard('ga')
+  await screen.findByRole('heading', { name: 'All inboxes' })
+  await state.user.click(await screen.findByRole('button', { name: /Out for delivery Personal parcel/ }))
+  await waitFor(() => expect(resolvePersonal).toBeTruthy())
+  // Let the account-switch focusView frame run before the cached thread resolves.
+  await wait(60)
+  await act(async () => {
+    resolvePersonal!(archivedPersonal)
+  })
+  await waitFor(() => expect(shown()).toBe('Archived personal parcel'))
+  await waitFor(() => expect(document.activeElement?.closest('.thread-view')).toBeTruthy())
+  await state.user.keyboard('s')
+  await waitFor(() =>
+    expect(state.bridge.prepareAction).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'personal', action: 'star', threadIds: ['p-archived'] })
+    )
+  )
+}, 15000)
