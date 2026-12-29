@@ -60,7 +60,7 @@ const signIn = () => screen.queryByRole('button', { name: /sign in with google/i
 it('a connected account offers a More menu, never Disconnect, Reconnect or another Google sign-in', () => {
   show({})
   expect(screen.getByRole('button', { name: /^More for / })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Reconnect/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /disconnect/i })).toBeNull()
   expect(signIn()).toBeNull()
 })
@@ -68,7 +68,7 @@ it('a connected account offers a More menu, never Disconnect, Reconnect or anoth
 it('an account that cannot connect offers Reconnect beside its More menu, and no second Google button', () => {
   const view: AccountsView = { ...accounts, accounts: [{ ...accounts.accounts[0]!, connection: 'disconnected', canModify: false }] }
   show({ connection: 'disconnected', canModify: false }, view)
-  expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Reconnect person@example.invalid' })).toBeTruthy()
   expect(screen.getByRole('button', { name: /^More for / })).toBeTruthy()
   // Add account is the one other way in; Settings has no separate Sign in with Google.
   expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
@@ -78,7 +78,7 @@ it('an account that cannot connect offers Reconnect beside its More menu, and no
 it('an expired session offers Reconnect in the account row only', () => {
   const view: AccountsView = { ...accounts, accounts: [{ ...accounts.accounts[0]!, connection: 'expired', canModify: false }] }
   show({ connection: 'expired', canModify: false }, view)
-  expect(screen.getAllByRole('button', { name: 'Reconnect' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Reconnect person@example.invalid' })).toHaveLength(1)
   expect(signIn()).toBeNull()
 })
 
@@ -98,7 +98,7 @@ it('the Account section manages every account in place, with no dialog of its ow
   expect(screen.getAllByRole('button', { name: /^More for / })).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
   // Reconnect is the same Google sign-in the section offers, for the account whose row it is in.
-  await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reconnect second@example.invalid' }))
   await vi.waitFor(() => expect(perform).toHaveBeenCalledOnce())
 })
 

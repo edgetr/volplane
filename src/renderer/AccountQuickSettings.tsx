@@ -58,11 +58,11 @@ function AccountRow({ item, hue, active, busy, binding, onSwitch }: {
   const close = useMenuClose()
   const { account, unread, connection } = item
   const title = accountTitle(account)
-  const detail = connection === 'expired'
+  const warning = connection === 'expired'
     ? 'Reconnect needed'
     : connection === 'error'
       ? 'Could not connect'
-      : title !== account.email ? account.email : null
+      : null
   return (
     <button
       type="button"
@@ -78,7 +78,8 @@ function AccountRow({ item, hue, active, busy, binding, onSwitch }: {
       <AccountMark title={title} hue={hue} size="medium" photo={item.photo} />
       <span className="account-menu-name">
         <strong>{title}</strong>
-        {detail && <span>{detail}</span>}
+        {title !== account.email && <span>{account.email}</span>}
+        {warning && <span>{warning}</span>}
       </span>
       {!!unread && (
         <span className="account-menu-unread" title={exactCount(unread)}>
@@ -290,19 +291,29 @@ export function AccountsSettings({ accounts, activeAccountId, onSwitch, onChange
                 {title !== account.email && <span>{account.email}</span>}
                 {personalClient && <span>Personal Google client</span>}
               </div>
-              {stateText && <span className="chip">{stateText}</span>}
-              {!open && reconnectable && (
-                <button type="button" className="secondary" disabled={!idle} onClick={() => reconnect(account.id)}>Reconnect</button>
-              )}
-              {!open && (
-                <span data-more={account.id}>
-                  <Menu label={`More for ${title}`} align="end" disabled={!idle} trigger={<MoreIcon />}>
-                    <MenuItem onSelect={() => setEditing({ id: account.id, label: account.label || '' })}>Edit label</MenuItem>
-                    {onAdd && <MenuItem onSelect={() => onAdd(account.id)}>{personalClient ? 'Change Google credentials…' : 'Use your own Google Cloud project…'}</MenuItem>}
-                    <MenuItem danger onSelect={() => askRemove(account.id, account.email)}>Remove</MenuItem>
-                  </Menu>
-                </span>
-              )}
+              <div className="account-actions">
+                {stateText && <span className="chip">{stateText}</span>}
+                {!open && reconnectable && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={`Reconnect ${account.email}`}
+                    disabled={!idle}
+                    onClick={() => reconnect(account.id)}
+                  >
+                    Reconnect
+                  </button>
+                )}
+                {!open && (
+                  <span data-more={account.id}>
+                    <Menu label={`More for ${title}`} align="end" disabled={!idle} trigger={<MoreIcon />}>
+                      <MenuItem onSelect={() => setEditing({ id: account.id, label: account.label || '' })}>Edit label</MenuItem>
+                      {onAdd && <MenuItem onSelect={() => onAdd(account.id)}>{personalClient ? 'Change Google credentials…' : 'Use your own Google Cloud project…'}</MenuItem>}
+                      <MenuItem danger onSelect={() => askRemove(account.id, account.email)}>Remove</MenuItem>
+                    </Menu>
+                  </span>
+                )}
+              </div>
             </div>
             {(connection === 'expired' || connection === 'error') && <p className="error">{notice || (connection === 'expired' ? 'Google signed this account out.' : 'This account could not connect.')}</p>}
             {editing?.id === account.id ? (

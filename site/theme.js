@@ -313,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = document.querySelector(cmd.hash)
       if (target) {
         target.classList.add('shown')
-        history.replaceState(null, '', cmd.hash)
+        location.hash = cmd.hash
         target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
         if (target instanceof HTMLElement) {
           target.setAttribute('tabindex', '-1')

@@ -50,21 +50,59 @@ it('keeps a selectable address when sharing is denied and retires the error on c
   expect(button.hasAttribute('aria-disabled')).toBe(false)
 })
 
-it('keeps mailbox Undo separate from stopping a send in the demo', () => {
+function demo(hash = '') {
   const page = new DOMParser().parseFromString(landingPage, 'text/html')
-  const panel = page.querySelector<HTMLElement>('[data-wf-panel="undo"]')!
-  const undo = panel.querySelector<HTMLButtonElement>('[data-undo-btn]')!
-  // Keep the panel in view and the countdown running until the user acts.
-  panel.getBoundingClientRect = () => new DOMRect(0, 0, 500, 300)
+  const events = new EventTarget()
+  const location = { hash }
+  const pushed: string[] = []
+  for (const section of page.querySelectorAll('section')) section.scrollIntoView = () => {}
   runInNewContext(home, {
     document: page,
     matchMedia: () => ({ matches: true }),
     IntersectionObserver: class { observe() {} },
-    addEventListener: () => {},
-    location: { hash: '' },
+    addEventListener: events.addEventListener.bind(events),
+    location,
+    history: {
+      pushState(_state: unknown, _title: string, next: string) {
+        pushed.push(next)
+        location.hash = next
+      }
+    },
     innerHeight: 800,
     setTimeout: () => {}
   })
+  const navigate = (next: string) => {
+    location.hash = next
+    events.dispatchEvent(new Event('hashchange'))
+  }
+  return { page, pushed, navigate }
+}
+
+it('links demo tabs by click and keyboard, restores links and resets without writing more history', () => {
+  const { page, pushed, navigate } = demo('#sorted')
+  const tab = (name: string) => page.querySelector<HTMLButtonElement>(`[data-wf-tab="${name}"], [data-split-tab="${name}"]`)!
+  const selected = (name: string) => tab(name).getAttribute('aria-selected')
+  expect(selected('splits')).toBe('true')
+  tab('ask').click()
+  tab('ask').click()
+  tab('other').click()
+  tab('other').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  expect(selected('waiting')).toBe('true')
+  navigate('#inbox-other')
+  expect(selected('other')).toBe('true')
+  navigate('#splits')
+  expect(selected('splits')).toBe('true')
+  navigate('')
+  expect(selected('priority')).toBe('true')
+  expect(selected('ask')).toBe('true')
+  expect(pushed).toEqual(['#ask', '#inbox-other', '#inbox-waiting'])
+  expect(demo('#inbox-waiting').page.querySelector('[data-split-list="waiting"]')?.hasAttribute('hidden')).toBe(false)
+})
+
+it('keeps mailbox Undo separate from stopping a send in the demo', () => {
+  const { page } = demo()
+  const panel = page.querySelector<HTMLElement>('[data-wf-panel="undo"]')!
+  const undo = panel.querySelector<HTMLButtonElement>('[data-undo-btn]')!
   page.querySelector<HTMLButtonElement>('[data-wf-tab="undo"]')!.click()
   page.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }))
   expect(undo.disabled).toBe(false)
