@@ -93,7 +93,7 @@ import { useItemMenu } from './ItemMenu'
 import { escapeFor, focusHeld, heldSince, layerOpen } from './layers'
 import { READER_MIN, askDock } from './docking'
 import { BAR_ITEM, barKeys, firstItem, listKeys } from './list-keys'
-import { FrameAnchor, MessageBoundary, MessageCard, threadLabels } from './Reader'
+import { FrameAnchor, MessageBoundary, MessageCard, ThreadHistory, threadLabels } from './Reader'
 import { MailRow, checksRow, type RowHandlers, type RowTips } from './MailRow'
 import { timingEnd, timingStart } from './perf-marks'
 import { QuickReply, draftPreview, replyName, useReplyDraft, type ReplyField } from './QuickReply'
@@ -6128,44 +6128,53 @@ export function App() {
                     />
                   )}
                   <MessageBoundary reset={thread.id} line="This conversation couldn’t be displayed.">
-                    {thread.messages.map((message) => (
-                      <MessageBoundary key={message.id} text={message.text || (message.preview ?? '')}>
-                        <MessageCard
-                          message={message}
-                          accountId={status.account!.id}
-                          accountEmail={status.account!.email}
-                          dark={dark}
-                          expanded={expandedMessages.includes(message.id)}
-                          active={focusedMessage?.id === message.id}
-                          onFocus={() => setActiveMessage(message.id)}
-                          onToggle={() => {
-                            setActiveMessage(message.id)
-                            toggleMessage(message.id)
-                          }}
-                          connected={connected}
-                          loading={opening || fetching}
-                          logo={messageLogo(messageLogoItem(status.account!.id, message))}
-                          sender={{
-                            open: senderFor === message.id,
-                            onOpenChange: (value) =>
-                              setSenderFor((previous) => (value ? message.id : previous === message.id ? null : previous)),
-                            actions: senderActions
-                          }}
-                          unsubscribed={(() => {
-                            try {
-                              const address = parseDraftAddresses(message.from)[0]?.address.toLowerCase()
-                              return !!address && unsubscribedSenders.has(address)
-                            } catch {
-                              return false
+                    <ThreadHistory
+                      key={JSON.stringify([openThreadOwner, thread.id])}
+                      messages={thread.messages}
+                      expanded={expandedMessages}
+                      active={focusedMessage?.id}
+                      searching={searchActive}
+                      onReveal={(id) => focusMessage(id, heldSince())}
+                    >
+                      {(message) => (
+                        <MessageBoundary key={message.id} text={message.text || (message.preview ?? '')}>
+                          <MessageCard
+                            message={message}
+                            accountId={status.account!.id}
+                            accountEmail={status.account!.email}
+                            dark={dark}
+                            expanded={expandedMessages.includes(message.id)}
+                            active={focusedMessage?.id === message.id}
+                            onFocus={() => setActiveMessage(message.id)}
+                            onToggle={() => {
+                              setActiveMessage(message.id)
+                              toggleMessage(message.id)
+                            }}
+                            connected={connected}
+                            loading={opening || fetching}
+                            logo={messageLogo(messageLogoItem(status.account!.id, message))}
+                            sender={{
+                              open: senderFor === message.id,
+                              onOpenChange: (value) =>
+                                setSenderFor((previous) => (value ? message.id : previous === message.id ? null : previous)),
+                              actions: senderActions
+                            }}
+                            unsubscribed={(() => {
+                              try {
+                                const address = parseDraftAddresses(message.from)[0]?.address.toLowerCase()
+                                return !!address && unsubscribedSenders.has(address)
+                              } catch {
+                                return false
+                              }
+                            })()}
+                            onUnsubscribed={(address) =>
+                              setUnsubscribedSenders((previous) => new Set([...previous, address.toLowerCase()]))
                             }
-                          })()}
-                          onUnsubscribed={(address) =>
-                            setUnsubscribedSenders((previous) => new Set([...previous, address.toLowerCase()]))
-                          }
-                          onError={setError}
-                        />
-                      </MessageBoundary>
-                    ))}
+                            onError={setError}
+                          />
+                        </MessageBoundary>
+                      )}
+                    </ThreadHistory>
                   </MessageBoundary>
                   {status.account && (
                     <DraftedReply

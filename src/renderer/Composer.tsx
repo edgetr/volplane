@@ -1990,14 +1990,14 @@ export function Composer({
             Recovered versions
           </button>
         )}
-        <span className="compose-status" role="status" aria-live="polite">
+        <span className="compose-status" data-unsaved={(!saving && dirty.current) || undefined} role="status" aria-live="polite">
           <span>{label}</span>
           {labels.map((value) => (
             <span key={value} className="compose-status-room" data-text={value} aria-hidden="true" />
           ))}
         </span>
         {ai && (
-          <Menu label="Write with AI" trigger={<ComposeIcon />} placement="above">
+          <Menu label="Write with AI" trigger={<ComposeIcon />} placement="above" portal>
             {/* Everything but Write works on what the user wrote, so it waits for some. */}
             {writeActions
               .filter(([action]) => action === 'draft' || written)
@@ -2030,7 +2030,7 @@ export function Composer({
         >
           <PaperclipIcon />
         </IconButton>
-        <Menu label="More" trigger={<MoreIcon />} placement="above">
+        <Menu label="More" trigger={<MoreIcon />} placement="above" portal>
           {(
             [
               'save',

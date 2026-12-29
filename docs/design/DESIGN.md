@@ -97,7 +97,7 @@ The selected row is a rounded inset highlight: tint background, 8px radius, a 1p
 | h2 | `clamp(28px, 3.6vw, 40px)` | |
 | h1 | `clamp(42px, 7.4vw, 78px)` / 0.98, letter-spacing −0.03em | |
 | small | 14–15px | |
-| list rows | | 40px (50px comfortable density) |
+| list rows | | 36px on one line, 52px beside the reader (50px and 76px in Comfortable) |
 
 Line length stays at or under 70 characters. Headline letter-spacing stays at or under −0.03em. The crushed tracking used on the old marketing homepage (−0.055em, and −0.07em on the wordmark) is not used.
 

@@ -14,14 +14,14 @@ const message = (id: string, date: number) => ({
   to: 'owner@example.test',
   subject: 'Long conversation',
   date,
-  labels: [],
+  labels: [] as string[],
   text: `${id} body`,
   html: '',
   attachments: []
 })
 
 // The reader open on a two-message conversation whose scroller is 400px tall over 2000px.
-async function mountReading() {
+async function mountReading(messages = [message('first', 1), message('second', 2)]) {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -55,13 +55,13 @@ async function mountReading() {
         snippet: '',
         date: 0,
         unread: false,
-        count: 2,
+        count: messages.length,
         attachment: false,
         labels: ['INBOX']
       }
     ]
   }
-  const thread = { id: 'long', messages: [message('first', 1), message('second', 2)] }
+  const thread = { id: 'long', messages }
   let readerListener: (id: string, repeat: boolean) => void = () => {}
   window.volplane = {
     ...aiBridgeStub,
@@ -115,6 +115,36 @@ async function mountReading() {
     readerShortcut: (id: string, repeat = false) => act(() => readerListener(id, repeat))
   }
 }
+
+const chain = () => Array.from({ length: 12 }, (_, index) => message('m' + index, index + 1))
+const headerFor = (index: number) =>
+  document.querySelector<HTMLButtonElement>(`[data-message="m${index}"] .message-header`)
+
+it('keeps unread mail visible and reveals history without skipping a message on P or N', async () => {
+  const messages = chain()
+  messages[4]!.labels = ['UNREAD']
+  const { user } = await mountReading(messages)
+  expect(headerFor(0)).toBeTruthy()
+  expect(headerFor(4)?.getAttribute('aria-expanded')).toBe('true')
+  expect(headerFor(9)).toBeNull()
+  await user.keyboard('pp')
+  await waitFor(() => expect(document.activeElement).toBe(headerFor(9)))
+  await user.keyboard('on')
+  await waitFor(() => expect(document.activeElement).toBe(headerFor(10)))
+  expect(headerFor(9)?.getAttribute('aria-expanded')).toBe('true')
+  await user.click(screen.getByRole('button', { name: 'Show 3 more messages' }))
+  await waitFor(() => expect(document.activeElement).toBe(headerFor(1)))
+  expect(document.querySelectorAll('.message-header')).toHaveLength(12)
+})
+
+it('reveals all headers on Shift+O and keeps them reachable after collapse', async () => {
+  const { user } = await mountReading(chain())
+  expect(headerFor(5)).toBeNull()
+  await user.keyboard('{Shift>}o{/Shift}')
+  expect(document.querySelectorAll('.message.expanded')).toHaveLength(12)
+  await user.keyboard('{Shift>}o{/Shift}')
+  expect(document.querySelectorAll('.message.collapsed')).toHaveLength(12)
+})
 
 it('keeps the message toggle focused across repeated expansion and collapse', async () => {
   const { user } = await mountReading()

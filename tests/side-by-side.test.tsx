@@ -1099,6 +1099,10 @@ it('dialog actions, command palette, Ask AI and same-thread delivery citations k
       }
     ]
   }
+  // The cited update starts inside the folded read history.
+  const earlier = multiThread.messages[0]!
+  multiThread.messages.unshift({ ...earlier, id: 'first' })
+  multiThread.messages.splice(2, 0, ...['a', 'b', 'c'].map((id) => ({ ...earlier, id })))
   const archived = {
     id: 'w-archived',
     messages: [
@@ -1138,7 +1142,8 @@ it('dialog actions, command palette, Ask AI and same-thread delivery citations k
   await waitFor(() => expect(shown()).toBe('w1 subject'))
   // Clicking a delivery citing a collapsed earlier message in the already-previewed thread expands and focuses it.
   const olderHeader = () => document.querySelector<HTMLButtonElement>('[data-message="w1-older"] .message-header')
-  await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('false'))
+  await screen.findByRole('button', { name: 'Show 3 more messages' })
+  expect(olderHeader()).toBeNull()
   await state.user.click(await screen.findByRole('button', { name: /Expected today Same-thread parcel/ }))
   await waitFor(() => expect(olderHeader()?.getAttribute('aria-expanded')).toBe('true'))
   await waitFor(() => expect(document.activeElement).toBe(olderHeader()))

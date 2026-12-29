@@ -32,7 +32,7 @@ import {
   type RemoteImages,
   type RemoteView
 } from './mail-document'
-import { CloseIcon, DownloadIcon, FileIcon, FolderIcon } from './icons'
+import { ChevronDownIcon, CloseIcon, DownloadIcon, FileIcon, FolderIcon } from './icons'
 import { useVerdicts } from './use-verdicts'
 import { SenderMark, SenderPopover, UnsubscribeButton, type SenderActions } from './SenderPopover'
 import {
@@ -49,6 +49,76 @@ export function threadLabels(messages: Message[], labels: Label[]) {
   return ids.flatMap((id) => {
     const label = labels.find((value) => value.id === id && value.type === 'user')
     return label && !label.name.startsWith('CATEGORY_') ? [{ id, name: label.name }] : []
+  })
+}
+
+// Only group headers that were already read when the conversation opened. The first
+// message gives context, and the last exchange stays beside the reply. Never add a
+// message to a group on refresh, even after Gmail acknowledges a read.
+function historyGroups(messages: Message[]) {
+  const groups: string[][] = []
+  let run: string[] = []
+  for (const message of messages.slice(1, -2)) {
+    if (message.labels.includes('UNREAD')) run = []
+    else {
+      run.push(message.id)
+      if (run.length === 3) groups.push(run)
+    }
+  }
+  return groups
+}
+
+export function ThreadHistory({
+  messages,
+  expanded,
+  active,
+  searching,
+  onReveal,
+  children
+}: {
+  messages: Message[]
+  expanded: string[]
+  active: string | undefined
+  searching: boolean
+  onReveal: (id: string) => void
+  children: (message: Message) => ReactNode
+}) {
+  const [groups, setGroups] = useState(() => (searching ? [] : historyGroups(messages)))
+  // N/P, a citation or Expand all must mount the target in this render, before
+  // the reader's focus frame. Leave the headers visible when focus moves on.
+  const hidden = new Map<string, string[]>()
+  if (groups.length && !searching) {
+    const open = new Set(expanded)
+    const positions = new Map(messages.map((message, i) => [message.id, i]))
+    for (const group of groups) {
+      const start = positions.get(group[0]!)
+      if (start === undefined || start < 1 || start + group.length > messages.length - 2) continue
+      const changed = group.some((id, i) => {
+        const message = messages[start + i]!
+        return id === active || open.has(id) || message.id !== id || message.labels.includes('UNREAD')
+      })
+      if (changed) continue
+      for (const id of group) hidden.set(id, group)
+    }
+  }
+  const remaining = groups.filter((group) => hidden.has(group[0]!))
+  if (remaining.length !== groups.length) setGroups(remaining)
+
+  return messages.map((message) => {
+    const group = hidden.get(message.id)
+    if (!group) return children(message)
+    if (message.id !== group[0]) return null
+    return (
+      <button
+        key={message.id}
+        className="history-reveal"
+        type="button"
+        onClick={() => onReveal(message.id)}
+      >
+        <ChevronDownIcon size={14} />
+        Show {group.length} more messages
+      </button>
+    )
   })
 }
 
