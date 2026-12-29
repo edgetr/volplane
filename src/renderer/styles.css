@@ -2953,9 +2953,6 @@ textarea,
   font-size: 0.8571rem;
   white-space: nowrap;
 }
-.compose-status[data-unsaved] {
-  color: var(--danger);
-}
 .compose-status > * {
   grid-area: 1 / 1;
 }

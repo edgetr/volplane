@@ -1990,7 +1990,7 @@ export function Composer({
             Recovered versions
           </button>
         )}
-        <span className="compose-status" data-unsaved={(!saving && dirty.current) || undefined} role="status" aria-live="polite">
+        <span className="compose-status" role="status" aria-live="polite">
           <span>{label}</span>
           {labels.map((value) => (
             <span key={value} className="compose-status-room" data-text={value} aria-hidden="true" />
