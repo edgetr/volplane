@@ -314,3 +314,49 @@ it('does not convert a checklist in a read-only composer', async () => {
   expect(editorOf().getHTML()).toBe('<p>Locked</p>')
   expect(c.save).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['start', '<p>After</p>', 1],
+  ['end', '<p>Intro</p>', 6],
+  ['end of a list item', '<ul><li><p>Existing</p></li></ul>', 11]
+] as const)('keeps the caret in the last pasted bullet at the %s', async (_case, html, pos) => {
+  const before = html + '<p>Thanks,<br>Alex</p>'
+  mount(draft('boundary-' + pos, { html: before }))
+  await act(async () => {})
+  await act(async () => void editorOf().commands.setTextSelection(pos))
+  await clipboard('paste', { 'text/plain': tasks + 'Read\n- [ ] Review' })
+  await typeInto('X')
+  expect(editorOf().getHTML()).toContain('<li><p>ReviewX</p></li>')
+  expect(editorOf().getHTML()).toMatch(/<p>Thanks,<br>Alex<\/p>$/)
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toContain('<li><p>Review</p></li>')
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe(before)
+})
+
+it('separates immediate typing from the paste in undo history', async () => {
+  mount(draft('immediate', {}))
+  await act(async () => {})
+  await clipboard('paste', { 'text/plain': tasks + 'Review' })
+  const pasted = editorOf().getHTML()
+  await typeInto('X')
+  expect(editorOf().getHTML()).toContain('ReviewX')
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe(pasted)
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe('<p></p>')
+})
+
+it('preserves a tab and repeated spaces across autosave and undo', async () => {
+  const c = mount(draft('tabbed', {}))
+  await act(async () => {})
+  await clipboard('paste', { 'text/plain': 'A\tB' })
+  const before = editorOf().getHTML()
+  expect(before).toContain('A\tB')
+  await clipboard('paste', { 'text/plain': tasks + 'Check  this' })
+  const pasted = editorOf().getHTML()
+  await vi.waitFor(() => expect(c.save).toHaveBeenCalled())
+  expect(editorOf().getHTML()).toBe(pasted)
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe(before)
+})

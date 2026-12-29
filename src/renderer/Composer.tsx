@@ -62,7 +62,7 @@ export const InlineImage = Node.create({
 // The editor writes line breaks as <br>. Preserve spaces in its saved paragraphs
 // and list items, or a save can collapse them and add an undo step. Keep normal
 // HTML whitespace handling for indented source mail and its folded lines.
-const draftParsing = (html: string) => ({ preserveWhitespace: !/[\r\n\t]/.test(html) })
+const draftParsing = (html: string) => ({ preserveWhitespace: !/[\r\n]/.test(html) })
 
 // Line breaks inside a paragraph are real lines in the text form.
 const plainText = (node: PmNode) =>
@@ -316,6 +316,7 @@ export function Composer({
   useEffect(() => openEditor(bodies), [])
   openEditor(bodies)
   const pasteAsPlain = useRef(false)
+  const initialHtml = safeHtml(initial.fields.html)
   const editor = useEditor({
     extensions: [
       InlineImage,
@@ -332,8 +333,8 @@ export function Composer({
         }
       })
     ],
-    content: safeHtml(initial.fields.html),
-    parseOptions: draftParsing(initial.fields.html),
+    content: initialHtml,
+    parseOptions: draftParsing(initialHtml),
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': 'Message body', class: 'compose-editor' },
       transformPastedHTML: safePasted,
@@ -686,7 +687,10 @@ export function Composer({
         reply ? text.split('\n').filter((line) => line.trim()).join('\n') : text
       return lines(now.text) === lines(then.text) && now.html === then.html
     }
-    startDoc.current ??= createDocument(safeHtml(then.html), editor.schema, draftParsing(then.html))
+    if (!startDoc.current) {
+      const html = safeHtml(then.html)
+      startDoc.current = createDocument(html, editor.schema, draftParsing(html))
+    }
     return sameBlocks(editor.state.doc, startDoc.current, reply)
   }
   // Exactly what it started with: every field, and the whole body with its signature and quote.

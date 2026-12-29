@@ -68,6 +68,18 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
       const page = await app.firstWindow()
       await (await app.browserWindow(page)).evaluate((win) => win.setSize(1180, 860))
       const key = process.platform === 'darwin' ? 'Meta' : 'Control'
+      if (process.platform === 'darwin') {
+        // Inspect the live Electron menu. Invoking the native role would read
+        // the real clipboard, so simulate only its event in the editor below.
+        const shortcut = await app.evaluate(({ Menu }) => {
+          const edit = Menu.getApplicationMenu()!.items.find((item) => item.label === 'Edit')
+          const item = edit?.submenu?.items.find((item) => item.accelerator === 'CmdOrCtrl+Shift+V')
+          return (
+            item && { role: item.role?.toLowerCase(), enabled: item.enabled, visible: item.visible }
+          )
+        })
+        expect(shortcut).toEqual({ role: 'pasteandmatchstyle', enabled: true, visible: false })
+      }
       const body = page.locator('.compose-editor')
       const capture = async (name: string) => {
         if (folder)
@@ -136,15 +148,23 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
         await paste(sample)
         await page.keyboard.up('Shift')
         await page.keyboard.up(key)
-        await expect(body).toContainText('Follow-ups from Sayzen')
+        const literal = (await body.locator(':scope > p').allTextContents()).slice(1, 5)
+        expect(literal).toEqual(sample.split('\n'))
         await expect(body.locator('ul')).toHaveCount(0)
         await page.keyboard.press(key + '+z')
         await expect.poll(() => body.innerHTML()).toBe(before)
-        // The caret belongs to the pasted list, so typing edits the last label.
+        // Collapse the restored selection right before the signature. A block
+        // paste here actually starts beyond the paragraph's closing boundary.
+        await page.keyboard.press('ArrowRight')
+        expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(true)
         await paste(sample)
         await page.keyboard.type(' today')
         await expect(body.locator('li').last()).toHaveText(labels[2] + ' today')
         await expect.poll(async () => (await current())?.fields.html).toContain('v2 today</p></li>')
+        await page.keyboard.press(key + '+z')
+        await expect(body.locator('ul > li')).toHaveText(labels)
+        await page.keyboard.press(key + '+z')
+        await expect.poll(() => body.innerHTML()).toBe(before)
         if (mode === 'compose') {
           // Dropping the same plain text is still an ordinary drop.
           await body.evaluate((editor, value) => {
@@ -162,7 +182,7 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
             )
           }, sample)
           await expect(body).toContainText('Follow-ups from Sayzen')
-          await expect(body.locator('ul')).toHaveCount(1)
+          await expect(body.locator('ul')).toHaveCount(0)
         }
         const sends = await page.evaluate(() => window.volplane.sends({ accountId: 'studio' }))
         expect(sends).toEqual([])

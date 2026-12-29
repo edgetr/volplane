@@ -42,15 +42,20 @@ export function pasteFollowUps(view: EditorView, data: DataTransfer | null, lite
     tr.replaceSelectionWith(list, false)
     // Block insertion normally puts the caret in the next paragraph, which may
     // be the signature. Leave it at the end of the last editable label instead.
-    const { from, to } = view.state.selection
-    tr.doc.nodesBetween(tr.mapping.map(from, -1), tr.mapping.map(to), (node, pos) => {
-      if (node !== list) return
-      tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize), -1))
-      return false
+    // At a paragraph boundary the insertion can be outside the original
+    // selection. Use the actual replacement range recorded by ProseMirror.
+    tr.mapping.maps.at(-1)?.forEach((_oldFrom, _oldTo, from, to) => {
+      tr.doc.nodesBetween(from, to, (node, pos) => {
+        if (node !== list) return
+        tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize), -1))
+        return false
+      })
     })
   }
   // Keep this edit separate from preceding typing. Skip Tiptap's Markdown paste rules
   // (uiEvent = paste) so even markup-looking labels stay literal.
   view.dispatch(closeHistory(tr).setMeta('paste', true).scrollIntoView())
+  // Immediate typing belongs to the next undo step.
+  view.dispatch(closeHistory(view.state.tr))
   return true
 }
