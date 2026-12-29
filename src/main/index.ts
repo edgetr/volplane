@@ -606,6 +606,17 @@ else if ((refusal = planFolder())) {
                 { role: 'cut' },
                 { role: 'copy' },
                 { role: 'paste' },
+                // AppKit needs an accelerator for Shift-Command-V. Keep it
+                // keyboard-only: a menu click has no Shift modifier for the
+                // editor to distinguish from a normal plain-text clipboard.
+                ...(process.platform === 'darwin'
+                  ? [{
+                      role: 'pasteAndMatchStyle' as const,
+                      accelerator: 'CmdOrCtrl+Shift+V',
+                      visible: false,
+                      acceleratorWorksWhenHidden: true
+                    }]
+                  : []),
                 // Text in a message body is selected natively; elsewhere the window decides: the
                 // focused field's text, or the conversations in the list.
                 {

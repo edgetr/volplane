@@ -1,4 +1,5 @@
 import './delivery-desktop'
+import './sayzen-desktop'
 import { _electron as electron, test, expect, type Page } from '@playwright/test'
 import { mkdtemp, rm, readdir, stat, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

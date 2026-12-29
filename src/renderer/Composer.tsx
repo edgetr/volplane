@@ -37,6 +37,7 @@ import { IconButton, Kbd, Menu, MenuItem, tip } from './ui'
 import { escapeFor, focusHeld } from './layers'
 import { safeHtml, safePasted } from './safe-html'
 import { copied, handDraft, pasted } from './paste'
+import { followUpPaste } from './sayzen'
 import { EditorHtml, openEditor } from './verdicts'
 import { paragraphs, withLeadingText } from './draft-text'
 
@@ -57,6 +58,13 @@ export const InlineImage = Node.create({
       return { dom }
     }
 })
+
+// Keep significant spacing when reopening the editor's own compact lists.
+// Imported, indented HTML and drafts without lists keep normal HTML folding.
+const draftParsing = (html: string) => ({
+  preserveWhitespace: html.includes('<ul><li><p>') && !/[\r\n]/.test(html)
+})
+
 // Line breaks inside a paragraph are real lines in the text form.
 const plainText = (node: PmNode) =>
   node.textBetween(0, node.content.size, '\n', (leaf) => (leaf.type.name === 'hardBreak' ? '\n' : ''))
@@ -308,6 +316,8 @@ export function Composer({
   const bodies = own.current
   useEffect(() => openEditor(bodies), [])
   openEditor(bodies)
+  const [followUps] = useState(followUpPaste)
+  const initialHtml = safeHtml(initial.fields.html)
   const editor = useEditor({
     extensions: [
       InlineImage,
@@ -324,13 +334,19 @@ export function Composer({
         }
       })
     ],
-    content: safeHtml(initial.fields.html),
+    content: initialHtml,
+    parseOptions: draftParsing(initialHtml),
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': 'Message body', class: 'compose-editor' },
-      transformPastedHTML: safePasted,
-      handlePaste: (view, event) => pasted(view, event.clipboardData),
+      transformPastedHTML: (html) => followUps.recognizes(html) ? '' : safePasted(html),
+      handlePaste: (view, event, slice) =>
+        followUps.insert(view, event, slice) || pasted(view, event.clipboardData),
       handleDrop: (view, event) => pasted(view, (event as DragEvent).dataTransfer, event as DragEvent),
-      handleDOMEvents: { copy: (_view, event) => copied(bodies, event), cut: (_view, event) => copied(bodies, event) }
+      handleDOMEvents: {
+        paste: followUps.prepare,
+        copy: (_view, event) => copied(bodies, event),
+        cut: (_view, event) => copied(bodies, event)
+      }
     },
     onUpdate: ({ editor, transaction }) => {
       // Only an edit changes the draft. The editor's own tidying (the empty line it keeps after a
@@ -354,7 +370,8 @@ export function Composer({
   useEffect(() => {
     if (!editor || dirty.current || canonical.current === initial) return
     const html = safeHtml(canonical.current.fields.html)
-    if (!createDocument(html, editor.schema).eq(editor.state.doc)) editor.commands.setContent(html, { emitUpdate: false })
+    const doc = createDocument(html, editor.schema, draftParsing(html))
+    if (!doc.eq(editor.state.doc)) editor.commands.setContent(doc, { emitUpdate: false })
   }, [editor])
   // A new message starts at To; one a contact or a mailto link addressed starts at Subject, or at
   // the body when that is filled in too.
@@ -395,11 +412,15 @@ export function Composer({
       // shows: setting it again would add an undo step that changes nothing. A copy that differs
       // keeps the caret in place rather than at the end of the body.
       const html = safeHtml(value.fields.html)
-      if (editor && !createDocument(html, editor.schema).eq(editor.state.doc)) {
+      // Exact echoes (including a tab restored by Undo) need no reparse.
+      const doc = editor && html !== editor.getHTML()
+        ? createDocument(html, editor.schema, draftParsing(html))
+        : null
+      if (editor && doc && !doc.eq(editor.state.doc)) {
         const { from, to } = editor.state.selection
         editor
           .chain()
-          .setContent(html, { emitUpdate: false })
+          .setContent(doc, { emitUpdate: false })
           .setTextSelection({ from, to })
           .run()
       }
@@ -668,7 +689,10 @@ export function Composer({
         reply ? text.split('\n').filter((line) => line.trim()).join('\n') : text
       return lines(now.text) === lines(then.text) && now.html === then.html
     }
-    startDoc.current ??= createDocument(safeHtml(then.html), editor.schema)
+    if (!startDoc.current) {
+      const html = safeHtml(then.html)
+      startDoc.current = createDocument(html, editor.schema, draftParsing(html))
+    }
     return sameBlocks(editor.state.doc, startDoc.current, reply)
   }
   // Exactly what it started with: every field, and the whole body with its signature and quote.
