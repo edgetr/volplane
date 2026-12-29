@@ -1,3 +1,4 @@
+import type { Editor } from '@tiptap/react'
 import { afterEach, it, expect, vi } from 'vitest'
 import { render, act, cleanup } from '@testing-library/react'
 import { Composer } from '../src/renderer/Composer'
@@ -186,7 +187,7 @@ function clipboard(type: 'paste' | 'copy' | 'cut', data: Record<string, string> 
   return act(async () => void document.querySelector('.compose-editor')!.dispatchEvent(event))
 }
 const editorOf = () =>
-  (document.querySelector('.compose-editor') as unknown as { editor: { getHTML(): string; commands: { undo(): void; selectAll(): void; focus(): void; insertContent(text: string): void } } }).editor
+  (document.querySelector('.compose-editor') as unknown as { editor: Editor }).editor
 // Each check pastes HTML of its own: the window keeps what main answered.
 const rich = `<p>Pasted <b>rich</b> table</p>${'<p>row</p>'.repeat(300)}`
 
@@ -203,7 +204,7 @@ it('pastes HTML from elsewhere as its text at once, then as written once main pa
   await vi.waitFor(() => expect(editorOf().getHTML()).toContain('<strong>rich</strong>'), { timeout: 5000 })
   expect(editorText()).not.toContain('as text')
   // One Undo: the paste is gone whole, text and formatting.
-  await act(async () => editorOf().commands.undo())
+  await act(async () => void editorOf().commands.undo())
   expect(editorText()).toBe('Before')
   cleanup()
   vi.unstubAllGlobals()
@@ -235,13 +236,81 @@ it('pastes what it copied itself with its formatting, asking main nothing', asyn
   const body = `<p>Mine <strong>bold</strong></p>${'<p>line</p>'.repeat(300)}`
   const c = mount(draft('copy', { to: 'peer@example.invalid', subject: 'Notes', html: body }))
   await act(async () => {})
-  await act(async () => editorOf().commands.selectAll())
+  await act(async () => void editorOf().commands.selectAll())
   const data: Record<string, string> = {}
   await clipboard('copy', data)
   expect(data['text/html']).toContain('bold')
-  await act(async () => editorOf().commands.insertContent('x'))
+  await act(async () => void editorOf().commands.insertContent('x'))
   await clipboard('paste', { ...data })
   expect(editorOf().getHTML()).toContain('<strong>bold</strong>')
   expect(c.probeBody).not.toHaveBeenCalled()
   cleanup()
+})
+
+const tasks = 'Follow-ups from Sayzen\n- [ ] '
+it('inserts literal, editable follow-ups at the caret without changing adjacent text or headers', async () => {
+  const view = draft('follow-ups', {
+    to: 'peer@example.invalid',
+    subject: 'Notes',
+    html: '<p>BeforeAfter</p>'
+  })
+  const c = mount(view)
+  await act(async () => {})
+  await act(async () => void editorOf().commands.setTextSelection(7))
+  const label = '@Petal  **review** e\u0301 <b>draft</b> https://example.invalid'
+  await clipboard('paste', { 'text/plain': tasks + label + '\r\n- [ ] ' + label + '\r\n' })
+  const list =
+    '<ul>' +
+    ('<li><p>' + label.replace('<b>draft</b>', '&lt;b&gt;draft&lt;/b&gt;') + '</p></li>').repeat(
+      2
+    ) +
+    '</ul>'
+  await vi.waitFor(() => expect(c.save).toHaveBeenCalled())
+  const { fields } = c.save.mock.calls.at(-1)![0]
+  expect(fields).toEqual({
+    ...view.fields,
+    html: '<p>Before</p>' + list + '<p>After</p>',
+    text: expect.any(String)
+  })
+  expect(fields.text.split(/\n+/)).toEqual(['Before', label, label, 'After'])
+  expect(editorOf().getHTML()).toBe(fields.html)
+  expect(c.queueSend).not.toHaveBeenCalled()
+  expect(c.probeBody).not.toHaveBeenCalled()
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe(view.fields.html)
+})
+
+it('leaves ordinary, incomplete, oversized and mixed pastes on the usual path', async () => {
+  mount(draft('ordinary', {}))
+  await act(async () => {})
+  for (const text of ['One\nTwo', tasks + 'A\n- [x] B', tasks + 'x'.repeat(32_768)]) {
+    await act(async () => void editorOf().commands.selectAll())
+    await clipboard('paste', { 'text/plain': text })
+    expect(editorText()).toBe(text.replaceAll('\n', ''))
+    expect(editorOf().getHTML()).not.toContain('<ul>')
+  }
+  await act(async () => void editorOf().commands.selectAll())
+  await clipboard('paste', { 'text/plain': tasks + 'A', 'text/html': '<p><b>Rich</b></p>' })
+  expect(editorOf().getHTML()).toBe('<p><strong>Rich</strong></p>')
+  await act(async () => void editorOf().commands.selectAll())
+  await clipboard('paste', { 'text/plain': tasks + 'A', 'text/rtf': 'other' })
+  expect(editorText()).toBe('Follow-ups from Sayzen- [ ] A')
+})
+
+it('undoes a list pasted immediately after typing without removing the typing', async () => {
+  mount(draft('typing', {}))
+  await act(async () => {})
+  await typeInto('Intro')
+  await clipboard('paste', { 'text/plain': tasks + 'Read' })
+  expect(editorOf().getHTML()).toContain('<li><p>Read</p></li>')
+  await act(async () => void editorOf().commands.undo())
+  expect(editorOf().getHTML()).toBe('<p>Intro</p>')
+})
+
+it('does not convert a checklist in a read-only composer', async () => {
+  const c = mount(draft('locked', { html: '<p>Locked</p>' }))
+  await act(async () => editorOf().setEditable(false, false))
+  await clipboard('paste', { 'text/plain': tasks + 'Read' })
+  expect(editorOf().getHTML()).toBe('<p>Locked</p>')
+  expect(c.save).not.toHaveBeenCalled()
 })

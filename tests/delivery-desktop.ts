@@ -1,47 +1,17 @@
 // Supplemental synthetic cache, no Gmail grant. Only the model catalogue is simulated
 // so the Settings switch can also be turned back on. No live AI inference.
-import { _electron as electron, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { applyDeliveryCheck, deliveryCheck } from '../src/main/ai/deliveries'
-import { MailRepository } from '../src/data/repository'
+import { launch, openTestCache } from './desktop-profile'
 import { DEFAULT_SETTINGS } from '../src/shared/settings'
 import { localDay, type Parcel } from '../src/shared/deliveries'
 
-const launch = (directory: string) => {
-  const env = { ...process.env, VOLPLANE_USER_DATA: directory } as Record<string, string>
-  delete env.ELECTRON_RUN_AS_NODE
-  delete env.VOLPLANE_TEST_CACHE_DIRECTORY
-  delete env.VOLPLANE_GOOGLE_CLIENT
-  return electron.launch({
-    ...(process.env.VOLPLANE_EXECUTABLE
-      ? { executablePath: process.env.VOLPLANE_EXECUTABLE, args: ['--use-mock-keychain'] }
-      : { args: [resolve('out/main/index.js'), '--use-mock-keychain'] }),
-    env
-  })
-}
-
 async function seed(directory: string) {
-  // Let Windows initialize DPAPI in this empty profile. Chromium's encryption
-  // key can be profile-specific, so seed the same disposable cache it created.
-  let key: Buffer | undefined
-  if (process.platform === 'win32') {
-    const app = await launch(directory)
-    try {
-      await app.firstWindow()
-      const bytes = await readFile(join(directory, 'mail-key.encrypted'))
-      const value = await app.evaluate(
-        ({ safeStorage }, data) => safeStorage.decryptString(Buffer.from(data)),
-        Array.from(bytes)
-      )
-      key = Buffer.from(JSON.parse(value).key, 'hex')
-    } finally {
-      await app.close()
-    }
-  }
-  const repo = new MailRepository(join(directory, 'mail.sqlite3'), key)
+  const repo = await openTestCache(directory)
   const now = Date.now()
   try {
     repo.saveSetting('settings', {
