@@ -37,7 +37,7 @@ import { IconButton, Kbd, Menu, MenuItem, tip } from './ui'
 import { escapeFor, focusHeld } from './layers'
 import { safeHtml, safePasted } from './safe-html'
 import { copied, handDraft, pasted } from './paste'
-import { pasteFollowUps } from './sayzen'
+import { followUpPaste } from './sayzen'
 import { EditorHtml, openEditor } from './verdicts'
 import { paragraphs, withLeadingText } from './draft-text'
 
@@ -59,10 +59,11 @@ export const InlineImage = Node.create({
     }
 })
 
-// The editor writes line breaks as <br>. Preserve spaces in its saved paragraphs
-// and list items, or a save can collapse them and add an undo step. Keep normal
-// HTML whitespace handling for indented source mail and its folded lines.
-const draftParsing = (html: string) => ({ preserveWhitespace: !/[\r\n]/.test(html) })
+// Keep significant spacing when reopening the editor's own compact lists.
+// Imported, indented HTML and drafts without lists keep normal HTML folding.
+const draftParsing = (html: string) => ({
+  preserveWhitespace: html.includes('<ul><li><p>') && !/[\r\n]/.test(html)
+})
 
 // Line breaks inside a paragraph are real lines in the text form.
 const plainText = (node: PmNode) =>
@@ -315,7 +316,7 @@ export function Composer({
   const bodies = own.current
   useEffect(() => openEditor(bodies), [])
   openEditor(bodies)
-  const pasteAsPlain = useRef(false)
+  const [followUps] = useState(followUpPaste)
   const initialHtml = safeHtml(initial.fields.html)
   const editor = useEditor({
     extensions: [
@@ -337,17 +338,15 @@ export function Composer({
     parseOptions: draftParsing(initialHtml),
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': 'Message body', class: 'compose-editor' },
-      transformPastedHTML: safePasted,
-      // ProseMirror exposes the plain-paste modifier here, before handlePaste.
-      transformPastedText: (text, plain) => {
-        pasteAsPlain.current = plain
-        return text
-      },
+      transformPastedHTML: (html) => followUps.recognizes(html) ? '' : safePasted(html),
       handlePaste: (view, event, slice) =>
-        pasteFollowUps(view, event.clipboardData, pasteAsPlain.current ? slice : null) ||
-        pasted(view, event.clipboardData),
+        followUps.insert(view, event, slice) || pasted(view, event.clipboardData),
       handleDrop: (view, event) => pasted(view, (event as DragEvent).dataTransfer, event as DragEvent),
-      handleDOMEvents: { copy: (_view, event) => copied(bodies, event), cut: (_view, event) => copied(bodies, event) }
+      handleDOMEvents: {
+        paste: followUps.prepare,
+        copy: (_view, event) => copied(bodies, event),
+        cut: (_view, event) => copied(bodies, event)
+      }
     },
     onUpdate: ({ editor, transaction }) => {
       // Only an edit changes the draft. The editor's own tidying (the empty line it keeps after a
@@ -413,7 +412,10 @@ export function Composer({
       // shows: setting it again would add an undo step that changes nothing. A copy that differs
       // keeps the caret in place rather than at the end of the body.
       const html = safeHtml(value.fields.html)
-      const doc = editor && createDocument(html, editor.schema, draftParsing(html))
+      // Exact echoes (including a tab restored by Undo) need no reparse.
+      const doc = editor && html !== editor.getHTML()
+        ? createDocument(html, editor.schema, draftParsing(html))
+        : null
       if (editor && doc && !doc.eq(editor.state.doc)) {
         const { from, to } = editor.state.selection
         editor

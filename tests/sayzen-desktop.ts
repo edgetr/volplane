@@ -4,9 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_SETTINGS } from '../src/shared/settings'
 import { launch, openTestCache } from './desktop-profile'
+import { copiedTasks, labels } from './sayzen-fixture'
 
-const labels = ['Mira: Send the draft by Friday', 'İpek: Gözden geçir 👋', 'Confirm A & B < v2']
-const sample = ['Follow-ups from Sayzen', ...labels.map((label) => '- [ ] ' + label)].join('\n')
+const sample = copiedTasks(...labels)
+const single = copiedTasks(labels[0])
+const unmarked = (pair: typeof sample) => ({
+  ...pair,
+  'text/html': pair['text/html'].replace(/ class="sz-open-tasks-v1-\d+"/, '')
+})
 
 async function seed(directory: string) {
   const repo = await openTestCache(directory)
@@ -85,20 +90,39 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
         if (folder)
           await page.screenshot({ path: join(folder, name + '.png'), animations: 'disabled' })
       }
-      const paste = (text: string) =>
-        body.evaluate((editor, value) => {
+      const paste = (pair: typeof sample, target = body) =>
+        target.evaluate((editor, value) => {
           const clipboardData = new DataTransfer()
-          clipboardData.setData('text/plain', value)
-          editor.dispatchEvent(
-            new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
-          )
-          return clipboardData.getData('text/plain')
-        }, text)
+          for (const [type, data] of Object.entries(value)) clipboardData.setData(type, data)
+          const event = new ClipboardEvent('paste', {
+            clipboardData,
+            bubbles: true,
+            cancelable: true
+          })
+          editor.dispatchEvent(event)
+          if (!editor.classList.contains('compose-editor') && event.defaultPrevented)
+            throw new Error('Unexpected paste interception outside the editor')
+          return {
+            txt: clipboardData.getData('text/plain'),
+            html: clipboardData.getData('text/html')
+          }
+        }, pair)
+      const savePair = async (name: string, payload: Awaited<ReturnType<typeof paste>>) => {
+        if (!folder) return
+        for (const [type, value] of Object.entries(payload))
+          await writeFile(join(folder, name + '.' + type), value)
+      }
       await page.getByText('Design review', { exact: true }).first().click()
       for (const mode of ['reply', 'compose']) {
         await page.keyboard.press(mode === 'reply' ? 'r' : 'c')
         await expect(body).toContainText('Thanks,')
         if (mode === 'compose') {
+          // Synthetic events have no default insertion. Header inputs must
+          // still get their native paste and leave the body alone.
+          const initial = await body.innerHTML()
+          for (const name of ['To', 'Subject'])
+            await paste(sample, page.getByLabel(name, { exact: true }))
+          expect(await body.innerHTML()).toBe(initial)
           await page.getByLabel('Subject', { exact: true }).fill('Design review follow-ups')
           await page.keyboard.press('Tab')
         }
@@ -139,7 +163,7 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
         expect(saved.fields.text).not.toContain('Sayzen')
         await expect(page.locator('.compose-status')).toContainText('Saved on')
         await capture(mode + '-after')
-        if (folder) await writeFile(join(folder, 'sample.txt'), payload)
+        await savePair('sample', payload)
         await page.keyboard.press(key + '+z')
         await expect.poll(() => body.innerHTML()).toBe(before)
         await expect.poll(async () => (await current())?.fields.html).toBe(original.fields.html)
@@ -148,8 +172,8 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
         await paste(sample)
         await page.keyboard.up('Shift')
         await page.keyboard.up(key)
-        const literal = (await body.locator(':scope > p').allTextContents()).slice(1, 5)
-        expect(literal).toEqual(sample.split('\n'))
+        const literal = (await body.locator(':scope > p').allTextContents()).slice(1, 4)
+        expect(literal).toEqual(labels)
         await expect(body.locator('ul')).toHaveCount(0)
         await page.keyboard.press(key + '+z')
         await expect.poll(() => body.innerHTML()).toBe(before)
@@ -166,10 +190,41 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
         await page.keyboard.press(key + '+z')
         await expect.poll(() => body.innerHTML()).toBe(before)
         if (mode === 'compose') {
-          // Dropping the same plain text is still an ordinary drop.
+          await savePair('single', await paste(single))
+          await expect(body.locator('ul > li')).toHaveText([labels[0]])
+          await page.keyboard.press(key + '+z')
+          await expect.poll(() => body.innerHTML()).toBe(before)
+          await savePair('baseline-single', await paste(unmarked(single)))
+          await expect(body.locator('ul')).toHaveCount(0)
+          await expect(body).toContainText(labels[0])
+          await page.keyboard.press(key + '+z')
+          await expect.poll(() => body.innerHTML()).toBe(before)
+          await savePair('baseline-sample', await paste(unmarked(sample)))
+          await expect(body).toContainText(labels[2])
+          // The normal rich paste merges the open first item into the
+          // current paragraph and leaves the two remaining bullets.
+          await expect(body).toContainText('Replace this' + labels[0])
+          await expect(body.locator('ul > li')).toHaveText(labels.slice(1))
+          await page.keyboard.press(key + '+z')
+          await expect.poll(() => body.innerHTML()).toBe(before)
+          const rich = { 'text/html': '<p><b>Formatted</b></p>', 'text/plain': 'Formatted' }
+          await page.keyboard.down(key)
+          await page.keyboard.down('Shift')
+          await paste(rich)
+          await page.keyboard.up('Shift')
+          await page.keyboard.up(key)
+          await expect(body).toContainText('Formatted')
+          await expect(body.locator('strong')).toHaveCount(0)
+          await page.keyboard.press(key + '+z')
+          await expect.poll(() => body.innerHTML()).toBe(before)
+          await paste(rich)
+          await expect(body.locator('strong')).toHaveText('Formatted')
+          await page.keyboard.press(key + '+z')
+          await expect.poll(() => body.innerHTML()).toBe(before)
+          // Marked HTML in a drop still goes through ordinary rich paste.
           await body.evaluate((editor, value) => {
             const dataTransfer = new DataTransfer()
-            dataTransfer.setData('text/plain', value)
+            for (const [type, data] of Object.entries(value)) dataTransfer.setData(type, data)
             const { x, y } = editor.querySelector('p')!.getBoundingClientRect()
             editor.dispatchEvent(
               new DragEvent('drop', {
@@ -180,8 +235,8 @@ test('paste Sayzen follow-ups into a message and a reply, then undo', async () =
                 cancelable: true
               })
             )
-          }, sample)
-          await expect(body).toContainText('Follow-ups from Sayzen')
+          }, single)
+          await expect(body).toContainText(labels[0])
           await expect(body.locator('ul')).toHaveCount(0)
         }
         const sends = await page.evaluate(() => window.volplane.sends({ accountId: 'studio' }))
