@@ -3715,6 +3715,7 @@ textarea,
 }
 .settings-nav {
   position: relative;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -3757,6 +3758,21 @@ textarea,
   overflow-y: auto;
   padding: 24px 32px 32px;
 }
+@media (max-width: 600px) {
+  .settings-dialog {
+    grid-template-columns: 144px minmax(0, 1fr);
+  }
+  .settings-body {
+    padding-inline: 16px;
+  }
+}
+.settings-body .menu {
+  min-width: min(230px, 100cqi);
+  max-width: 100cqi;
+}
+.settings-body .menu :is([role='menuitem'], [role='menuitemradio']) {
+  white-space: normal;
+}
 .settings-body > :not(.dialog-heading) {
   animation: fade 140ms ease-out;
 }
@@ -3792,10 +3808,6 @@ textarea,
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
-  }
-  .settings-section .setting-row > .segmented {
-    max-width: 100%;
-    flex-wrap: wrap;
   }
   .settings-section .segmented button {
     flex-shrink: 0;
@@ -5459,10 +5471,19 @@ textarea,
 .preference-row .dialog-input {
   flex: 1;
 }
-.account-row {
+.account-row,
+.account-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
+}
+.account-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.account-actions:empty {
+  display: none;
 }
 .account-identity {
   flex: 1;
@@ -5570,10 +5591,11 @@ textarea,
   font-weight: 600;
 }
 .account-menu-name strong,
-.account-menu-name span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.account-menu-name span,
+.accounts-settings .account-identity strong,
+.accounts-settings .account-identity span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .account-menu-name span {
   color: var(--muted);
@@ -5634,11 +5656,14 @@ textarea,
   flex-direction: column;
   gap: 6px;
 }
-.accounts-settings .account-row > [data-more] {
+.account-actions > [data-more] {
   display: inline-flex;
   flex-shrink: 0;
 }
+/* Leave room for the 26px photo and gap. Move actions together before the address disappears. */
 .accounts-settings .account-identity {
+  flex-basis: auto;
+  max-width: calc(100% - 38px);
   padding: 0;
   background: transparent;
   border: 0;
@@ -6154,9 +6179,22 @@ textarea,
 .message-body > .quote-toggle {
   margin: 6px 0 2px;
 }
+/* Let a group take its own line before squeezing its label or losing a provider name. */
+.setting-row:has(> .segmented, > .button-row) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.setting-row > .segmented,
+.setting-row > .button-row {
+  max-width: 100%;
+}
 .setting-row > .segmented {
-  flex-direction: row;
-  flex-wrap: nowrap;
+  flex-flow: row wrap;
+}
+.setting-row .select-button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .compose-body.quote-folded .compose-editor > blockquote:last-of-type {
   display: none;

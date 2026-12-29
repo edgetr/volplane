@@ -80,6 +80,18 @@ it('names an unlabeled account once and keeps reconnect guidance in the menu', (
   expect(row.textContent?.split(account.email)).toHaveLength(2)
 })
 
+it('keeps the address beside the label and connection warning when choosing an account', () => {
+  const view: AccountsView = {
+    ...accounts,
+    accounts: accounts.accounts.map((item) => ({ ...item, connection: 'expired' }))
+  }
+  render(<AccountQuickSettings accounts={view} activeAccountId="work" onSwitch={noop} />)
+  fireEvent.click(screen.getByRole('button', { name: /^Account:/ }))
+  const row = screen.getByRole('menuitemradio', { name: /owner@personal\.invalid/ })
+  expect(within(row).getByText('Personal')).toBeTruthy()
+  expect(within(row).getByText('Reconnect needed')).toBeTruthy()
+})
+
 it('one account lists no keys', () => {
   Object.defineProperty(window, 'volplane', { configurable: true, value: {} })
   const one = { ...accounts, accounts: accounts.accounts.slice(0, 1) }
@@ -267,7 +279,7 @@ it('an account that needs to reconnect says so and signs in again, on screen fir
   }
   render(<AccountsSettings {...settingsProps({ accounts: expired, onSwitch, onReconnect })} />)
   expect(screen.getByText('Session expired. Reconnect.')).toBeTruthy()
-  expect(screen.getAllByRole('button', { name: 'Reconnect' })).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
+  expect(screen.getAllByRole('button', { name: 'Reconnect owner@personal.invalid' })).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect owner@personal.invalid' }))
   await waitFor(() => expect(order).toEqual(['switch:personal', 'connect']))
 })

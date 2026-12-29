@@ -53,6 +53,11 @@
     addEventListener('scroll', showVisible, { passive: true })
   }
 
+  // Only public demo tabs belong in history. Keep the current scroll position on selection.
+  const linkTab = (hash) => {
+    if (location.hash !== hash) history.pushState(null, '', hash)
+  }
+
   const inbox = () => {
     const band = document.querySelector('.m-band')
     const cockpit = band?.querySelector('.cockpit')
@@ -144,7 +149,22 @@
       select(current())
     }
 
+    const splitHash = (name) => name === 'priority' ? '#inbox' : `#inbox-${name}`
+    const chooseSplit = (tab) => {
+      switchSplit(tab.dataset.splitTab)
+      linkTab(splitHash(activeSplit))
+    }
+    const syncSplit = () => {
+      const hash = location.hash || '#inbox'
+      const tab = splitTabs.find((item) => splitHash(item.dataset.splitTab) === hash)
+      if (!tab) return
+      switchSplit(tab.dataset.splitTab)
+      if (splitTabs.includes(document.activeElement)) tab.focus({ preventScroll: true })
+      if (hash !== '#inbox') band.scrollIntoView({ block: 'start' })
+    }
     switchSplit(activeSplit)
+    addEventListener('hashchange', syncSplit)
+    if (location.hash) syncSplit()
 
     const archive = () => {
       const all = rows()
@@ -193,13 +213,13 @@
     }
 
     splitTabs.forEach((tab, idx) => {
-      tab.addEventListener('click', () => switchSplit(tab.dataset.splitTab))
+      tab.addEventListener('click', () => chooseSplit(tab))
       tab.addEventListener('keydown', (event) => {
         if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
         event.preventDefault()
         const dir = event.key === 'ArrowRight' ? 1 : -1
         const nextTab = splitTabs[(idx + dir + splitTabs.length) % splitTabs.length]
-        switchSplit(nextTab.dataset.splitTab)
+        chooseSplit(nextTab)
         nextTab.focus()
       })
     })
@@ -423,8 +443,12 @@
       if (inView || still) startSpecimen(name)
     }
 
+    const chooseTab = (name, focusTab = false) => {
+      activateTab(name, focusTab)
+      linkTab(`#${name}`)
+    }
     tabs.forEach((tab, idx) => {
-      tab.addEventListener('click', () => activateTab(tab.dataset.wfTab, false))
+      tab.addEventListener('click', () => chooseTab(tab.dataset.wfTab))
       tab.addEventListener('keydown', (event) => {
         let next = null
         if (event.key === 'ArrowRight') next = (idx + 1) % tabs.length
@@ -433,7 +457,7 @@
         else if (event.key === 'End') next = tabs.length - 1
         if (next === null) return
         event.preventDefault()
-        activateTab(tabs[next].dataset.wfTab, true)
+        chooseTab(tabs[next].dataset.wfTab, true)
       })
     })
 
@@ -499,17 +523,12 @@
 
     // Support legacy and direct section hashes (#ask, #sorted, #splits, #undo)
     const syncHash = () => {
-      const h = location.hash.replace('#', '')
-      if (h === 'ask') {
-        activateTab('ask')
-        section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
-      } else if (h === 'sorted' || h === 'splits') {
-        activateTab('splits')
-        section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
-      } else if (h === 'undo') {
-        activateTab('undo')
-        section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
-      }
+      const hash = location.hash
+      const name = hash === '#sorted' ? 'splits' : hash.slice(1)
+      const direct = tabs.some((tab) => tab.dataset.wfTab === name)
+      if (!direct && hash && hash !== '#workflows') return
+      activateTab(direct ? name : 'ask', tabs.includes(document.activeElement))
+      if (direct) section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
     }
     addEventListener('hashchange', syncHash)
 
