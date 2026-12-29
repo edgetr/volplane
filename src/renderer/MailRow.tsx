@@ -94,6 +94,7 @@ export const MailRow = memo(function MailRow({
 }: Props) {
   const starred = !!row.labels?.includes('STARRED')
   const sender = displaySender(row.from)
+  const preview = previewText(row.snippet)
   const description = [
     accountTitle,
     starred && 'Starred',
@@ -174,23 +175,28 @@ export const MailRow = memo(function MailRow({
         </span>
         <span className="mail-summary">
           <span className="subject">{marked(row.subject || '(No subject)', marks?.any, marks?.subject)}</span>
-          <span className="snippet">{marked(previewText(row.snippet), marks?.any)}</span>
+          {preview && preview !== row.subject && (
+            <span className="snippet">{marked(preview, marks?.any)}</span>
+          )}
         </span>
-        {dueAt !== undefined ? (
-          <span
-            className="date reminder-due"
-            data-overdue={overdue || undefined}
-            title={dueAt === null ? undefined : new Date(dueAt).toLocaleString()}
-          >
-            <BellIcon size={12} />
-            {dueDate(dueAt, overdue)}
-          </span>
-        ) : (
-          <span className="date" title={new Date(row.date).toLocaleString()}>
-            {row.attachment && <PaperclipIcon size={12} />}
-            {rowDate(row.date, sections)}
-          </span>
-        )}
+        <span className="row-meta">
+          {starred && <span className="row-star"><StarIcon size={13} /></span>}
+          {row.attachment && <PaperclipIcon size={13} />}
+          {dueAt !== undefined ? (
+            <span
+              className="date reminder-due"
+              data-overdue={overdue || undefined}
+              title={dueAt === null ? undefined : new Date(dueAt).toLocaleString()}
+            >
+              <BellIcon size={12} />
+              {dueDate(dueAt, overdue)}
+            </span>
+          ) : (
+            <span className="date" title={new Date(row.date).toLocaleString()}>
+              {rowDate(row.date, sections)}
+            </span>
+          )}
+        </span>
       </button>
       <div className="row-actions" aria-hidden="true">
         {actions.map(([action, icon, named, binding]) => (

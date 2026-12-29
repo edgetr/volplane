@@ -1997,7 +1997,7 @@ export function Composer({
           ))}
         </span>
         {ai && (
-          <Menu label="Write with AI" trigger={<ComposeIcon />} placement="above">
+          <Menu label="Write with AI" trigger={<ComposeIcon />} placement="above" portal>
             {/* Everything but Write works on what the user wrote, so it waits for some. */}
             {writeActions
               .filter(([action]) => action === 'draft' || written)
@@ -2030,7 +2030,7 @@ export function Composer({
         >
           <PaperclipIcon />
         </IconButton>
-        <Menu label="More" trigger={<MoreIcon />} placement="above">
+        <Menu label="More" trigger={<MoreIcon />} placement="above" portal>
           {(
             [
               'save',
